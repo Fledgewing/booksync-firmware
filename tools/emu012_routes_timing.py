@@ -43,6 +43,14 @@ def records(log):
     return result
 
 
+def catalog_ready(log):
+    ready=False
+    for line in log.splitlines():
+        if re.search(r'\[BSQI\] Start books=10020$',line) or re.search(r'\[BSGI\] Stage stage=[0-2] done=\d+ total=\d+$',line):ready=False
+        if re.search(r'\[(?:BSGI|BSQI)\] (?:Prepared|Ready) books=10020 (?:ms|textBytes)=\d+$',line):ready=True
+    return ready
+
+
 def qualify(cases, baseline=False):
     reasons=[]
     if not cases: reasons.append('missing-route-evidence')
@@ -100,27 +108,41 @@ def cold_preparation(session, output):
 
 def exercise(session, output, steps):
     if COLD:return cold_preparation(session,output)
-    if session.args.device=='x3': return t.exercise(session,output,steps)
+    if session.args.device=='x3':
+        # r10 already has numeric draw instrumentation. Collect all three pages
+        # with the completed-panel observer; its pre-r10 baseline mode returned
+        # after a settled screenshot and intentionally omitted Previous.
+        prior=session.args.baseline;session.args.baseline=False
+        try:result=t.exercise(session,output,steps)
+        finally:session.args.baseline=prior
+        result['listTiming']['baselineOnly']=BASELINE
+        return result
     nav=json.loads((ROOT/'tools/emu012-data/x4pro.json').read_text())
     # A no-image real-account route starts only from an unvisited canonical full-refresh copy.
     session.command('do','wait:30',*nav['settings'],'wait:3',*nav['back'],'wait:30')
+    if session.args.signed_identity:
+        # A resumed refresh can cover Home. Sliced preparation needs Home's
+        # loop to be current; old synchronous onEnter preparation did not.
+        session.command('do',*nav['back'],*nav['back'],'press:home','wait:5')
+        session.command('do',*nav['settings'],'wait:3',*nav['back'],'wait:3')
     for _ in range(600):
-        if re.search(r'\[(?:BSGI|BSQI)\] (?:Prepared|Ready) books=10020 (?:ms|textBytes)=\d+',session.log()):
+        if catalog_ready(session.log()):
             session.command('do','wait:5');break
         session.command('do','wait:1')
     else: raise ValueError('catalog-preparation-not-complete')
     if session.args.signed_identity:
-        session.command('do',*nav['back'],*nav['back'],'press:home','wait:5')
-        session.command('do',*nav['settings'],'wait:3',*nav['back'],'wait:3')
-        session.command('do',*nav['library_page'],'wait:3',*nav['library'],'wait:3','touch:240,416','wait:3','touch:120,560','wait:3')
+        session.command('do',*nav['library_page'],'wait:3')
+        scenes=len(re.findall(r'\[BSLIST\] Scene panel=1 root=0$',session.log(),re.M))
+        session.command('do',*nav['library'],'wait:3')
+        entered=len(re.findall(r'\[BSLIST\] Scene panel=1 root=0$',session.log(),re.M))>scenes
+        if BASELINE or not entered:session.command('do','touch:240,416','wait:3')
+        session.command('do','touch:120,560','wait:3')
     else:
         # Synthetic fixtures retain different Home pager positions. Only these
         # validated credential-free copies may use OCR to select their controls.
         for _ in range(8):
             text,_=m.capture_text(session,'route-home-navigation')
-            if re.search(r'(?m)^Home\s*$',text):
-                session.command('do',*nav['settings'],'wait:3',*nav['back'],'wait:3')
-                break
+            if re.search(r'(?m)^Home\s*$',text):break
             session.command('do',*nav['back'])
         m.ensure_home(session,output)
         for _ in range(20):
@@ -167,7 +189,15 @@ def exercise(session, output, steps):
                 cases.append(dict(route=route,action=kind,root=root,panel=panel,offset=offset,pagingDisabled=True,
                                   evidence='no activation after settled footer control; verify against candidate metadata'))
                 return None
-            if elapsed>(900000 if BASELINE else 6000): raise ValueError('route-draw-deadline')
+            if elapsed>(900000 if BASELINE else 6000):
+                requests=[dict(zip(('panel','root','offset'),map(int,match.groups())))
+                          for line in session.log().splitlines()
+                          if(match:=re.search(r'\[BSLIST\] Request panel=(\d+) root=(\d+) offset=(\d+)$',line))]
+                (output/'route-failure.json').write_text(json.dumps(dict(route=route,action=kind,elapsedGuestMs=elapsed,
+                    expected=dict(root=root,panel=panel,offset=offset),lastRequests=requests[-3:],
+                    recentDraws=records(session.log())[cutoff:]),indent=2)+'\n')
+                if session.capture:session.command('do','shot:failed-route')
+                raise ValueError('route-draw-deadline')
             if BASELINE: session.command('do','wait:1')
             else: time.sleep(0.01)
         raise ValueError('route-observation-exhausted')

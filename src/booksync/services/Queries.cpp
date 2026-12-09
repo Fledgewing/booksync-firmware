@@ -502,6 +502,7 @@ bool Queries::tryPlan() {
     planInvalid_ = false;
     const auto* planned = source_.plan(source_.context, request_, row_, this, [](void* p, uint8_t mode) {
       auto& q = *static_cast<Queries*>(p);
+      if (mode == QueryPlanValidity) return !q.planInvalid_;
       if (mode < 2 && !q.validRow()) {
         q.planInvalid_ = true;
         return false;
@@ -727,6 +728,7 @@ const QueryResult* StoredQuerySource::plan(void* p, const QueryRequest& request,
   } evaluation{self, row, query, test};
   auto* result = self.directory_->plan(request, row, &evaluation, [](void* p, uint8_t mode) {
     auto& e = *static_cast<Evaluation*>(p);
+    if (mode == QueryPlanValidity) return !e.failed && e.test(e.query, mode);
     // Native overlays can advance independently of remote metadata. Never use
     // a cached status/path to decide membership of a locally held book.
     if (mode == 0 && e.row.onDevice == QueryTruth::Yes && !read(&e.source, e.row.book.key, e.row)) {

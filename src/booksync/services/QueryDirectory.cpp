@@ -98,7 +98,7 @@ struct QueryDirectory::Scratch {
   QueryRequest selectionRequest{};
   QueryResultInfo selectionInfo{};
   uint32_t selectionLength = 0;
-  bool selectionReady = false, sortByPresence = false;
+  bool selectionReady = false;
   // 0=reference proof, 1=read header, 2=restore, 3=build, 4=persist, 5=done.
   uint8_t phase = 0;
   uint32_t fingerprinted = 0, io = 0, restoreUsed = 0;
@@ -130,6 +130,7 @@ bool QueryDirectory::collect(uint32_t n, const CatalogMetadata& m, const storage
   out.truncated = r.titleTruncated;
   out.authorCount = m.authorCount;
   if (out.authorCount > out.authors.size()) return false;
+  authorEntries_ += out.authorCount;
   for (unsigned i = 0; i < m.authorCount; ++i) out.authors[i] = save(m.authors[i].data(), m.authors[i].size());
   out.series = save(m.series.data(), m.series.size());
   out.seriesKey = save(m.seriesAlias.data(), m.seriesAlias.size());
@@ -138,6 +139,7 @@ bool QueryDirectory::collect(uint32_t n, const CatalogMetadata& m, const storage
   out.reading = m.reading;
   out.hasLocalPath = storage::valid(r.source) && r.path[0];
   nativeRows_ = nativeRows_ || out.hasLocalPath;
+  if (out.hasLocalPath && Storage.exists(r.path.data())) ++nativeBooks_;
   return !failed_;
 }
 bool QueryDirectory::tick() {
@@ -152,13 +154,14 @@ bool QueryDirectory::tick() {
 #else
     const uint32_t elapsed = 0;  // Native parity tests do not model guest time.
 #endif
+    lastSliceMs_ = elapsed;
     maxSliceMs_ = std::max(maxSliceMs_, elapsed);
     if (done_ && (!reportedDone_ || done_ / 2048 != reportedDone_ / 2048)) {
       reportedDone_ = done_;
       LOG_INF("BSQI", "Progress done=%u total=%u phase=%u", unsigned(done_), unsigned(total()),
               unsigned(scratch_->phase));
     }
-    if (complete_ && (!reportedReady_ || (scratch_->phase == 5 && !reportedPersistence_))) {
+    if (published_ && (!reportedReady_ || (scratch_->phase == 5 && !reportedPersistence_))) {
       reportedReady_ = true;
       reportedPersistence_ = scratch_->phase == 5;
       LOG_INF("BSQI", "Stats slices=%u maxSliceMs=%u restored=%u", unsigned(sliceCount_), unsigned(maxSliceMs_),
@@ -177,7 +180,7 @@ bool QueryDirectory::workTick() {
   if (complete_) return scratch_ && scratch_->phase == 4 ? transferCache(true) : false;
   const auto count = store_.index().count();
   if (!scratch_) {
-    if (!store_.index().ready() || !store_.index().hasFingerprints() || count > 12000) {
+    if (!store_.index().ready() || !store_.index().hasFingerprints() || count > MaximumBooks) {
       LOG_ERR("BSQI", "Directory source unavailable or beyond bounded capacity");
       failed_ = true;
       return false;
@@ -185,7 +188,7 @@ bool QueryDirectory::workTick() {
     LOG_INF("BSQI", "Start books=%u", unsigned(count));
     provenance_ = store_.index().provenance();
     stringCapacity_ = std::max<uint32_t>(1, count * 256);
-    // One projection per Library lifetime, never per query/frame. Up to 3.67 MiB
+    // One projection per Library lifetime, never per query/frame. Up to 3.58 MiB
     // at 12k books; variable text is capped rather than growing/fragmenting heaps.
     rows_ = makeAlignedByteBufferNoThrow(std::max<size_t>(1, count * sizeof(Row)), Pool);
     strings_ = makeAlignedByteBufferNoThrow(stringCapacity_, Pool);
@@ -205,6 +208,22 @@ bool QueryDirectory::workTick() {
                   static_cast<unsigned long long>(store_.cacheNamespace()));
     std::snprintf(scratch_->temporary.data(), scratch_->temporary.size(), "/.booksync/query-%016llx.tmp",
                   static_cast<unsigned long long>(store_.cacheNamespace()));
+    std::array<uint8_t, 32> signature{};
+    if (store_.metadataSignature(signature)) {
+      // A checked published generation plus canonical metadata identity already
+      // binds this disposable projection. Avoid rereading every reference on a
+      // warm Home entry; visible rows retain their original checked hydration.
+      auto& h = scratch_->header;
+      h.fill(0);
+      number(h.data(), store_.cacheNamespace(), 8);
+      number(h.data() + 8, provenance_.generation, 4);
+      number(h.data() + 12, provenance_.accountEpoch, 4);
+      number(h.data() + 16, provenance_.capture, 8);
+      number(h.data() + 24, count, 4);
+      std::memcpy(h.data() + 28, signature.data(), signature.size());
+      scratch_->sourceHash = proof(14695981039346656037ull, h.data(), 60);
+      scratch_->phase = 1;
+    }
   }
   if (provenance_ != store_.index().provenance()) {
     failed_ = true;
@@ -235,13 +254,13 @@ void QueryDirectory::finishBuild() {
   w.dataHash = 14695981039346656037ull;
   w.header.fill(0);
   std::memcpy(w.header.data(), "BQD1", 4);
-  number(w.header.data() + 4, 1, 4);
+  number(w.header.data() + 4, 2, 4);
   number(w.header.data() + 8, total(), 4);
   number(w.header.data() + 12, sizeof(Row), 4);
   number(w.header.data() + 16, used_, 4);
   number(w.header.data() + 20, store_.cacheNamespace(), 8);
   number(w.header.data() + 28, w.sourceHash, 8);
-  LOG_INF("BSQI", "Ready books=%u textBytes=%u", unsigned(total()), unsigned(used_));
+  nativeCountKnown_ = true;
 }
 bool QueryDirectory::prepareCache() {
   auto& w = *scratch_;
@@ -258,23 +277,31 @@ bool QueryDirectory::prepareCache() {
   }
   if (w.phase == 1) {
     auto f = Storage.open(w.path.data(), O_RDONLY);
-    bool valid = f && f.read(w.header.data(), w.header.size()) == int(w.header.size());
+    const bool read = f && f.read(w.header.data(), w.header.size()) == int(w.header.size());
     const auto fileBytes = f ? f.fileSize() : 0;
     const bool closed = f.close();
     const auto* h = w.header.data();
     w.restoreUsed = number(h + 16, 4);
-    valid = valid && closed && !std::memcmp(h, "BQD1", 4) && number(h + 4, 4) == 1 && number(h + 8, 4) == total() &&
-            number(h + 12, 4) == sizeof(Row) && w.restoreUsed && w.restoreUsed <= stringCapacity_ &&
-            number(h + 20, 8) == store_.cacheNamespace() && number(h + 28, 8) == w.sourceHash &&
-            number(h + 72, 8) == proof(14695981039346656037ull, h, 72) &&
-            fileBytes == 80 + uint64_t(total()) * sizeof(Row) + w.restoreUsed;
-    if (valid) {
+    const auto savedBooks = number(h + 8, 4), version = number(h + 4, 4);
+    const bool shape = read && closed && !std::memcmp(h, "BQD1", 4) && (version == 1 || version == 2) &&
+                       savedBooks <= MaximumBooks && number(h + 12, 4) == sizeof(Row) && w.restoreUsed &&
+                       w.restoreUsed <= std::max<uint64_t>(1, savedBooks * 256) &&
+                       number(h + 72, 8) == proof(14695981039346656037ull, h, 72) &&
+                       fileBytes == 80 + savedBooks * sizeof(Row) + w.restoreUsed;
+    const bool current = shape && version == 2 && savedBooks == total() &&
+                         number(h + 20, 8) == store_.cacheNamespace() && number(h + 28, 8) == w.sourceHash;
+    if (current) {
       w.phase = 2;
       w.io = 0;
       w.expectedHash = number(h + 36, 8);
       w.dataHash = 14695981039346656037ull;
     } else {
-      if (Storage.exists(w.path.data())) LOG_ERR("BSQI", "Disposable directory header rejected; rebuilding");
+      if (Storage.exists(w.path.data())) {
+        if (shape)
+          LOG_INF("BSQI", "Disposable directory source changed; rebuilding");
+        else
+          LOG_ERR("BSQI", "Disposable directory header rejected; rebuilding");
+      }
       w.phase = 3;
       w.header.fill(0);
     }
@@ -315,6 +342,8 @@ bool QueryDirectory::transferCache(bool writing) {
       }
       if (!ok) LOG_ERR("BSQI", "Disposable directory cache was not saved");
       w.phase = 5;
+      published_ = true;
+      LOG_INF("BSQI", "Ready books=%u textBytes=%u", unsigned(total()), unsigned(used_));
       return true;  // Prepared RAM remains usable after a failed optional cache write.
     }
     if (ok && w.dataHash == w.expectedHash && strings_[0] == 0) {
@@ -327,6 +356,7 @@ bool QueryDirectory::transferCache(bool writing) {
       used_ = 1;
       strings_[0] = 0;
       nativeRows_ = false;
+      authorEntries_ = nativeBooks_ = 0;
       LOG_ERR("BSQI", "Disposable directory cache rejected; rebuilding");
     }
   }
@@ -349,6 +379,7 @@ bool QueryDirectory::validateCache() {
     ok = valid(v.title, 96) && valid(v.series, 96) && valid(v.seriesKey, 64) && valid(v.added, 40) && valid(v.last, 40);
     for (unsigned n = 0; ok && n < v.authorCount; ++n) ok = valid(v.authors[n], 96);
     nativeRows_ = nativeRows_ || v.hasLocalPath;
+    authorEntries_ += v.authorCount;
   }
   if (!ok) {
     w.phase = 3;
@@ -356,11 +387,13 @@ bool QueryDirectory::validateCache() {
     used_ = 1;
     strings_[0] = 0;
     nativeRows_ = false;
+    authorEntries_ = nativeBooks_ = 0;
     LOG_ERR("BSQI", "Disposable directory cache rejected; rebuilding");
   } else if (w.io == total()) {
     done_ = total();
     complete_ = true;
     restored_ = true;
+    published_ = true;
     w.phase = 5;
     LOG_INF("BSQI", "Ready books=%u textBytes=%u", unsigned(total()), unsigned(used_));
   }
@@ -417,9 +450,10 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   out.membershipComplete = !(request.seriesKey[0] || request.filter.group == QueryGroup::Series);
   const uint32_t count = total();
   if (!entries_) {
-    // Flatten at most eight labels per book plus selected-but-absent facet labels.
-    // A single reusable <=1.84 MiB S3 buffer; C3 never instantiates this provider.
-    entries_ = makeAlignedByteBufferNoThrow((size_t(count) * 8 + 8) * sizeof(Entry), Pool);
+    // A book/group needs one entry; author facets can need each checked author
+    // mention plus eight selected-but-absent values. Allocate this maximum once,
+    // rather than reserving eight entries for every single-author book.
+    entries_ = makeAlignedByteBufferNoThrow((size_t(std::max(count, authorEntries_)) + 8) * sizeof(Entry), Pool);
     if (!entries_) {
       LOG_ERR("BSQI", "Selection allocation failed; retaining bounded scanner");
       planDisabled_ = true;
@@ -430,6 +464,14 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
   scratch_->selectionRequest = request;
   length = gather(request, decoded, context, test);
+  if (!test(context, QueryPlanValidity)) {
+    scratch_->selectionReady = false;
+    out.clear();
+    out.requestId = request.requestId;
+    out.provenance = provenance_;
+    out.availability = Availability::Unsupported;
+    return &out;
+  }
   sortSelection(request, length);
   out.optionTotal = groups || facets ? length : 0;
   scratch_->selectionRequest = request;
@@ -487,8 +529,38 @@ uint32_t QueryDirectory::gather(const QueryRequest& request, QueryRecord& decode
                          1,
                          0,
                          groups && (series ? !v.series : !v.authorCount)};
+    if (!groups) sortPrefix(entries[length - 1], v);
   }
   return length;
+}
+void QueryDirectory::sortPrefix(Entry& entry, const Row& v) const {
+  const auto& request = scratch_->selectionRequest;
+  const char* value = "";
+  switch (request.filter.sort) {
+    case QuerySort::Title:
+      value = text(v.title);
+      break;
+    case QuerySort::Author:
+      value = text(v.authorCount ? v.authors[0] : 0);
+      break;
+    case QuerySort::Added:
+      value = text(v.added);
+      break;
+    case QuerySort::Last:
+      value = text(v.last);
+      break;
+    default:
+      break;
+  }
+  entry.label = entry.key = 0;
+  bool ended = false;
+  for (unsigned i = 0; i < 8; ++i) {
+    unsigned char c = ended ? 0 : static_cast<unsigned char>(value[i]);
+    ended = ended || !c;
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    auto& word = i < 4 ? entry.label : entry.key;
+    word = (word << 8) | c;
+  }
 }
 struct QueryDirectory::Order {
   const QueryDirectory& directory;
@@ -496,20 +568,18 @@ struct QueryDirectory::Order {
 };
 const char* QueryDirectory::selectionLabel(const Entry& e) const {
   const auto& request = scratch_->selectionRequest;
-  const auto& selections = request.field == QueryFacet::Author   ? request.filter.authors
-                           : request.field == QueryFacet::Series ? request.filter.series
-                                                                 : request.filter.tags;
-  if (request.kind == QueryKind::Facets && e.ordinal == UINT32_MAX) return selections.values[e.label].data();
-  return e.missing ? (request.filter.group == QueryGroup::Series ? "No series" : "Unknown author") : text(e.label);
+  const auto& selections = sortField_ == QueryFacet::Author   ? request.filter.authors
+                           : sortField_ == QueryFacet::Series ? request.filter.series
+                                                              : request.filter.tags;
+  if (sortKind_ == QueryKind::Facets && e.ordinal == UINT32_MAX) return selections.values[e.label].data();
+  return e.missing ? (sortGroup_ == QueryGroup::Series ? "No series" : "Unknown author") : text(e.label);
 }
 bool QueryDirectory::before(const Entry& a, const Entry& b) const {
-  const auto& request = scratch_->selectionRequest;
-  const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
-  const bool series = request.filter.group == QueryGroup::Series;
-  if (scratch_->sortByPresence) {
+  const bool facets = sortKind_ == QueryKind::Facets, groups = sortKind_ == QueryKind::Groups;
+  const bool series = sortGroup_ == QueryGroup::Series;
+  if (sortPresence_) {
     if (bool(a.books) != bool(b.books)) return bool(a.books);
-    return request.field <= QueryFacet::Tags ? compareText(selectionLabel(a), selectionLabel(b)) < 0
-                                             : a.option < b.option;
+    return sortField_ <= QueryFacet::Tags ? compareText(selectionLabel(a), selectionLabel(b)) < 0 : a.option < b.option;
   }
   if (groups || facets) {
     const int c = compareText(selectionLabel(a), selectionLabel(b));
@@ -524,18 +594,35 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
     }
     return a.ordinal < b.ordinal;
   }
+  const bool optional = sortMode_ == QuerySort::Author || sortMode_ == QuerySort::Added || sortMode_ == QuerySort::Last;
+  const auto prefixOrder = [&]() {
+    if (optional && bool(a.label) != bool(b.label)) return bool(a.label) ? -2 : 2;
+    if (a.label != b.label) return a.label < b.label ? -1 : 1;
+    if (a.key != b.key) return a.key < b.key ? -1 : 1;
+    return 0;
+  };
+  if (sortGroup_ == QueryGroup::None) {
+    const int prefix = prefixOrder();
+    if (prefix == 2 || prefix == -2) return prefix < 0;
+    if (prefix) return sortDescending_ ? prefix > 0 : prefix < 0;
+  }
   const auto& av = row(a.ordinal);
   const auto& bv = row(b.ordinal);
   const auto groupLabel = [&](const Row& v) {
-    return request.filter.group == QueryGroup::Author ? (v.authorCount ? text(v.authors[0]) : "Unknown author")
-                                                      : (v.series ? text(v.series) : "No series");
+    return sortGroup_ == QueryGroup::Author ? (v.authorCount ? text(v.authors[0]) : "Unknown author")
+                                            : (v.series ? text(v.series) : "No series");
   };
-  if (request.filter.group != QueryGroup::None) {
+  if (sortGroup_ != QueryGroup::None) {
     const int c = compareText(groupLabel(av), groupLabel(bv));
     if (c) return c < 0;
   }
+  if (sortGroup_ != QueryGroup::None) {
+    const int prefix = prefixOrder();
+    if (prefix == 2 || prefix == -2) return prefix < 0;
+    if (prefix) return sortDescending_ ? prefix > 0 : prefix < 0;
+  }
   const auto order = [&](const Row& v) {
-    switch (request.filter.sort) {
+    switch (sortMode_) {
       case QuerySort::Title:
         return text(v.title);
       case QuerySort::Author:
@@ -550,32 +637,37 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
   };
   const auto* x = order(av);
   const auto* y = order(bv);
-  const bool optional = request.filter.sort == QuerySort::Author || request.filter.sort == QuerySort::Added ||
-                        request.filter.sort == QuerySort::Last;
   if (optional && bool(*x) != bool(*y)) return bool(*x);
   const int c = compareText(x, y);
-  if (c) return request.filter.descending ? c > 0 : c < 0;
-  return request.filter.sort == QuerySort::Order && request.filter.descending ? a.ordinal > b.ordinal
-                                                                              : a.ordinal < b.ordinal;
+  if (c) return sortDescending_ ? c > 0 : c < 0;
+  return sortMode_ == QuerySort::Order && sortDescending_ ? a.ordinal > b.ordinal : a.ordinal < b.ordinal;
 }
 void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length) {
+  sortKind_ = request.kind;
+  sortField_ = request.field;
+  sortMode_ = request.filter.sort;
+  sortGroup_ = request.filter.group;
+  sortDescending_ = request.filter.descending;
   auto& out = scratch_->result;
   auto* entries = reinterpret_cast<Entry*>(entries_.get());
-  const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
-  const bool series = request.filter.group == QueryGroup::Series;
-  const auto& selections = request.field == QueryFacet::Author   ? request.filter.authors
-                           : request.field == QueryFacet::Series ? request.filter.series
-                                                                 : request.filter.tags;
-  scratch_->sortByPresence = false;
-  if (facets && request.field > QueryFacet::Tags) {
-    length = request.field == QueryFacet::Show ? 5 : request.field == QueryFacet::Where ? 3 : 4;
+  const bool facets = sortKind_ == QueryKind::Facets, groups = sortKind_ == QueryKind::Groups;
+  const bool series = sortGroup_ == QueryGroup::Series;
+  const auto& selections = sortField_ == QueryFacet::Author   ? request.filter.authors
+                           : sortField_ == QueryFacet::Series ? request.filter.series
+                                                              : request.filter.tags;
+  sortPresence_ = false;
+  if (facets && sortField_ > QueryFacet::Tags) {
+    length = sortField_ == QueryFacet::Show ? 5 : sortField_ == QueryFacet::Where ? 3 : 4;
     for (unsigned i = 0; i < length; ++i) entries[i] = {0, 0, 0, out.entries[i].books, uint8_t(i)};
   } else {
     if (facets)
       for (unsigned i = 0; i < selections.count; ++i) entries[length++] = {UINT32_MAX, i, 0, 0};
     // The comparator is one pointer, not a chain of captured sort closures.
     // std::sort may copy it onto recursive frames on constrained workers.
-    std::sort(entries, entries + length, Order{*this});
+    if (!groups && !facets && sortMode_ == QuerySort::Order && sortGroup_ == QueryGroup::None) {
+      if (sortDescending_) std::reverse(entries, entries + length);
+    } else
+      std::sort(entries, entries + length, Order{*this});
     if (groups || facets) {
       uint32_t unique = 0;
       for (uint32_t i = 0; i < length; ++i) {
@@ -592,7 +684,7 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
     }
   }
   if (facets) {
-    scratch_->sortByPresence = true;
+    sortPresence_ = true;
     std::sort(entries, entries + length, Order{*this});
   }
 }

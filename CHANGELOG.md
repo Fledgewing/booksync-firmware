@@ -12,6 +12,8 @@
 
 ### Fixed
 
+- Draw Series list pages with one grayscale display activation, avoiding a second full refresh when opening a series.
+
 - Prepare large saved-library query directories in small, visible steps while Home remains responsive; reuse compact metadata and sorted selections when opening and paging author, reading-state and recently added lists.
 
 - Open and page unfiltered saved All books, Authors and Series views from bounded page reads and checked browse directories instead of rescanning the catalog for each page. Reuse those directories after an unchanged refresh.

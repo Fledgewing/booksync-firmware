@@ -19,7 +19,9 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 class AdapterTests(unittest.TestCase):
     def test_query_progress_and_membership_telemetry_allow_only_fixed_numeric_fields(self):
-        for body in ('[BSLIST] Series scene=0 state=2 rows=0 offset=0 ms=1500',
+        for body in ('[BSLIST] Scene panel=1 root=0',
+                     '[BSLIST] Request panel=3 root=7 offset=0',
+                     '[BSLIST] Series scene=0 state=2 rows=0 offset=0 ms=1500',
                      '[BSQI] Ready books=10020 textBytes=1000',
                      '[BSQI] Start books=10020',
                      '[BSQI] Progress done=32 total=10020 phase=3',

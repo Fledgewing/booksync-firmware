@@ -76,6 +76,12 @@ def sanitize(line, redactor):
     )
     if list_draw:
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] (?:SeriesSetup baseMs=\d+ metricsMs=\d+ queryMs=\d+|SeriesWork setupMs=\d+ waitMs=\d+ paintMs=\d+ displayMs=\d+)",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Scene panel=[0-5] root=[0-8]",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Request panel=[0-5] root=[0-8] offset=\d+",line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSGI\] (?:Prepared books=\d+ ms=\d+|Stage stage=[0-2] done=\d+ total=\d+)", line.strip()):

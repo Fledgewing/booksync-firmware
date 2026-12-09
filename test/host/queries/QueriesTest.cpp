@@ -1167,6 +1167,11 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
   for (unsigned n = 0; n < 93; ++n) {
     std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
     std::snprintf(record.title.data(), record.title.size(), "Book %03u", 92 - n);
+    if (n == 0) std::strcpy(record.title.data(), "abcdefghZ");
+    if (n == 1) std::strcpy(record.title.data(), "AbCdEfGhA");
+    if (n == 2) std::strcpy(record.title.data(), "eighth prefix");
+    if (n == 3) std::strcpy(record.title.data(), "A");
+    if (n == 4) std::strcpy(record.title.data(), "a");
     metadata.title = record.title;
     metadata.authorCount = n % 11 ? 2 : 0;
     std::snprintf(metadata.authors[0].data(), 96, "Writer %02u", n % 7);
@@ -1185,20 +1190,23 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
   ASSERT_TRUE(store.commit());
   QueryDirectory directory(store);
   unsigned slices = 0;
-  while (!directory.ready() && !directory.failed()) {
+  while (directory.done() < directory.total() && !directory.failed()) {
     const auto before = directory.done();
     ASSERT_TRUE(directory.tick());
     EXPECT_LE(directory.done() - before, 32u);
     EXPECT_EQ(card.handles, 0);
     ++slices;
   }
-  ASSERT_TRUE(directory.ready());
+  ASSERT_FALSE(directory.ready());  // Publishing must wait for the disposable cache to close.
   EXPECT_GE(slices, 3);
   EXPECT_LE(slices, 6);
   while (directory.busy()) {
     directory.tick();
     EXPECT_EQ(card.handles, 0);
   }
+  ASSERT_TRUE(directory.ready());
+  EXPECT_TRUE(directory.nativeCountKnown());
+  EXPECT_EQ(directory.nativeBooks(), 0u);
   const auto beforeRestore = card.bytesRead;
   QueryDirectory restored(store);
   unsigned restoreSlices = 0;
@@ -1208,6 +1216,7 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
     ASSERT_LT(++restoreSlices, 100u);
   }
   ASSERT_TRUE(restored.ready());
+  EXPECT_FALSE(restored.nativeCountKnown());  // Restored path candidates still need live checks.
   EXPECT_LT(card.bytesRead - beforeRestore, 64 * 1024u);
   StoredQuerySource slow(store), fast(store);
   fast.directory(&directory);
@@ -1415,5 +1424,169 @@ TEST(QueryDirectory, CorruptedDisposableCacheRebuildsWithoutChangingCatalog) {
     ASSERT_TRUE(directory.ready());
     for (const auto& [path, bytes] : catalog)
       if (!path.ends_with(".dir") && !path.ends_with(".tmp")) EXPECT_EQ(card.files[path], bytes);
+  }
+}
+
+TEST(QueryDirectory, SelectionCapacityIncludesEveryAuthorAndAbsentSelection) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 16; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::strcpy(record.title.data(), "Title");
+    metadata.title = record.title;
+    metadata.authorCount = 8;
+    for (unsigned i = 0; i < 8; ++i) std::snprintf(metadata.authors[i].data(), 96, "Author %03u", n * 8 + i);
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  while (directory.busy()) ASSERT_TRUE(directory.tick());
+  ASSERT_TRUE(directory.ready());
+  StoredQuerySource source(store);
+  source.directory(&directory);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.kind = QueryKind::Facets;
+  request.field = QueryFacet::Author;
+  request.limit = 12;
+  request.offset = 120;
+  request.filter.authors.count = 8;
+  for (unsigned i = 0; i < 8; ++i) std::snprintf(request.filter.authors.values[i].data(), 96, "Missing %u", i);
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  QueryResult result{};
+  query.copyResult(result);
+  ASSERT_EQ(result.availability, Availability::Ready);
+  ASSERT_EQ(result.count, 12);
+  EXPECT_EQ(result.optionTotal, 136u);
+  for (unsigned i = 0; i < 12; ++i) {
+    EXPECT_EQ(result.entries[i].selected, i >= 8);
+    EXPECT_EQ(result.entries[i].books, i < 8 ? 1u : 0u);
+  }
+  EXPECT_TRUE(result.hasMore);
+  EXPECT_EQ(card.handles, 0);
+}
+
+TEST(QueryDirectory, ColdNativeCountSharesCheckedRowsAndDeviceMembershipStaysLive) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 3; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::strcpy(record.title.data(), "Title");
+    metadata.title = record.title;
+    record.source.book.bytes[0] = 1;
+    record.source.edition.bytes[0] = 2;
+    record.source.revision.bytes[0] = 3;
+    std::strcpy(record.path.data(), n == 0 ? "/present.epub" : n == 1 ? "/missing.epub" : "");
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  card.files["/present.epub"] = "fixture";
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  while (directory.done() < directory.total()) ASSERT_TRUE(directory.tick());
+  EXPECT_FALSE(directory.ready());
+  EXPECT_FALSE(directory.nativeCountKnown());
+  while (directory.busy()) ASSERT_TRUE(directory.tick());
+  ASSERT_TRUE(directory.nativeCountKnown());
+  EXPECT_EQ(directory.nativeBooks(), 1u);
+  StoredQuerySource source(store);
+  source.directory(&directory);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.limit = 5;
+  request.filter.where = QueryWhere::OnDevice;
+  QueryResult result{};
+  for (bool present : {true, false}) {
+    if (!present) card.files.erase("/present.epub");
+    ASSERT_TRUE(query.start(request));
+    while (query.busy()) query.tick();
+    query.copyResult(result);
+    ASSERT_EQ(result.availability, Availability::Ready);
+    EXPECT_EQ(result.matchedBooks, present ? 1u : 0u);
+  }
+}
+
+TEST(QueryDirectory, PublishedGenerationChangeIsNormalCacheRetirement) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  std::strcpy(metadata.alias.data(), "1");
+  std::strcpy(record.title.data(), "Title");
+  metadata.title = record.title;
+  metadata.authorCount = 1;
+  std::strcpy(metadata.authors[0].data(), "Before");
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(metadata, record));
+  ASSERT_TRUE(store.commit());
+  {
+    QueryDirectory before(store);
+    while (before.busy()) ASSERT_TRUE(before.tick());
+    ASSERT_TRUE(before.ready());
+  }
+  const auto errors = queryErrorLogs;
+  std::strcpy(metadata.authors[0].data(), "After");
+  ASSERT_TRUE(store.begin());
+  ASSERT_TRUE(store.append(metadata, record));
+  ASSERT_TRUE(store.commit());
+  QueryDirectory after(store);
+  while (after.busy()) ASSERT_TRUE(after.tick());
+  ASSERT_TRUE(after.ready());
+  EXPECT_EQ(queryErrorLogs, errors);
+  StoredQuerySource source(store);
+  source.directory(&after);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.limit = 5;
+  request.filter.authors.count = 1;
+  std::strcpy(request.filter.authors.values[0].data(), "After");
+  ASSERT_TRUE(query.start(request));
+  while (query.busy()) query.tick();
+  QueryResult result{};
+  query.copyResult(result);
+  EXPECT_EQ(result.matchedBooks, 1u);
+  EXPECT_EQ(result.availability, Availability::Ready);
+}
+
+TEST(QueryDirectory, UnsupportedSemanticRowsCannotCacheAPartialSelectionForLaterPages) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(7, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 8; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::strcpy(record.title.data(), n == 7 ? "éighth" : "ASCII");
+    metadata.title = record.title;
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  while (directory.busy()) ASSERT_TRUE(directory.tick());
+  StoredQuerySource source(store);
+  source.directory(&directory);
+  Queries query(source.source());
+  QueryRequest request{};
+  request.limit = 5;
+  request.filter.sort = QuerySort::Title;
+  QueryResult result{};
+  for (auto offset : {0u, 5u, 0u}) {
+    request.offset = offset;
+    ASSERT_TRUE(query.start(request));
+    while (query.busy()) query.tick();
+    query.copyResult(result);
+    EXPECT_EQ(result.availability, Availability::Unsupported);
+    EXPECT_EQ(result.count, 0u);
+    EXPECT_EQ(result.matchedBooks, 0u);
   }
 }

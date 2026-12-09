@@ -52,6 +52,8 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 ## BookSync transport
 
+- Home Settings replaces Home and releases its local Library owner. A prepared query directory must finish/close its disposable cache before publishing readiness, or returning Home immediately rebuilds it. Cold metadata preparation also supplies the native linked-book count; avoid a competing full-index pass.
+
 - BookSync's legacy sync TLS policy verifies ISRG roots plus a host-scoped trusted anchor. The generic CrossInk downloader's insecure setting is not that policy.
 - `tools/e2e/kit.py` captures `Admin`/`Device` default server addresses at import. Isolated fixtures must pass `base=` explicitly to both; changing `kit.SERVER` alone does not redirect their calls.
 
@@ -85,6 +87,7 @@ Refer to https://freeink.org/llms.txt for guidance.
 - X3's current HAL panel is 792×528: its single 1-bit framebuffer is 52,272 bytes. Use runtime dimensions when budgeting or restoring it.
 - Copies of the signed snapshot share one network identity. Serialize across runner versions and respect the existing isolation controller; never SIGCONT its deliberate pauses. Retain interruption receipts and rerun from a fresh copy. Initial Pro USB wake uses guest time so host suspension cannot expire setup.
 - `emu012` calls runner functions directly, so wrap signed scenarios with the shared `identity_lock`; `Session` alone bypasses the runner entry point lease. Cache/hash the runner bytes actually loaded. C3 progress is sampled from memory while its pre-existing framebuffer lease pauses repaint.
+- `emu012.clone` only copies state. The external runner's similarly named `clone` provisions a new identity and reads the auth-key file; retained-identity gates must never call that function.
 
 - Verify S3 `malloc_alwaysinternal_limit` at runtime: the Pro precompiled framework used 4096 bytes despite a 1024 custom sdkconfig setting. Use `CopyWorkspace` for cold worker metadata requiring explicit PSRAM; never move stacks, DMA or ISR storage with it.
 

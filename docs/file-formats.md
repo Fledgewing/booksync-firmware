@@ -3637,13 +3637,16 @@ not catalog authority. A missing, stale, malformed or truncated directory rebuil
 from the checked projection. No transfer inventory or account credentials appear
 in it. A `.tmp` sibling is replaced only after the completed cache is synced.
 
-The little-endian 80-byte header contains magic `BQD1`, version 1 (u32 at 4),
+The little-endian 80-byte header contains magic `BQD1`, version 2 (u32 at 4),
 book count (u32 at 8), row width 56 (u32 at 12), used string bytes (u32 at 16),
-namespace (u64 at 20), checked source-reference fingerprint (u64 at 28),
+namespace (u64 at 20), source-binding fingerprint (u64 at 28),
 body fingerprint (u64 at 36), reserved zeros, and header fingerprint (u64 at 72).
 Fingerprints use FNV-1a 64 for accidental corruption and cache identity, not
-security. Source proof covers the complete ordered checked 96-byte references,
-including their catalog/index checksums and pack offsets.
+security. Source binding covers namespace, generation, account epoch, native capture,
+book count and the projection's checked canonical metadata signature. Sources
+without that signature retain the full ordered-reference proof. Every hydrated
+visible row still passes the original reference and payload checksum checks.
+Version 1 used full ordered references for every source; it rebuilds normally.
 
 The body holds count 56-byte rows followed by a NUL-terminated string pool.
 Each row contains five u32 offsets (title, primary series, primary series key,
@@ -3655,4 +3658,8 @@ The directory never grants unsupported scope, search or series capabilities.
 
 Preparation closes every file handle between UI turns. Reference proof, metadata
 construction, restore, validation and optional persistence all run in bounded
-slices. Failed allocation retains the existing checked query implementation.
+slices. Readiness is published after the optional cache writer closes, so a Home
+replacement cannot discard the only prepared copy. A cold scan also counts
+verified local paths from its already checked index records; a warm restore keeps
+live device checks. Legacy sources without compact fingerprinted references retain
+the existing query implementation. Failed allocation also retains that path.

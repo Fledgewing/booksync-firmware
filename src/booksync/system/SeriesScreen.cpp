@@ -83,7 +83,7 @@ class SeriesActivity final : public Activity {
   uint8_t memberFocus_ = 1;
   uint32_t lastPoll_ = 0;
   bool painted_ = false;
-  uint32_t firstPageStarted_ = 0;
+  uint32_t firstPageStarted_ = 0, firstSetupMs_ = 0;
   int textLine_ = 0, smallLine_ = 0, titleLine_ = 0, captionLine_ = 0, memberLine_ = 0;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   // Three 48x72 two-bit covers (+1296 B in this existing activity allocation),
@@ -1076,6 +1076,7 @@ class SeriesActivity final : public Activity {
 #endif
     firstPageStarted_ = millis();
     Activity::onEnter();
+    const auto baseDone = millis();
     headerStatus_ = readSeriesHeaderStatus(library_);
     // Nominal advance can omit a descender pixel; reserve the measured glyph band.
     const auto measuredLine = [&](int font) {
@@ -1089,10 +1090,14 @@ class SeriesActivity final : public Activity {
     memberLine_ = std::max(measuredLine(memberFont()),
                            renderer.getTextVerticalBounds(memberFont(), "Hg", EpdFontFamily::BOLD).bottom);
     titleLine_ = measuredLine(titleFont());
+    const auto metricsDone = millis();
     LOG_INF("BSS", "Series screen workspace=%u bytes", unsigned(sizeof(SeriesActivity)));
     series_.enterSeries(initial_.key.data(), initial_.current, initial_.currentKnown);
     series_.pollSeries();
     focus_ = firstFocus();
+    firstSetupMs_ = millis() - firstPageStarted_;
+    LOG_INF("BSLIST", "SeriesSetup baseMs=%u metricsMs=%u queryMs=%u", unsigned(baseDone - firstPageStarted_),
+            unsigned(metricsDone - baseDone), unsigned(millis() - metricsDone));
     requestUpdate();
   }
   void onExit() override {
@@ -1407,14 +1412,21 @@ class SeriesActivity final : public Activity {
   }
   void render(RenderLock&&) override {
     if (!series_.live()) return;
+    const auto started = millis();
     renderer.setRenderMode(GfxRenderer::BW);
     paintFrame();
+    const auto painted = millis();
     bool gray = renderer.supportsTextGrayscale() && series_.scene() != SeriesScene::Count;
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
     gray = gray && series_.scene() != SeriesScene::Page;
 #endif
     if (gray) {
-      renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+      // A list page has no modal backdrop. Combine its base and gray planes
+      // into the same activation, as Catalog does, instead of two waveforms.
+      const bool direct = series_.scene() == SeriesScene::Page && !renderer.isDisplayInverted() &&
+                          renderer.supportsDirectGrayscale() &&
+                          renderer.displayDirectGrayscaleBase(HalDisplay::HALF_REFRESH);
+      if (!direct) renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
       for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
         renderer.setRenderMode(GfxRenderer::BW);
         paintFrame();
@@ -1444,6 +1456,9 @@ class SeriesActivity final : public Activity {
     } else
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     if (!painted_) {
+      LOG_INF("BSLIST", "SeriesWork setupMs=%u waitMs=%u paintMs=%u displayMs=%u", unsigned(firstSetupMs_),
+              unsigned(started - firstPageStarted_ - firstSetupMs_), unsigned(painted - started),
+              unsigned(millis() - painted));
       LOG_INF("BSLIST", "Series scene=%u state=%u rows=%u offset=%u ms=%u", unsigned(series_.scene()),
               unsigned(series_.members().availability), unsigned(series_.members().count), unsigned(series_.offset()),
               unsigned(millis() - firstPageStarted_));

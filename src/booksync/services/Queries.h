@@ -69,6 +69,9 @@ struct QueryState {
   bool primarySeries = false;  // Only explicit primary-series browsing may use this incomplete evidence.
 };
 // state() is a cheap in-memory snapshot; read() is worker-only I/O.
+// Final validity is separate from a row's predicate match; a failed semantic
+// check must never become a reusable partial selection on the next page.
+constexpr uint8_t QueryPlanValidity = 255;
 using QueryPlanTest = bool (*)(void*, uint8_t);
 struct QuerySource {
   void* context = nullptr;

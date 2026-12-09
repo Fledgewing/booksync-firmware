@@ -231,6 +231,8 @@ class CatalogActivity final : public Activity {
       listQueryMs_ = 0;
       listTimingPending_ = true;
       listLoadingShown_ = false;
+      LOG_INF("BSLIST", "Request panel=%u root=%u offset=%u", unsigned(catalog_->catalogPanel()),
+              unsigned(catalog_->catalogRoot()), unsigned(catalog_->catalogOffset()));
     }
   }
   void finishListTiming(unsigned long displayMs) {
@@ -1332,6 +1334,7 @@ class CatalogActivity final : public Activity {
             unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
     const auto entered = millis();
     catalog_->enterCatalog(textOnly_, entry_);
+    LOG_INF("BSLIST", "Scene panel=%u root=%u", unsigned(catalog_->catalogPanel()), unsigned(catalog_->catalogRoot()));
     observeListRequest(entered);
 #ifdef SIMULATOR
     sceneController = catalog_.get();

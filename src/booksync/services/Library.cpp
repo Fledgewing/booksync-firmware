@@ -327,8 +327,11 @@ void recoverRemote() {
     // Its exposed On-card list uses the existing native device index directly.
     // Preparation is sliced in workLocalLibrary; never perform a full scan
     // while Home entry holds the render lock. The UI stays navigable.
-    local->directory = makeUniqueNoThrow<QueryDirectory>(*local->remote);
-    if (!local->directory) LOG_ERR("BSQI", "Directory owner allocation failed");
+    if (local->remote->index().compact() && local->remote->index().hasFingerprints() &&
+        local->remote->index().count() <= QueryDirectory::MaximumBooks) {
+      local->directory = makeUniqueNoThrow<QueryDirectory>(*local->remote);
+      if (!local->directory) LOG_ERR("BSQI", "Directory owner allocation failed");
+    }
   }
 #endif
   local->model.notifyQueryPublication();
@@ -2007,7 +2010,19 @@ void workLocalLibrary() {
   if (state.directory && state.directory->busy()) {
     const bool wasReady = state.directory->ready();
     const bool wasFailed = state.directory->failed();
-    state.directory->tick();
+    // Amortize Home's other background work, then return to input. Stop after
+    // four bounded slices or 75 ms of measured work (one slice may cross it).
+    uint32_t workMs = 0;
+    for (unsigned n = 0; n < 4 && state.directory->busy(); ++n) {
+      state.directory->tick();
+      workMs += state.directory->lastSliceMs();
+      if (workMs >= 75) break;
+    }
+    if (!wasReady && state.directory->nativeCountKnown()) {
+      state.linkedCount = state.directory->nativeBooks();
+      state.linkedOrdinal = state.remote->index().count();
+      state.linkedReady = true;
+    }
     if (wasReady != state.directory->ready() || wasFailed != state.directory->failed())
       state.model.notifyQueryPublication();
   }
@@ -2296,7 +2311,7 @@ void workLocalLibrary() {
         state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
   }
   if (selectedRemote() && state.remote->index().ready() && !scanning && !state.openReady && !state.linkedReady &&
-      !state.linkedFailed) {
+      !state.linkedFailed && !(state.directory && !state.directory->ready() && !state.directory->failed())) {
     auto& index = state.remote->index();
     for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
       if (!index.read({index.provenance(), state.linkedOrdinal}, *state.openRecord)) {
