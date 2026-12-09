@@ -49,6 +49,7 @@ class Index {
   // Worker-only bounded bulk copy. Every consumer must decode/check each
   // reference before using it; no serialized bytes are cast to C++ records.
   bool copyReferenceBytes(void* buffer, size_t capacity);
+  bool copyReferenceRange(uint32_t first, uint32_t count, void* buffer, size_t capacity);
   bool decodeReferenceBytes(const uint8_t* bytes, IndexReference& out) const;
   bool reference(BookKey, IndexReference&);
   bool findReference(uint64_t alias, IndexReference&, uint32_t* ordinal = nullptr);

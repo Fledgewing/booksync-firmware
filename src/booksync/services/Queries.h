@@ -69,12 +69,17 @@ struct QueryState {
   bool primarySeries = false;  // Only explicit primary-series browsing may use this incomplete evidence.
 };
 // state() is a cheap in-memory snapshot; read() is worker-only I/O.
+// Final validity is separate from a row's predicate match; a failed semantic
+// check must never become a reusable partial selection on the next page.
+constexpr uint8_t QueryPlanValidity = 255;
+using QueryPlanTest = bool (*)(void*, uint8_t);
 struct QuerySource {
   void* context = nullptr;
   QueryState (*state)(void*) = nullptr;
   bool (*read)(void*, BookKey, QueryRecord&) = nullptr;
   bool (*lease)(void*, bool) = nullptr;  // Scoped to one serialized worker tick.
   Availability (*group)(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&) = nullptr;
+  const QueryResult* (*plan)(void*, const QueryRequest&, QueryRecord&, void*, QueryPlanTest) = nullptr;
 };
 // Worker-only, externally serialized with generation/capture writers. No I/O in
 // copyResult. Fixed query workspace; source/HAL handle lifetimes remain external.
@@ -177,7 +182,7 @@ class Queries {
   uint32_t ordinal_ = 0, skipped_ = 0;
   uint16_t selectedCount_ = 0, lastWork_ = 0;
   bool busy_ = false, cursorSet_ = false, firstPass_ = true, extra_ = false;
-  bool direct_ = false, directGroups_ = false;
+  bool direct_ = false, directGroups_ = false, planInvalid_ = false;
   uint32_t groupTotal_ = 0;
   inline static uint64_t publication_ = 0;
   QueryFields required() const;
@@ -195,6 +200,7 @@ class Queries {
   void projectLabels();
   void finishPass();
   bool tickLeased(uint16_t allowance);
+  bool tryPlan();
   void finish(Availability);
   void publishResult(Availability);
 };
@@ -207,6 +213,7 @@ namespace booksync {
 // metadata. It advertises only fields actually present; Queries rejects other
 // predicates before scanning, including search which needs complete series.
 class ProgressView;
+class QueryDirectory;
 class StoredQuerySource {
  public:
   explicit StoredQuerySource(storage::Index& index) : index_(index) {}
@@ -215,9 +222,11 @@ class StoredQuerySource {
     progress_ = view;
     progressScope_ = scope;
   }
-  QuerySource source() { return {this, state, read, lease, group}; }
+  void directory(QueryDirectory* directory) { directory_ = directory; }
+  QuerySource source() { return {this, state, read, lease, group, plan}; }
 
  private:
+  QueryDirectory* directory_ = nullptr;
   ProgressView* progress_ = nullptr;
   storage::ScopeView progressScope_{};
   storage::Index& index_;
@@ -233,6 +242,7 @@ class StoredQuerySource {
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);
   static bool lease(void*, bool);
+  static const QueryResult* plan(void*, const QueryRequest&, QueryRecord&, void*, QueryPlanTest);
   static Availability group(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&);
 };
 static_assert(sizeof(StoredQuerySource) <= 16 * 1024);

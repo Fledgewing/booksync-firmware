@@ -30,6 +30,7 @@ RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
 # Import the trusted runner from the same bytes whose hash is retained.
 exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
 host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
+peer_cache = r.module(ROOT / "tools/emu012_peer_cache.py", "emu012_portable_peer_cache")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
 for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
@@ -76,7 +77,23 @@ def sanitize(line, redactor):
     )
     if list_draw:
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] (?:SeriesSetup baseMs=\d+ metricsMs=\d+ queryMs=\d+|SeriesWork setupMs=\d+ waitMs=\d+ paintMs=\d+ displayMs=\d+)",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Scene panel=[0-5] root=[0-8]",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Request panel=[0-5] root=[0-8] offset=\d+",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSGI\] (?:Prepared books=\d+ ms=\d+|Stage stage=[0-2] done=\d+ total=\d+)", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Meta matched=\d+ total=\d+ known=[01] more=[01] entry=\d+ source=\d+ scoped=[01] loading=[01]", line.strip()):
+        return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
+        return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Plan gatherMs=\d+ sortMs=\d+ pageMs=\d+", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Progress done=\d+ total=\d+ phase=[0-6]|Stats slices=\d+ maxSliceMs=\d+ restored=[01]|Input preparing=[01] action=1)", line.strip()):
         return line.strip()
     ledger = re.search(
         r"\[(?:BSS|REFRESH)\] ((?:RHT12 phase=\d+ connections=\d+ handshakes=\d+|R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
@@ -869,7 +886,7 @@ def screen(session, output, name, pattern):
 
 
 def browse_preparation(log):
-    """Only actual bounded source reads / completed external merge runs advance."""
+    """Only actual bounded source reads / completed validation work advance."""
     active, token = False, None
     for line in log.splitlines():
         match = re.search(r"\[BSGI\] Stage stage=([0-2]) done=(\d+) total=(\d+)\s*$", line)
@@ -878,7 +895,11 @@ def browse_preparation(log):
             if total > 100000 or done > total or (stage and total != 32):
                 continue
             active, token = True, (stage, done, total)
-        elif re.search(r"\[BSGI\] Prepared books=\d+ ms=\d+\s*$", line):
+        elif (query := re.search(r"\[BSQI\] Progress done=(\d+) total=(\d+) phase=([0-6])\s*$", line)):
+            done, total, phase = map(int, query.groups())
+            if total <= 12000 and done <= total:
+                active, token = True, (phase + 3, done, total)
+        elif re.search(r"\[(?:BSGI|BSQI)\] (?:Prepared books=\d+ ms=\d+|Ready books=\d+ textBytes=\d+)\s*$", line):
             active = False
     return {"active": active, "token": token}
 
@@ -1512,6 +1533,10 @@ def transfer_pro_state_to_x3(state, binary):
         "<I", page, 28, zlib.crc32(bytes(page[4:28]), 0xFFFFFFFF) & 0xFFFFFFFF
     )
     data[free_page : free_page + 4096] = page
+    if not any(data[off:off + 4096] == b"\xff" * 4096 for off in range(0, len(data), 4096)):
+        raise ValueError("copied NVS has no erased spare page after board preparation")
+    data, routing = peer_cache.compact_peer_cache(data)
+    (state / "routing-cache-conversion.json").write_text(json.dumps(routing, indent=2) + "\n")
     flash[new_nvs[2] : new_nvs[2] + new_nvs[3]] = data
     (target / "flash.bin").write_bytes(flash)
     return {"sdCopied": True, "nvsCopied": True, "c3BoardSeedAdded": True}

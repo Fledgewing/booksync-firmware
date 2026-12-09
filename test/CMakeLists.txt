@@ -226,6 +226,10 @@ add_test(NAME UpstreamPortRegressions
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_upstream_ports.py)
 add_test(NAME ListTimingBudget
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_list_timing.py)
+add_test(NAME ListRouteTimingBudget
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_routes_timing.py)
+add_test(NAME CopiedPeerCacheRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_peer_cache.py)
 add_test(NAME ScalableAssetCompression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_scalable_asset_compression.py)
 add_test(NAME SharedBuiltinFontTables

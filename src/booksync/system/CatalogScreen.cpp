@@ -215,6 +215,7 @@ class CatalogActivity final : public Activity {
     if (action == HomeGesture::Action::Down) return MappedInputManager::SwipeDir::Down;
     return mappedInput.wasSwipe();
   }
+  uint32_t preparationBucket_ = UINT32_MAX;
   uint64_t timedRequest_ = 0;
   unsigned long listStarted_ = 0, listQueryMs_ = 0, listPaintMs_ = 0;
   bool listTimingPending_ = false, listLoadingShown_ = false;
@@ -230,6 +231,8 @@ class CatalogActivity final : public Activity {
       listQueryMs_ = 0;
       listTimingPending_ = true;
       listLoadingShown_ = false;
+      LOG_INF("BSLIST", "Request panel=%u root=%u offset=%u", unsigned(catalog_->catalogPanel()),
+              unsigned(catalog_->catalogRoot()), unsigned(catalog_->catalogOffset()));
     }
   }
   void finishListTiming(unsigned long displayMs) {
@@ -239,6 +242,15 @@ class CatalogActivity final : public Activity {
             unsigned(catalog_->catalogPanel()), unsigned(catalog_->catalogRoot()), unsigned(catalog_->catalogOffset()),
             unsigned(catalog_->catalogVisibleRows()), unsigned(catalog_->catalogState()), millis() - listStarted_,
             listQueryMs_, listPaintMs_, displayMs);
+    const auto total = catalog_->catalogTotal();
+    LOG_INF("BSLIST", "Meta matched=%u total=%u known=%u more=%u entry=%u source=%u scoped=%u loading=%u",
+            unsigned(catalog_->catalogResult().matchedBooks), unsigned(total),
+            unsigned(catalog_->catalogResult().membershipComplete &&
+                     (catalog_->catalogState() == CatalogSurface::State::Ready ||
+                      catalog_->catalogState() == CatalogSurface::State::Empty) &&
+                     catalog_->catalogPageCount().availability == Availability::Ready),
+            unsigned(catalog_->catalogHasMore()), unsigned(entry_.destination), unsigned(entry_.source),
+            unsigned(catalog_->catalogScoped()), unsigned(listLoadingShown_));
   }
   Rect safe() const { return UITheme::getInstance().getScreenSafeArea(renderer, false, false); }
   int catalogPixels(int value) const { return presentation().unit(value); }
@@ -960,9 +972,14 @@ class CatalogActivity final : public Activity {
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_LIST_ERROR));
     else if (state == State::Unsupported)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_UNAVAILABLE_SOURCE));
-    else if (state == State::Loading)
-      std::snprintf(label, sizeof(label), "%s", tr(STR_HOME_LOADING));
-    else if (inlineSelection)
+    else if (state == State::Loading) {
+      const auto preparation = library_.catalogPreparation();
+      if (preparation.preparingCatalog)
+        std::snprintf(label, sizeof(label), "%s %u/%u", tr(STR_INDEXING), unsigned(preparation.preparedBooks),
+                      unsigned(preparation.preparationBooks));
+      else
+        std::snprintf(label, sizeof(label), "%s", tr(STR_HOME_LOADING));
+    } else if (inlineSelection)
       std::snprintf(label, sizeof(label), "%s", bookTitle(catalog_->catalogSelectedBook()));
     else if (completed)
       std::snprintf(label, sizeof(label), "%s", tr(STR_CATALOG_COMPLETE_RETAINED));
@@ -1317,6 +1334,7 @@ class CatalogActivity final : public Activity {
             unsigned(bitmaps_ ? 8 * sizeof(CoverBitmap) : 0));
     const auto entered = millis();
     catalog_->enterCatalog(textOnly_, entry_);
+    LOG_INF("BSLIST", "Scene panel=%u root=%u", unsigned(catalog_->catalogPanel()), unsigned(catalog_->catalogRoot()));
     observeListRequest(entered);
 #ifdef SIMULATOR
     sceneController = catalog_.get();
@@ -1392,6 +1410,12 @@ class CatalogActivity final : public Activity {
       // failed try-lock must not turn a previous owner's window into an error.
       if (!networkAdmission().busy()) workLocalLibrary();
       bool update = catalog_->pollCatalog();
+      const auto preparation = library_.catalogPreparation();
+      const auto bucket = preparation.preparingCatalog ? preparation.preparedBooks / 2048 : UINT32_MAX;
+      if (bucket != preparationBucket_) {
+        preparationBucket_ = bucket;
+        update = true;
+      }
       if (listTimingPending_ && !listQueryMs_ && catalog_->catalogState() != CatalogSurface::State::Loading)
         listQueryMs_ = millis() - listStarted_;
       if (catalog_->catalogSeriesGroups()) {

@@ -57,6 +57,10 @@ class ProjectionStore {
   bool exactStatus() const { return exactStatus_; }
   uint64_t cacheNamespace() const { return namespace_; }
   bool scanMetadata(CatalogMetadata& scratch, void* context, bool (*visit)(void*, uint32_t, const CatalogMetadata&));
+  // A bounded worker slice. All handles close before returning to input/render.
+  bool scanMetadataRange(uint32_t first, uint32_t count, CatalogMetadata&, IndexRecord&, void* references,
+                         size_t referenceCapacity, void* stream, size_t streamCapacity, void* context,
+                         bool (*visit)(void*, uint32_t, const CatalogMetadata&, const IndexRecord&));
   bool prepareMetadataSignature();
   bool metadataSignature(std::array<uint8_t, 32>& out) const;
 

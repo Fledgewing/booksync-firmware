@@ -1325,6 +1325,58 @@ bool ProjectionStore::scanMetadata(CatalogMetadata& row, void* context,
   return false;
 #endif
 }
+bool ProjectionStore::scanMetadataRange(uint32_t first, uint32_t count, CatalogMetadata& row, IndexRecord& record,
+                                        void* references, size_t referenceCapacity, void* stream, size_t streamCapacity,
+                                        void* context,
+                                        bool (*visit)(void*, uint32_t, const CatalogMetadata&, const IndexRecord&)) {
+  if (!visit || !compact_ || !index_.ready() || !index_.hasFingerprints() || !stream || streamCapacity < 512 ||
+      !index_.copyReferenceRange(first, count, references, referenceCapacity))
+    return false;
+  // One pack reader per slice; no handle or borrowed view crosses a UI turn.
+  if (!retainReads()) return false;
+  ReadWindow window{static_cast<uint8_t*>(stream)};
+  window.capacity = streamCapacity;
+  uint8_t previousSlot = 2;
+  uint64_t logical = 0, packSize = 0;
+  bool ok = true;
+  for (uint32_t i = 0; ok && i < count; ++i) {
+    IndexReference ref;
+    ok = index_.decodeReferenceBytes(static_cast<uint8_t*>(references) + size_t(i) * Index::ReferenceBytes, ref);
+    if (!ok) break;
+    const uint8_t slot = ref.offset >> 63;
+    const auto at = ref.offset & ~PackBit;
+    FsFile local;
+    auto& file = packFile(slot, local);
+    if (!file) {
+      ok = false;
+      break;
+    }
+    if (slot == previousSlot && logical >= window.readAt && at >= logical - window.readAt &&
+        at <= logical + window.buffered - window.readAt) {
+      window.readAt = size_t(at - (logical - window.readAt));
+    } else {
+      window.buffered = window.readAt = 0;
+      packSize = file.fileSize();
+      window.limit = packSize;
+      ok = file.seekSet(size_t(at));
+    }
+    uint32_t indexHash = 0, rowHash = 0;
+    uint8_t files = 0;
+    ok = ok && at >= HeaderBytes && at <= packSize && ref.bytes <= packSize - at &&
+         compactIndexCodec(file, &record, false, false, false, &indexHash, nullptr, window.buffer, &window) &&
+         indexHash == ref.indexHash &&
+         rowCodecCore(file, row, nullptr, files, false, true, true, false, false, &rowHash, nullptr, window.buffer,
+                      &window) &&
+         rowHash == ref.rowHash && readWindowEndsAt(file, &window, at + ref.bytes) &&
+         (!ref.alias || numericAlias({row.alias.data(), strnlen(row.alias.data(), row.alias.size())}) == ref.alias) &&
+         visit(context, first + i, row, record);
+    previousSlot = slot;
+    logical = at + ref.bytes;
+  }
+  ok = retainReads(false) && ok;
+  if (!ok) LOG_ERR("BSGI", "Metadata slice validation failed");
+  return ok;
+}
 bool ProjectionStore::readMetadata(BookKey key, CatalogMetadata& row, IndexRecord* record, void* scratch,
                                    size_t capacity) {
   const auto buffer = reinterpret_cast<uintptr_t>(scratch);

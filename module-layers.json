@@ -11092,6 +11092,7 @@
         "booksync/interface/CollectionWidgets.h",
         "booksync/interface/ContinueValues.h",
         "booksync/interface/Identity.h",
+        "booksync/interface/WidgetBuild.h",
         "cstdint"
       ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded.",
@@ -12697,6 +12698,7 @@
     },
     "src/booksync/services/Library.cpp": {
       "includes": [
+        "AccountSignIn.h",
         "AppCapabilities.h",
         "BatteryWorker.h",
         "BitmapHelpers.h",
@@ -12704,11 +12706,10 @@
         "BookRemoval.h",
         "BookStatus.h",
         "Clock.h",
+        "Connections.h",
         "CoverRaster.h",
         "DeviceBridge.h",
         "DustWorker.h",
-        "Epub.h",
-        "FsHelpers.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
         "Logging.h",
@@ -12719,12 +12720,16 @@
         "PersonalWorker.h",
         "ProgressView.h",
         "Queries.h",
+        "QueryDirectory.h",
+        "Recovery.h",
         "RemindersFacade.h",
         "SavedChanges.h",
         "SavedLookupPoolSource.h",
         "SdIndexSource.h",
+        "UpdateBinding.h",
         "WordWorker.h",
         "algorithm",
+        "booksync/storage/BrowseIndex.h",
         "booksync/storage/LayoutStore.h",
         "cstring",
         "widgets/AchievementsWorker.h",
@@ -12951,9 +12956,12 @@
     "src/booksync/services/Queries.cpp": {
       "includes": [
         "Logging.h",
+        "Memory.h",
         "ProgressView.h",
         "Queries.h",
+        "QueryDirectory.h",
         "algorithm",
+        "booksync/storage/BrowseIndex.h",
         "cmath",
         "cstdio",
         "cstring",
@@ -12964,11 +12972,34 @@
     },
     "src/booksync/services/Queries.h": {
       "includes": [
+        "Memory.h",
         "booksync/interface/Queries.h",
-        "booksync/storage/ProjectionStore.h"
+        "booksync/storage/ProjectionStore.h",
+        "memory"
       ],
       "rationale": "F22 worker-only paged projections over neutral source cursors and committed F13/F21 snapshots; fixed reusable workspace, explicit unsupported predicates, no UI or network.",
       "role": "services"
+    },
+    "src/booksync/services/QueryDirectory.cpp": {
+      "includes": [
+        "Arduino.h",
+        "Logging.h",
+        "QueryDirectory.h",
+        "algorithm",
+        "bit",
+        "cstdio",
+        "cstring"
+      ],
+      "role": "services",
+      "rationale": "Serialized catalog metadata projection in explicitly bounded S3 PSRAM; sliced checked reads release handles between UI turns. Reuses Queries predicate semantics and hydrates only published rows; no server calls or renderer ownership."
+    },
+    "src/booksync/services/QueryDirectory.h": {
+      "includes": [
+        "Memory.h",
+        "Queries.h"
+      ],
+      "role": "services",
+      "rationale": "Serialized catalog metadata projection in explicitly bounded S3 PSRAM; sliced checked reads release handles between UI turns. Reuses Queries predicate semantics and hydrates only published rows; no server calls or renderer ownership."
     },
     "src/booksync/services/ReadModel.cpp": {
       "includes": [
@@ -13619,6 +13650,7 @@
       "includes": [
         "Index.h",
         "Logging.h",
+        "Memory.h",
         "cstring",
         "new"
       ]
@@ -13629,7 +13661,8 @@
       "includes": [
         "FilePublish.h",
         "Identity.h",
-        "booksync/interface/Models.h"
+        "booksync/interface/Models.h",
+        "memory"
       ]
     },
     "src/booksync/storage/LayoutStore.cpp": {
@@ -13722,12 +13755,17 @@
     },
     "src/booksync/storage/ProjectionStore.cpp": {
       "includes": [
+        "Arduino.h",
+        "CommonCrypto/CommonDigest.h",
         "Logging.h",
+        "Memory.h",
         "ProjectionStore.h",
         "RefreshControl.h",
         "cstdio",
         "cstring",
         "limits",
+        "mbedtls/sha256.h",
+        "openssl/evp.h",
         "type_traits"
       ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",

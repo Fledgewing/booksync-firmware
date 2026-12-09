@@ -12,6 +12,12 @@
 
 ### Fixed
 
+- Preserve the cached server route and NVS spare pages when adapting a Pro snapshot for X3 emulator qualification, without changing the retained identity.
+
+- Draw Series list pages with one grayscale display activation, avoiding a second full refresh when opening a series.
+
+- Prepare large saved-library query directories in small, visible steps while Home remains responsive; reuse compact metadata and sorted selections when opening and paging author, reading-state and recently added lists.
+
 - Open and page unfiltered saved All books, Authors and Series views from bounded page reads and checked browse directories instead of rescanning the catalog for each page. Reuse those directories after an unchanged refresh.
 - Restore vertical swipe paging in Library lists, including slower swipes, and complete native grayscale list redraws in one display activation.
 - Split Library screen storage into smaller fallible allocations for constrained readers, and avoid retaining file-transfer hints during metadata-only query/index work.

@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[3]
 compiler = sys.argv[1]
 with tempfile.TemporaryDirectory(prefix='booksync-query-stack-') as directory:
     directory = Path(directory)
-    for source in ('src/booksync/services/Queries.cpp', 'test/host/queries/StackProbe.cpp'):
+    for source in ('src/booksync/services/Queries.cpp', 'src/booksync/services/QueryDirectory.cpp', 'test/host/queries/StackProbe.cpp'):
         output = directory / (Path(source).stem + '.o')
         subprocess.run([compiler, '-std=c++20', '-Os', '-fstack-usage', '-fno-rtti',
                         '-I' + str(root / 'test/host/file_publish/stubs'), '-I' + str(root / 'lib/Memory'), '-I' + str(root / 'src'),
@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-query-stack-') as directory:
     for evidence in directory.glob('*.su'):
         for line in evidence.read_text().splitlines():
             if not ('booksync' in line and any(name in line for name in ('Queries', 'QueryResult',
-                                                 'QueryEntry', 'QueryRecord', 'StoredQuerySource'))) and 'copyQuerySnapshot' not in line:
+                                                 'QueryEntry', 'QueryRecord', 'StoredQuerySource', 'QueryDirectory'))) and 'copyQuerySnapshot' not in line:
                 continue
             parts = line.split('\t')
             if len(parts) < 3:
