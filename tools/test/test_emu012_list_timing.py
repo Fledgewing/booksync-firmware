@@ -53,12 +53,12 @@ class ListTimingTest(unittest.TestCase):
                 args = SimpleNamespace(device='x4pro', baseline=False)
                 def __init__(self):
                     self.out, self.now, self.root, self.offset = out, 0, 0, 0
-                    self.records, self.events = [], []
-                def log(self): return '\n'.join(self.records)
+                    self.records, self.events, self.activations = [], [], []
+                def log(self): return '\n'.join(line for at, line in self.records if at <= self.now)
                 def command(self, verb, *steps):
                     for step in steps:
                         self.events.append(step)
-                        self.now += 20
+                        self.now += 100 if step.startswith('wait:') else 20
                         if step in ('touch:120,140', 'touch:120,450', 'touch:350,450'):
                             self.root = {'touch:120,140': 0, 'touch:120,450': 1, 'touch:350,450': 2}[step]
                             self.offset = 0
@@ -71,8 +71,9 @@ class ListTimingTest(unittest.TestCase):
                         data = dict(panel=3 if self.root == 0 else 4, root=self.root, offset=self.offset,
                                     rows=5 if self.root == 0 else 3, state=1, ms=500,
                                     queryMs=10, paintMs=20, displayMs=470)
-                        self.records.append('[BSLIST] Draw ' + ' '.join(k + '=' + str(data[k]) for k in m.FIELDS))
-                    return json.dumps(dict(guest_ms=self.now))
+                        self.records.append((self.now + 2000, '[BSLIST] Draw ' + ' '.join(k + '=' + str(data[k]) for k in m.FIELDS)))
+                        self.activations.append(self.now + 500)
+                    return json.dumps(dict(guest_ms=self.now, panel_refreshes=sum(at <= self.now for at in self.activations)))
             session = Session()
             navigation = iter(('Home', 'Library', 'Authors Series On card'))
             def ocr(_):
@@ -84,10 +85,11 @@ class ListTimingTest(unittest.TestCase):
             with patch.object(m, 'm', fake): result = m.exercise(session, out, ['tour'])
             self.assertTrue(result['listTiming']['ok'])
             self.assertEqual(len(result['listTiming']['draws']), 9)
+            self.assertTrue(all(row['observationUpperMs'] < 800 for row in result['listTiming']['screenIntervals']))
             self.assertIsNone(result['listTiming']['screenIntervals'][-1]['pages'])
             for i, event in enumerate(session.events):
                 if event.startswith('shot:'):
-                    self.assertTrue(any(e.endswith('-drawn') for e in session.events[max(0, i - 2):i]))
+                    self.assertTrue(any(e.endswith('-panel') for e in session.events[max(0, i - 2):i]))
 
     def test_x3_native_fixture_selects_existing_local_only_service(self):
         import struct

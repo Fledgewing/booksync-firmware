@@ -56,10 +56,15 @@ def qualify(rows, device, intervals=None):
     return {'ok': not reasons, 'reasons': sorted(set(reasons)), 'maximumMs': limit, 'draws': rows}
 
 
-def guest_mark(session, name):
+def guest_snapshot(session, name):
     response = session.command('do', 'mark:' + name)
     rows = [json.loads(line) for line in response.splitlines() if line.startswith('{')]
-    return max(row['guest_ms'] for row in rows if isinstance(row.get('guest_ms'), (int, float)))
+    row = max((row for row in rows if isinstance(row.get('guest_ms'), (int, float))), key=lambda row: row['guest_ms'])
+    return {key: row.get(key) for key in ('guest_ms', 'panel_refreshes', 'panel_refresh_ms', 'screen_updates')}
+
+
+def guest_mark(session, name):
+    return guest_snapshot(session, name)['guest_ms']
 
 
 def page_counter(text):
@@ -199,41 +204,52 @@ def exercise(session, output, _steps):
         return m.ocr(shots[-1]), shots[-1]
 
     def ready(name, title, page, root, offset, began, cutoff):
-        draw_observed = None
+        baseline = getattr(session.args, 'baseline', False)
+        seen_refreshes = began['panel_refreshes']
+        if not baseline and not isinstance(seen_refreshes, int):
+            raise ValueError('panel-completion-proof-unavailable')
+        candidate = None
         for _ in range(1200):
             if re.search(r'\[ERR\]\s*\[BSC\] Cannot allocate catalog', session.log()):
                 raise ValueError('list-controller-allocation-failed')
             matches = [row for row in draws(session.log())[cutoff:] if row['root'] == root and row['offset'] == offset]
             if matches and matches[-1]['state'] not in (0, 1):
                 raise ValueError('list-query-error')
-            if not matches and not getattr(session.args, 'baseline', False):
-                session.command('do', 'wait:0.1')
-                continue
-            # Sample completion before requesting a screenshot: the emulator's
-            # capture waits for a settled panel and can itself advance time.
-            if draw_observed is None:
-                draw_observed = guest_mark(session, name + '-drawn')
-            text, shot = (m.capture_text(session, name + '-probe') if getattr(session.args, 'baseline', False) else capture(name + '-probe'))
-            counter = page_counter(text)
-            # Primary-series coverage is explicitly incomplete: the production
-            # footer says Saved view rather than claiming an exact page count.
-            saved_series = bool(root == 2 and matches and re.search(r'Saved view', text, re.I))
-            image_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
-            changed = offset == 0 or prior_images.get(root) != image_hash
-            if re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and changed and ((counter and counter[0] == page) or saved_series):
+            # The emulator counts only completed panel activations. UART receipt
+            # and settled-screen capture may both arrive later; neither is the
+            # display completion clock. Retain a conservative guest-clock bound
+            # at the new activation, then verify its pixels and fresh draw log.
+            snap = guest_snapshot(session, name + '-panel')
+            if baseline or snap['panel_refreshes'] > seen_refreshes:
+                seen_refreshes = snap['panel_refreshes']
+                text, shot = (m.capture_text(session, name + '-probe') if baseline else capture(name + '-probe'))
+                after = guest_snapshot(session, name + '-captured')
+                observed = snap['guest_ms'] if after['panel_refreshes'] == seen_refreshes else after['guest_ms']
+                seen_refreshes = after['panel_refreshes']
+                counter = page_counter(text)
+                saved_series = root == 2 and re.search(r'Saved view', text, re.I)
+                image_hash = hashlib.sha256(shot.read_bytes()).hexdigest()
+                changed = offset == 0 or prior_images.get(root) != image_hash
+                if re.search(title, text, re.I) and not re.search('Loading saved data', text, re.I) and changed and ((counter and counter[0] == page) or saved_series):
+                    candidate = (shot, counter, image_hash, observed, seen_refreshes)
+            if candidate and (matches or baseline):
+                shot, counter, image_hash, draw_observed, completion_count = candidate
                 prior_images[root] = image_hash
                 ended = guest_mark(session, name + '-visible')
                 session.command('do', 'heap:lists-' + name.lower())
                 m.r.shutil.copyfile(shot, output / (name + '.png'))
-                intervals.append({'case': name, 'inputGuestMs': began, 'observedGuestMs': ended,
-                                  'drawObservedGuestMs': draw_observed,
-                                  'observationUpperMs': draw_observed - began - (950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not getattr(session.args, 'baseline', False) else 0), 'page': page, 'pages': counter[1] if counter else None,
+                gesture = 950 if name.endswith('-previous') and touch else 250 if name.endswith('-next') and touch and not baseline else 0
+                intervals.append({'case': name, 'inputGuestMs': began['guest_ms'], 'observedGuestMs': ended,
+                                  'drawObservedGuestMs': draw_observed, 'panelCompletionCount': completion_count,
+                                  'observationUpperMs': draw_observed - began['guest_ms'] - gesture,
+                                  'page': page, 'pages': counter[1] if counter else None,
                                   'pageEvidence': 'visible counter' if counter else 'checked draw offset and changed Series screenshot'})
                 if matches:
                     selected.append(matches[-1])
                 (output / 'list-timing-progress.json').write_text(json.dumps(
                     {'draws': selected, 'screenIntervals': intervals, 'complete': False}, indent=2) + '\n')
                 return
+            session.command('do', 'wait:0.1')
         raise ValueError('list-page-not-drawn')
 
     cases = ([(0, 'All books', 0, 5), (1, 'Authors', 6, 3), (2, 'Series', 7, 3)]
@@ -245,7 +261,7 @@ def exercise(session, output, _steps):
             session.command('do', *(['press:right'] * (browse_index - browse_focus)))
             browse_focus = browse_index
         cutoff = len(draws(session.log()))
-        began = guest_mark(session, 'list-open')
+        began = guest_snapshot(session, 'list-open')
         if touch:
             session.command('do', 'touch:120,140' if root == 0 else 'touch:120,450' if root == 1 else 'touch:350,450')
         else:
@@ -254,7 +270,7 @@ def exercise(session, output, _steps):
         if not touch:
             session.command('do', *(['press:right'] * (row_count + 1)))
         cutoff = len(draws(session.log()))
-        began = guest_mark(session, 'list-next')
+        began = guest_snapshot(session, 'list-next')
         session.command('do', *(['touch:90%,97%' if baseline else 'swipe:up:250'] if touch else ['press:confirm']))
         ready(case_name + '-next', title, 2, root, row_count, began, cutoff)
         if baseline:
@@ -262,7 +278,7 @@ def exercise(session, output, _steps):
         if not touch:
             session.command('do', *(['press:right'] * (row_count + 1)))
         cutoff = len(draws(session.log()))
-        began = guest_mark(session, 'list-previous')
+        began = guest_snapshot(session, 'list-previous')
         session.command('do', *(['swipe:down:950'] if touch else ['press:confirm']))
         ready(case_name + '-previous', title, 1, root, 0, began, cutoff)
         session.command('do', *nav['back'])

@@ -370,9 +370,12 @@ and visible page counters. Primary Series truthfully uses its existing Saved vie
 footer; there, checked offsets plus changed screenshots prove paging. Pro uses an upward 250 ms swipe and downward 950 ms swipe; X3 uses the
 footer buttons. Draw duration includes query settlement, paint and completed
 display activation. Limits are 2,000 ms on Pro and 4,000 ms on X3; independent
-input-to-completed-draw bounds catch delayed input dispatch. Sample this guest
-clock before screenshot capture, whose settled-panel wait can advance guest
-time after the firmware draw completes. Heap samples are taken
+input-to-completed-panel bounds catch delayed input dispatch. Sample the
+emulator completed-activation counter before screenshot capture and correlate
+it with a fresh firmware draw and the populated pixels. Console receipt and
+settled-panel capture can occur later; report those observations separately.
+If a second activation completes during capture, use its later clock sample as
+the conservative bound. Heap samples are taken
 with each populated page active. Missing draws, errors or a threshold failure
 fail qualification. `--baseline` is diagnostic only and can never qualify.
 
