@@ -563,7 +563,7 @@ void QueryDirectory::prepareSortPrefixes(uint32_t length) {
   auto* entries = reinterpret_cast<Entry*>(entries_.get());
   const auto fold = [](unsigned char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; };
   // Timestamps share their leading year/month. Remove only a prefix proven
-  // identical across all present values, so the existing eight cached bytes
+  // identical across all present values, so the cached bytes
   // distinguish dates instead of repeatedly rereading PSRAM during sorting.
   const char* first = nullptr;
   uint8_t common = 0;
@@ -580,18 +580,21 @@ void QueryDirectory::prepareSortPrefixes(uint32_t length) {
     }
     if (!common) break;
   }
+  sortPrefixSkip_ = unsigned(common) + 12;
   for (uint32_t n = 0; n < length; ++n) {
     auto& entry = entries[n];
     const auto* value = sortText(row(entry.ordinal));
     entry.option = bool(*value);  // Presence is independent of the omitted prefix.
     if (entry.option) value += common;
-    entry.label = entry.key = 0;
+    // Book selections do not use group counts. Reuse that word rather than
+    // growing every entry or allocating another PSRAM key array.
+    entry.label = entry.key = entry.books = 0;
     bool ended = false;
-    for (unsigned i = 0; i < 8; ++i) {
+    for (unsigned i = 0; i < 12; ++i) {
       unsigned char c = ended ? 0 : static_cast<unsigned char>(value[i]);
       ended = ended || !c;
       c = fold(c);
-      auto& word = i < 4 ? entry.label : entry.key;
+      auto& word = i < 4 ? entry.label : i < 8 ? entry.key : entry.books;
       word = (word << 8) | c;
     }
   }
@@ -633,6 +636,7 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
     if (optional && bool(a.option) != bool(b.option)) return a.option ? -2 : 2;
     if (a.label != b.label) return a.label < b.label ? -1 : 1;
     if (a.key != b.key) return a.key < b.key ? -1 : 1;
+    if (a.books != b.books) return a.books < b.books ? -1 : 1;
     return 0;
   };
   if (sortGroup_ == QueryGroup::None) {
@@ -658,7 +662,9 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
   const auto* x = sortText(av);
   const auto* y = sortText(bv);
   if (optional && bool(*x) != bool(*y)) return bool(*x);
-  const int c = compareText(x, y);
+  // Equal cached prefixes already prove these bytes equal. If the last cached
+  // byte is NUL, both strings ended there; otherwise compare only their tails.
+  const int c = !(a.books & 0xff) ? 0 : compareText(x + sortPrefixSkip_, y + sortPrefixSkip_);
   if (c) return sortDescending_ ? c > 0 : c < 0;
   return sortMode_ == QuerySort::Order && sortDescending_ ? a.ordinal > b.ordinal : a.ordinal < b.ordinal;
 }

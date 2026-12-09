@@ -1188,6 +1188,14 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
     if (n == 9) std::strcpy(metadata.added.data(), "2026-11-01T12:34:56");
     if (n == 10) std::strcpy(metadata.added.data(), "2026-11-01t12:34:56");
     if (n == 11) std::strcpy(metadata.lastOpened.data(), "2026-12-");
+    // Different years defeat a shared timestamp prefix. Exercise both sides
+    // of the twelve-byte cache, short strings, and case-folded full ties.
+    if (n == 12) std::strcpy(metadata.added.data(), "2025-01-01T12:34:57");
+    if (n == 13) std::strcpy(metadata.added.data(), "2025-01-01T12:34:56");
+    if (n == 14) std::strcpy(metadata.added.data(), "2025-01-01T1");
+    if (n == 15) std::strcpy(metadata.added.data(), "2025-01-01T12");
+    if (n == 16) std::strcpy(metadata.added.data(), "2025-01-01t12:34:56");
+    if (n == 17) std::strcpy(metadata.lastOpened.data(), "2024-12-01T01:00:00");
     metadata.reading = static_cast<CatalogReading>(n % 8);
     ASSERT_TRUE(store.append(metadata, record));
   }
