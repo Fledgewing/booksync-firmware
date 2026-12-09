@@ -66,7 +66,8 @@ class ListTimingTest(unittest.TestCase):
                             self.offset = (5 if self.root == 0 else 3) if ':up:' in step else 0
                         else:
                             if step.startswith('hmp:screendump '):
-                                Path(step[len('hmp:screendump '):]).write_bytes(b'P6\n1 1\n255\n' + bytes((self.root, self.offset, 0)))
+                                target, _, device = step[len('hmp:screendump '):].rpartition(' ')
+                                Path(target).write_bytes(b'P6\n1 1\n255\n' + bytes((self.root, self.offset, 255 if device == 'panel' else 0)))
                             continue
                         data = dict(panel=3 if self.root == 0 else 4, root=self.root, offset=self.offset,
                                     rows=5 if self.root == 0 else 3, state=1, ms=500,
@@ -76,7 +77,10 @@ class ListTimingTest(unittest.TestCase):
                     return json.dumps(dict(step=steps[-1].split(':')[0], guest_ms=self.now, panel_refreshes=sum(at <= self.now for at in self.activations)))
             session = Session()
             navigation = iter(('Home', 'Library', 'Authors Series On card'))
-            def ocr(_):
+            def ocr(path):
+                from PIL import Image
+                with Image.open(path) as image:
+                    if image.getpixel((0, 0))[2] != 255: return 'Unrelated primary display'
                 if session.root == 2: return 'Series\nSaved view'
                 title = 'All books' if session.root == 0 else 'Authors'
                 return title + ('\n2 / 2004' if session.offset else '\n1 / 2004')

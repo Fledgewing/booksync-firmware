@@ -219,7 +219,7 @@ def exercise(session, output, _steps):
         # This script admits only copied synthetic state, never real identities.
         ppm = session.out / 'shots' / (name + '-' + str(time.monotonic_ns()) + '.ppm')
         png = ppm.with_suffix('.png')
-        session.command('do', 'hmp:screendump ' + str(ppm))
+        session.command('do', 'hmp:screendump ' + str(ppm) + ' panel')
         with Image.open(ppm) as picture:
             picture.save(png)
         ppm.unlink()

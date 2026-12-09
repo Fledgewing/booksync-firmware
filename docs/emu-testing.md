@@ -374,7 +374,8 @@ delivered-release-to-completed-panel bounds catch delayed input dispatch. The
 runner performs a CPU/log quiet wait before injecting each input; keep its
 earlier harness-request clock separately and exclude that pre-injection pacing. Sample the
 emulator completed-activation counter, capture the current QEMU panel with
-`screendump` (without the CLI settled-screen wait), and correlate it with a
+`screendump <file> panel` (without the CLI settled-screen wait; X3 also has
+a blank RGB primary console), and correlate it with a
 fresh firmware draw and the populated pixels. Console receipt and
 settled-panel capture can occur later; report those observations separately.
 If a second activation completes during capture, use its later clock sample as
