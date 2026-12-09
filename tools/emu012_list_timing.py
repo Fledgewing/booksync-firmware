@@ -156,7 +156,9 @@ def exercise(session, output, _steps):
         home_began = guest_mark(session, 'native-home-wait')
         for _ in range(600):
             text, _ = m.capture_text(session, 'native-home-ready')
-            if re.search(r'A familiar place for your books|Use saved books', text, re.I):
+            if re.search(r'Upgrade from 0\.11|Welcome to BookSync 0\.12', text, re.I):
+                session.command('do', 'press:right', 'press:confirm')
+            elif re.search(r'A familiar place for your books|Use saved books', text, re.I):
                 session.command('do', 'press:confirm')
             elif re.search(r'(?m)^Home\s*$', text):
                 break
