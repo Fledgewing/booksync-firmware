@@ -488,10 +488,14 @@ bool Queries::tick(uint16_t allowance) {
     }
   } lease(*this);
   if (!busy_) return false;
-  const auto now = source_.state(source_.context);
-  if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
-    finish(Availability::Unavailable);
-    return false;
+  {
+    // End the callback's returned snapshot before row processing so its ABI
+    // return storage can share a stack slot with the subsequent book key.
+    const auto now = source_.state(source_.context);
+    if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
+      finish(Availability::Unavailable);
+      return false;
+    }
   }
   if (directGroups_) {
     while (lastWork_ < std::min(allowance, Batch) && selectedCount_ < request_.limit && request_.offset < groupTotal_ &&
