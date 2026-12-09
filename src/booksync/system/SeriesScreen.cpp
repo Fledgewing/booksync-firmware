@@ -83,6 +83,7 @@ class SeriesActivity final : public Activity {
   uint8_t memberFocus_ = 1;
   uint32_t lastPoll_ = 0;
   bool painted_ = false;
+  uint32_t firstPageStarted_ = 0;
   int textLine_ = 0, smallLine_ = 0, titleLine_ = 0, captionLine_ = 0, memberLine_ = 0;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   // Three 48x72 two-bit covers (+1296 B in this existing activity allocation),
@@ -468,8 +469,9 @@ class SeriesActivity final : public Activity {
     for (uint8_t i = 0; i < 3; ++i) {
       // The compact Pro/Classic stats place the reading column at logical x188.
       // Retain the existing X3 reflow and inactive sheet backdrops.
-      const int readingInset =
-          i == 2 && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && series_.scene() == SeriesScene::Page ? seriesScale(90) - seriesScale(82) : 0;
+      const int readingInset = i == 2 && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && series_.scene() == SeriesScene::Page
+                                   ? seriesScale(90) - seriesScale(82)
+                                   : 0;
       const int x = s.x + seriesScale(16) + i * seriesScale(90) - readingInset;
       char n[16];
       std::snprintf(n, sizeof(n), "%lu", static_cast<unsigned long>(values[i]));
@@ -1072,6 +1074,7 @@ class SeriesActivity final : public Activity {
 #ifdef SIMULATOR
     scenarioActivity = this;
 #endif
+    firstPageStarted_ = millis();
     Activity::onEnter();
     headerStatus_ = readSeriesHeaderStatus(library_);
     // Nominal advance can omit a descender pixel; reserve the measured glyph band.
@@ -1440,6 +1443,11 @@ class SeriesActivity final : public Activity {
       renderer.cleanupGrayscaleWithFrameBuffer();
     } else
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    if (!painted_) {
+      LOG_INF("BSLIST", "Series scene=%u state=%u rows=%u offset=%u ms=%u", unsigned(series_.scene()),
+              unsigned(series_.members().availability), unsigned(series_.members().count), unsigned(series_.offset()),
+              unsigned(millis() - firstPageStarted_));
+    }
     painted_ = true;
   }
 };

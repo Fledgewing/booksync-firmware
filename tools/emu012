@@ -76,11 +76,13 @@ def sanitize(line, redactor):
     )
     if list_draw:
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSGI\] (?:Prepared books=\d+ ms=\d+|Stage stage=[0-2] done=\d+ total=\d+)", line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Meta matched=\d+ total=\d+ known=[01] more=[01] entry=\d+ source=\d+ scoped=[01] loading=[01]", line.strip()):
         return line
-    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Ready books=\d+ textBytes=\d+", line.strip()):
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
         return line
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Progress done=\d+ total=\d+ phase=[0-6]|Stats slices=\d+ maxSliceMs=\d+ restored=[01]|Input preparing=[01] action=1)", line.strip()):
         return line.strip()

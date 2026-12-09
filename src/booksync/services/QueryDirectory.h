@@ -33,6 +33,7 @@ class QueryDirectory {
     bool missing = false, selected = false;
   };
   struct Scratch;
+  struct Order;
   storage::ProjectionStore& store_;
   HeapByteBuffer rows_, strings_, entries_;
 #if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
@@ -58,6 +59,8 @@ class QueryDirectory {
   void decode(uint32_t, QueryRecord&) const;
   uint32_t gather(const QueryRequest&, QueryRecord&, void*, Test);
   void sortSelection(const QueryRequest&, uint32_t&);
+  const char* selectionLabel(const Entry&) const;
+  __attribute__((noinline)) bool before(const Entry&, const Entry&) const;
   QueryResult* page(const QueryRequest&, QueryRecord&, void*, Test, uint32_t);
   static bool collectRow(void*, uint32_t, const CatalogMetadata&, const storage::IndexRecord&);
 };

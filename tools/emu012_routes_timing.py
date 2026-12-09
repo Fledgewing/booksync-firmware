@@ -26,6 +26,7 @@ ROUTES = {
     'libraries': (5,5,'touch:120,340'), 'collections': (6,5,'touch:350,340'),
     'authors': (1,4,'touch:120,450'), 'series': (2,4,'touch:350,450'),
     'lists': (4,5,'touch:120,550'), 'author-books': (1,3,'touch:390,180'),
+    'series-members': (2,0,'touch:120,180'),
 }
 ACTIVE_ROUTES = list(ROUTES)
 BASELINE = False
@@ -47,6 +48,13 @@ def qualify(cases, baseline=False):
     if not cases: reasons.append('missing-route-evidence')
     for case in cases:
         if case.get('pagingDisabled'): continue
+        if 'seriesDraw' in case:
+            row=case['seriesDraw']
+            if row['ms']>2000:reasons.append('list-latency-budget')
+            if case['observationUpperMs']>2250:reasons.append('input-or-observation-budget')
+            if row['scene']!=0 or row['offset']!=0 or row['state'] not in (0,2,3) or row['rows']:
+                reasons.append('series-members-require-data-paging-coverage')
+            continue
         draw=case.get('draw',{})
         if not draw: reasons.append('missing-draw');continue
         if (draw['root'],draw['panel'],draw['offset']) != (case['root'],case['panel'],case['offset']):
@@ -108,6 +116,12 @@ def exercise(session, output, steps):
     else:
         # Synthetic fixtures retain different Home pager positions. Only these
         # validated credential-free copies may use OCR to select their controls.
+        for _ in range(8):
+            text,_=m.capture_text(session,'route-home-navigation')
+            if re.search(r'(?m)^Home\s*$',text):
+                session.command('do',*nav['settings'],'wait:3',*nav['back'],'wait:3')
+                break
+            session.command('do',*nav['back'])
         m.ensure_home(session,output)
         for _ in range(20):
             text,_=m.capture_text(session,'route-library-navigation')
@@ -158,12 +172,43 @@ def exercise(session, output, steps):
             else: time.sleep(0.01)
         raise ValueError('route-observation-exhausted')
 
+    def series_members():
+        group=action('series','setup',ROUTES['series'][2],0)
+        if group['state']!=1 or not group['rows']:
+            raise ValueError('series-group-entry-unavailable')
+        pattern=re.compile(r'\[BSLIST\] Series scene=(\d+) state=(\d+) rows=(\d+) offset=(\d+) ms=(\d+)\s*$')
+        session.command('do','wait:3')
+        cutoff=sum(bool(pattern.search(line)) for line in session.log().splitlines())
+        before=t.guest_snapshot(session,'series-before')
+        began=t.deliver_input(session,before,ROUTES['series-members'][2])
+        completed=None
+        for _ in range(10000):
+            snap=t.guest_snapshot(session,'series-panel')
+            if completed is None and snap['panel_refreshes']>before['panel_refreshes']:completed=snap
+            found=[match for line in session.log().splitlines() if (match:=pattern.search(line))]
+            if len(found)>cutoff and completed:
+                row=dict(zip(('scene','state','rows','offset','ms'),map(int,found[-1].groups())))
+                cases.append(dict(route='series-members',action='first',seriesDraw=row,
+                                  observationUpperMs=completed['guest_ms']-began['guest_ms'],
+                                  paging='not available: no production member provider'))
+                (output/'route-progress.json').write_text(json.dumps(dict(cases=cases),indent=2)+'\n')
+                return
+            if snap['guest_ms']-began['guest_ms']>6000:raise ValueError('series-route-draw-deadline')
+            time.sleep(.01)
+        raise ValueError('series-route-observation-exhausted')
+
     for route in ACTIVE_ROUTES:
+        if route=='series-members':
+            if BASELINE:raise ValueError('old-series-route-requires-independent-baseline-capture')
+            series_members()
+            session.command('do',*nav['back'],'wait:3',*nav['back'],'wait:3')
+            continue
         if route=='author-books':
             action('authors','setup',ROUTES['authors'][2],0)
+            action('authors','setup','touch:410,755',3)
         first=action(route,'first',ROUTES[route][2],0)
         rows=first['rows']
-        more=first.get('meta',{}).get('more',rows==(3 if first['panel']==4 else 5))
+        more=first.get('meta',{}).get('more',route in ('all','reading','recent','authors','series','author-books'))
         if first['state']==1 and rows and more:
             nextrow=action(route,'next','touch:410,755',rows)
             if nextrow: action(route,'previous','touch:290,755',0)
@@ -173,7 +218,17 @@ def exercise(session, output, steps):
         session.command('do',*nav['back'],'wait:3')
         if route=='author-books': session.command('do',*nav['back'],'wait:3')
     timing=qualify(cases,BASELINE)
-    timing.update(capture=False,catalogBooks=10020,entry='normal Home and Library controls')
+    preparations=[];started=None
+    for line in session.log().splitlines():
+        start=re.search(r'^\[(\d+)\].*\[BSQI\] Start books=10020$',line)
+        end=re.search(r'^\[(\d+)\].*\[BSQI\] Ready books=10020 textBytes=\d+$',line)
+        if start:started=int(start[1])
+        if end and started is not None:preparations.append(dict(startGuestMs=started,readyGuestMs=int(end[1]),elapsedMs=int(end[1])-started));started=None
+    stats=[dict(zip(('slices','maxSliceMs','restored'),map(int,match.groups())))
+           for line in session.log().splitlines()
+           if(match:=re.search(r'\[BSQI\] Stats slices=(\d+) maxSliceMs=(\d+) restored=([01])$',line))]
+    timing.update(capture=not session.args.signed_identity,catalogBooks=10020,entry='normal Home and Library controls',
+                  directoryPreparations=preparations,directoryStats=stats)
     return dict(listTiming=timing)
 
 

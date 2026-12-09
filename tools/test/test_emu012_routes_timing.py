@@ -33,6 +33,13 @@ class RouteTimingTest(unittest.TestCase):
         self.assertTrue(m.qualify([row])['ok'])
         row['action']='next'
         self.assertFalse(m.qualify([row])['ok'])
+    def test_separate_series_screen_must_be_fast_and_explicitly_unavailable(self):
+        row=dict(route='series-members',action='first',seriesDraw=dict(scene=0,state=2,rows=0,offset=0,ms=1500),observationUpperMs=1600)
+        self.assertTrue(m.qualify([row])['ok'])
+        row['seriesDraw']['ms']=2001;self.assertFalse(m.qualify([row])['ok'])
+        row['seriesDraw'].update(ms=1500,state=1,rows=3)
+        self.assertFalse(m.qualify([row])['ok'])
+
     def test_parser_pairs_only_strict_numeric_metadata(self):
         row=case()['draw'];line='[BSLIST] Draw '+' '.join(k+'='+str(row[k]) for k in m.t.FIELDS)
         meta='[BSLIST] Meta '+' '.join(k+'='+str(row['meta'][k]) for k in m.META_FIELDS)

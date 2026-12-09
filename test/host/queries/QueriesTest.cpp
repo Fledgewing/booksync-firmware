@@ -351,6 +351,7 @@ TEST_F(QueryFixture, GroupsUseFirstAuthorAndPrimarySeries) {
   EXPECT_STREQ(result.entries[0].label.data(), "Primary");
 }
 TEST_F(QueryFixture, MissingMetadataIsUnsupportedEvenForEmptyCatalog) {
+  const auto errors = queryErrorLogs;
   fields &= ~queryField(QueryField::Series);
   books = 0;
   request.filter.series.count = 1;
@@ -359,6 +360,7 @@ TEST_F(QueryFixture, MissingMetadataIsUnsupportedEvenForEmptyCatalog) {
   EXPECT_EQ(result.availability, Availability::Unsupported);
   EXPECT_EQ(reads, 0u);
   EXPECT_EQ(result.count, 0);
+  EXPECT_EQ(queryErrorLogs, errors);
 }
 TEST_F(QueryFixture, GenerationChangeAndReadFailureDiscardPartialResults) {
   ASSERT_TRUE(query.start(request));
@@ -1349,6 +1351,7 @@ TEST(QueryDirectory, LargeFilteredPagesUseBoundedReadsAndRetireWithTheirGenerati
     EXPECT_EQ(card.handles, 0);
   }
   store.index().retire();
+  EXPECT_TRUE(directory.busy());
   EXPECT_FALSE(directory.ready());
   directory.tick();
   EXPECT_TRUE(directory.failed());
@@ -1378,12 +1381,29 @@ TEST(QueryDirectory, CorruptedDisposableCacheRebuildsWithoutChangingCatalog) {
     if (path.ends_with(".dir")) cache = path;
   ASSERT_FALSE(cache.empty());
   const auto good = card.files[cache];
-  for (unsigned kind = 0; kind < 4; ++kind) {
+  for (unsigned kind = 0; kind < 7; ++kind) {
     card.files[cache] = good;
     if (kind == 0) card.files[cache][0] ^= 1;
     if (kind == 1) card.files[cache].resize(100);
     if (kind == 2) card.files[cache][80] ^= 1;
     if (kind == 3) card.files[cache].back() ^= 1;
+    if (kind >= 4) {
+      auto& bytes = card.files[cache];
+      if (kind == 4) bytes[80 + 52] = 9;  // Invalid author count with valid checksums.
+      if (kind == 5) bytes[80 + 54] = 2;  // Reject raw bool before typed access.
+      if (kind == 6)
+        for (unsigned i = 0; i < 4; ++i) bytes[80 + i] = char(255);
+      const auto hash = [&](size_t first, size_t end) {
+        uint64_t sum = 14695981039346656037ull;
+        for (size_t i = first; i < end; ++i) sum = (sum ^ uint8_t(bytes[i])) * 1099511628211ull;
+        return sum;
+      };
+      const auto put = [&](size_t at, uint64_t value) {
+        for (unsigned i = 0; i < 8; ++i) bytes[at + i] = char(value >> (8 * i));
+      };
+      put(36, hash(80, bytes.size()));
+      put(72, hash(0, 72));
+    }
     const auto catalog = card.files;
     QueryDirectory directory(store);
     unsigned slices = 0;

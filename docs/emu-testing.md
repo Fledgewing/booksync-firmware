@@ -415,5 +415,8 @@ show unavailable/saved-view states. `showCatalogFilter` has no production implem
 but `requestSeries` has no production provider; saved-list membership providers
 and Home collection/book-list sources have no production binding. Consequently search,
 SmartScope, collection members, series members and paged Finished/Continue views
-cannot be qualified as working list routes. Empty or unavailable screens must be
-reported explicitly, never counted as a successful data-page timing.
+cannot be qualified as working list routes. The separate Series screen is timed
+and its unavailable membership is checked explicitly. Author member paging uses
+an author with more than five books; a full five-row page alone does not prove
+that Next is enabled. Empty or unavailable screens must be reported explicitly,
+never counted as a successful data-page timing.

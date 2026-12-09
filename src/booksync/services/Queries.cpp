@@ -163,9 +163,14 @@ bool Queries::start(const QueryRequest& request) {
       (f.added.min[0] && f.added.max[0] && cmp(f.added.min.data(), f.added.max.data()) > 0) ||
       (request.kind == QueryKind::Groups && f.group == QueryGroup::None) ||
       (request.kind == QueryKind::Facets && request.field == QueryFacet::Added &&
-       (request.utcDay < 1 || request.utcDay > 2932896)) ||
-      (required() & ~state_.fields)) {
+       (request.utcDay < 1 || request.utcDay > 2932896))) {
     finish(Availability::Unsupported);
+    return true;
+  }
+  if (required() & ~state_.fields) {
+    // A valid route whose provider lacks metadata is an expected capability
+    // outcome. Malformed requests and failed I/O above/below remain errors.
+    publishResult(Availability::Unsupported);
     return true;
   }
   if (!state_.ready) {

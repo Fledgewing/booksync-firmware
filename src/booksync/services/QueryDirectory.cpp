@@ -98,7 +98,7 @@ struct QueryDirectory::Scratch {
   QueryRequest selectionRequest{};
   QueryResultInfo selectionInfo{};
   uint32_t selectionLength = 0;
-  bool selectionReady = false;
+  bool selectionReady = false, sortByPresence = false;
   // 0=reference proof, 1=read header, 2=restore, 3=build, 4=persist, 5=done.
   uint8_t phase = 0;
   uint32_t fingerprinted = 0, io = 0, restoreUsed = 0;
@@ -182,6 +182,7 @@ bool QueryDirectory::workTick() {
       failed_ = true;
       return false;
     }
+    LOG_INF("BSQI", "Start books=%u", unsigned(count));
     provenance_ = store_.index().provenance();
     stringCapacity_ = std::max<uint32_t>(1, count * 256);
     // One projection per Library lifetime, never per query/frame. Up to 3.67 MiB
@@ -223,7 +224,9 @@ bool QueryDirectory::workTick() {
   if (done_ == count) finishBuild();
   return true;
 }
-bool QueryDirectory::busy() const { return !failed_ && (!complete_ || (scratch_ && scratch_->phase == 4)); }
+bool QueryDirectory::busy() const {
+  return !failed_ && (!complete_ || provenance_ != store_.index().provenance() || (scratch_ && scratch_->phase == 4));
+}
 void QueryDirectory::finishBuild() {
   complete_ = true;
   auto& w = *scratch_;
@@ -425,6 +428,7 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   }
   uint32_t length = 0;
   const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
+  scratch_->selectionRequest = request;
   length = gather(request, decoded, context, test);
   sortSelection(request, length);
   out.optionTotal = groups || facets ? length : 0;
@@ -486,6 +490,74 @@ uint32_t QueryDirectory::gather(const QueryRequest& request, QueryRecord& decode
   }
   return length;
 }
+struct QueryDirectory::Order {
+  const QueryDirectory& directory;
+  bool operator()(const Entry& a, const Entry& b) const { return directory.before(a, b); }
+};
+const char* QueryDirectory::selectionLabel(const Entry& e) const {
+  const auto& request = scratch_->selectionRequest;
+  const auto& selections = request.field == QueryFacet::Author   ? request.filter.authors
+                           : request.field == QueryFacet::Series ? request.filter.series
+                                                                 : request.filter.tags;
+  if (request.kind == QueryKind::Facets && e.ordinal == UINT32_MAX) return selections.values[e.label].data();
+  return e.missing ? (request.filter.group == QueryGroup::Series ? "No series" : "Unknown author") : text(e.label);
+}
+bool QueryDirectory::before(const Entry& a, const Entry& b) const {
+  const auto& request = scratch_->selectionRequest;
+  const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
+  const bool series = request.filter.group == QueryGroup::Series;
+  if (scratch_->sortByPresence) {
+    if (bool(a.books) != bool(b.books)) return bool(a.books);
+    return request.field <= QueryFacet::Tags ? compareText(selectionLabel(a), selectionLabel(b)) < 0
+                                             : a.option < b.option;
+  }
+  if (groups || facets) {
+    const int c = compareText(selectionLabel(a), selectionLabel(b));
+    if (c) return c < 0;
+    if (groups) {
+      const int raw = std::strcmp(series ? text(a.key) : selectionLabel(a), series ? text(b.key) : selectionLabel(b));
+      if (raw) return raw < 0;
+    }
+    if (facets && (a.ordinal == UINT32_MAX || b.ordinal == UINT32_MAX)) {
+      if (a.ordinal != b.ordinal) return a.ordinal == UINT32_MAX;
+      return a.label < b.label;
+    }
+    return a.ordinal < b.ordinal;
+  }
+  const auto& av = row(a.ordinal);
+  const auto& bv = row(b.ordinal);
+  const auto groupLabel = [&](const Row& v) {
+    return request.filter.group == QueryGroup::Author ? (v.authorCount ? text(v.authors[0]) : "Unknown author")
+                                                      : (v.series ? text(v.series) : "No series");
+  };
+  if (request.filter.group != QueryGroup::None) {
+    const int c = compareText(groupLabel(av), groupLabel(bv));
+    if (c) return c < 0;
+  }
+  const auto order = [&](const Row& v) {
+    switch (request.filter.sort) {
+      case QuerySort::Title:
+        return text(v.title);
+      case QuerySort::Author:
+        return text(v.authorCount ? v.authors[0] : 0);
+      case QuerySort::Added:
+        return text(v.added);
+      case QuerySort::Last:
+        return text(v.last);
+      default:
+        return "";
+    }
+  };
+  const auto* x = order(av);
+  const auto* y = order(bv);
+  const bool optional = request.filter.sort == QuerySort::Author || request.filter.sort == QuerySort::Added ||
+                        request.filter.sort == QuerySort::Last;
+  if (optional && bool(*x) != bool(*y)) return bool(*x);
+  const int c = compareText(x, y);
+  if (c) return request.filter.descending ? c > 0 : c < 0;
+  return request.filter.sort == QuerySort::Order && request.filter.descending ? a.ordinal > b.ordinal
+                                                                              : a.ordinal < b.ordinal;
+}
 void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length) {
   auto& out = scratch_->result;
   auto* entries = reinterpret_cast<Entry*>(entries_.get());
@@ -494,83 +566,37 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
   const auto& selections = request.field == QueryFacet::Author   ? request.filter.authors
                            : request.field == QueryFacet::Series ? request.filter.series
                                                                  : request.filter.tags;
-  const auto label = [&](const Entry& e) {
-    if (facets && e.ordinal == UINT32_MAX) return selections.values[e.label].data();
-    return e.missing ? (series ? "No series" : "Unknown author") : text(e.label);
-  };
+  scratch_->sortByPresence = false;
   if (facets && request.field > QueryFacet::Tags) {
     length = request.field == QueryFacet::Show ? 5 : request.field == QueryFacet::Where ? 3 : 4;
     for (unsigned i = 0; i < length; ++i) entries[i] = {0, 0, 0, out.entries[i].books, uint8_t(i)};
-  } else if (groups || facets) {
+  } else {
     if (facets)
       for (unsigned i = 0; i < selections.count; ++i) entries[length++] = {UINT32_MAX, i, 0, 0};
-    std::sort(entries, entries + length, [&](const Entry& a, const Entry& b) {
-      const int c = compareText(label(a), label(b));
-      if (c) return c < 0;
-      if (groups) {
-        const int raw = std::strcmp(series ? text(a.key) : label(a), series ? text(b.key) : label(b));
-        if (raw) return raw < 0;
+    // The comparator is one pointer, not a chain of captured sort closures.
+    // std::sort may copy it onto recursive frames on constrained workers.
+    std::sort(entries, entries + length, Order{*this});
+    if (groups || facets) {
+      uint32_t unique = 0;
+      for (uint32_t i = 0; i < length; ++i) {
+        const bool same =
+            unique && !compareText(selectionLabel(entries[unique - 1]), selectionLabel(entries[i])) &&
+            (!groups || !std::strcmp(series ? text(entries[unique - 1].key) : selectionLabel(entries[unique - 1]),
+                                     series ? text(entries[i].key) : selectionLabel(entries[i])));
+        if (same)
+          entries[unique - 1].books += entries[i].books;
+        else
+          entries[unique++] = entries[i];
       }
-      if (facets && (a.ordinal == UINT32_MAX || b.ordinal == UINT32_MAX)) {
-        if (a.ordinal != b.ordinal) return a.ordinal == UINT32_MAX;
-        return a.label < b.label;
-      }
-      return a.ordinal < b.ordinal;
-    });
-    uint32_t unique = 0;
-    for (uint32_t i = 0; i < length; ++i) {
-      const bool same = unique && !compareText(label(entries[unique - 1]), label(entries[i])) &&
-                        (!groups || !std::strcmp(series ? text(entries[unique - 1].key) : label(entries[unique - 1]),
-                                                 series ? text(entries[i].key) : label(entries[i])));
-      if (same)
-        entries[unique - 1].books += entries[i].books;
-      else
-        entries[unique++] = entries[i];
+      length = unique;
     }
-    length = unique;
-  } else {
-    const auto order = [&](const Row& v) -> const char* {
-      switch (request.filter.sort) {
-        case QuerySort::Title:
-          return text(v.title);
-        case QuerySort::Author:
-          return text(v.authorCount ? v.authors[0] : 0);
-        case QuerySort::Added:
-          return text(v.added);
-        case QuerySort::Last:
-          return text(v.last);
-        default:
-          return "";
-      }
-    };
-    std::sort(entries, entries + length, [&](const Entry& a, const Entry& b) {
-      const auto& av = row(a.ordinal);
-      const auto& bv = row(b.ordinal);
-      const auto groupLabel = [&](const Row& v) {
-        return request.filter.group == QueryGroup::Author ? (v.authorCount ? text(v.authors[0]) : "Unknown author")
-                                                          : (v.series ? text(v.series) : "No series");
-      };
-      if (request.filter.group != QueryGroup::None) {
-        const int groupOrder = compareText(groupLabel(av), groupLabel(bv));
-        if (groupOrder) return groupOrder < 0;
-      }
-      const auto* x = order(av);
-      const auto* y = order(bv);
-      const bool optional = request.filter.sort == QuerySort::Author || request.filter.sort == QuerySort::Added ||
-                            request.filter.sort == QuerySort::Last;
-      if (optional && bool(*x) != bool(*y)) return bool(*x);
-      const int c = compareText(x, y);
-      if (c) return request.filter.descending ? c > 0 : c < 0;
-      if (request.filter.sort == QuerySort::Order && request.filter.descending) return a.ordinal > b.ordinal;
-      return a.ordinal < b.ordinal;
-    });
   }
-  if (facets)
-    std::sort(entries, entries + length, [&](const Entry& a, const Entry& b) {
-      if (bool(a.books) != bool(b.books)) return bool(a.books);
-      return request.field <= QueryFacet::Tags ? compareText(label(a), label(b)) < 0 : a.option < b.option;
-    });
+  if (facets) {
+    scratch_->sortByPresence = true;
+    std::sort(entries, entries + length, Order{*this});
+  }
 }
+
 QueryResult* QueryDirectory::page(const QueryRequest& request, QueryRecord& decoded, void* context, Test test,
                                   uint32_t length) {
   auto& out = scratch_->result;
