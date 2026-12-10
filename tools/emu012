@@ -1214,11 +1214,16 @@ def fresh(state, device):
     )
 
 
-def progress_address(binary):
+def require_matching_elf(binary):
     # Never inspect an address from another build: it could contain private data.
     elf = binary.with_suffix(".elf")
-    if hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
+    if not elf.is_file() or hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
         raise ValueError("matching progress ELF required")
+    return elf
+
+
+def progress_address(binary):
+    require_matching_elf(binary)
     # Resolve the tested ELF each time. Never assume an address across builds.
     nm = (
         Path.home()
@@ -1674,6 +1679,10 @@ def run_all(ns, output, states):
     binary, device = ns.binary.resolve(), ns.device
     if not binary.is_file():
         raise ValueError("firmware binary absent")
+    # Refresh monitoring reads progress through the build's own ELF. Check it
+    # before any emulator starts or the shared identity is leased: a bundle
+    # without firmware.elf otherwise failed mid-scenario as a step fault.
+    require_matching_elf(binary)
     ports = fixture_ports(ns.fixture_state) if getattr(ns, "fixture_state", None) else None
     results = []
     inconclusive = []

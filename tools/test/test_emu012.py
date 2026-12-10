@@ -18,6 +18,16 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        # Scenario tests use stand-in binaries; the ELF preflight has its own test.
+        from unittest.mock import patch
+
+        if self._testMethodName not in ("test_missing_elf_fails_preflight_before_any_emulator",
+                                        "test_mismatched_elf_is_rejected_before_memory_inspection"):
+            guard = patch.object(m, "require_matching_elf")
+            guard.start()
+            self.addCleanup(guard.stop)
+
     def test_query_progress_and_membership_telemetry_allow_only_fixed_numeric_fields(self):
         for body in ('[BSLIST] Scene panel=1 root=0',
                      '[BSLIST] Request panel=3 root=7 offset=0',
@@ -1016,8 +1026,22 @@ class AdapterTests(unittest.TestCase):
             binary = Path(d) / "firmware.bin"
             binary.write_bytes(bytes(256))
             binary.with_suffix(".elf").write_bytes(b"different-build")
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
                 m.progress_address(binary)
+
+    def test_missing_elf_fails_preflight_before_any_emulator(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as d:
+            binary = Path(d) / "firmware.bin"
+            binary.write_bytes(bytes(256))
+            with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
+                m.progress_address(binary)
+            from unittest.mock import patch
+
+            with patch.object(m, "drive", side_effect=AssertionError("emulator started")):
+                with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
+                    m.run_all(SimpleNamespace(binary=binary, device="x4pro"), Path(d), Path(d))
 
     def test_numeric_settled_marker_is_idempotent(self):
         safe = m.sanitize(
