@@ -1317,6 +1317,65 @@ TEST(QueryDirectory, SlicedPreparationAndEverySupportedPredicatePreserveScannerR
   compare();
 }
 
+// Group lists order by a folded four-byte label prefix before full text.
+// Labels differing inside, at and past that prefix, by case only, and by
+// bytes above ASCII must still page exactly as the bounded scanner does.
+TEST(QueryDirectory, GroupPrefixOrderingMatchesScannerForShortCaseAndWideLabels) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(9, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  const char* labels[] = {"abcd",  "ABCD",   "abcde", "abcD a", "abc",    "ab",     "a",      "B",
+                          "b",     "abce",   "abcc",  "Zed",    "zed",    "\xc3\xa9" "clair", "\xc3\xa9", "~tilde",
+                          "abcd~", "abcdA",  "aBcDa", "a b",    "a-b",    "",       "Writer", "writer"};
+  constexpr unsigned count = sizeof(labels) / sizeof(labels[0]);
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < count * 2; ++n) {
+    const auto* label = labels[(n * 7) % count];
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::snprintf(record.title.data(), record.title.size(), "Book %03u", n);
+    metadata.title = record.title;
+    metadata.authorCount = label[0] ? 1 : 0;
+    std::snprintf(metadata.authors[0].data(), 96, "%s", label);
+    std::snprintf(metadata.series.data(), metadata.series.size(), "%s", labels[(n * 5 + 3) % count]);
+    std::snprintf(metadata.seriesAlias.data(), metadata.seriesAlias.size(), "key-%u", n % 3);
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  while (directory.busy()) ASSERT_TRUE(directory.tick());
+  ASSERT_TRUE(directory.ready());
+  StoredQuerySource slow(store), fast(store);
+  fast.directory(&directory);
+  Queries baseline(slow.source()), indexed(fast.source());
+  QueryRequest request{};
+  request.limit = 4;
+  request.includeCounts = false;
+  request.kind = QueryKind::Groups;
+  QueryResult a{}, b{};
+  for (auto group : {QueryGroup::Author, QueryGroup::Series})
+    for (unsigned offset = 0; offset < count * 2; offset += request.limit) {
+      request.filter.group = group;
+      request.offset = offset;
+      ASSERT_TRUE(baseline.start(request));
+      while (baseline.busy()) baseline.tick();
+      baseline.copyResult(a);
+      ASSERT_TRUE(indexed.start(request));
+      while (indexed.busy()) indexed.tick();
+      indexed.copyResult(b);
+      ASSERT_EQ(b.availability, a.availability);
+      ASSERT_EQ(b.count, a.count) << unsigned(group) << " offset " << offset;
+      EXPECT_EQ(b.hasMore, a.hasMore);
+      for (unsigned i = 0; i < a.count; ++i) {
+        EXPECT_EQ(b.entries[i].label, a.entries[i].label) << unsigned(group) << " offset " << offset + i;
+        EXPECT_EQ(b.entries[i].groupKey, a.entries[i].groupKey);
+        EXPECT_EQ(b.entries[i].books, a.entries[i].books) << b.entries[i].label.data();
+        EXPECT_EQ(b.entries[i].book.key, a.entries[i].book.key);
+      }
+    }
+}
+
 TEST(QueryDirectory, LargeFilteredPagesUseBoundedReadsAndRetireWithTheirGeneration) {
   card = {};
   card.recordEvents = false;

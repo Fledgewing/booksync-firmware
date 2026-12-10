@@ -292,7 +292,7 @@ class AdapterTests(unittest.TestCase):
                 output = root / "captures"
                 output.mkdir()
                 ns = SimpleNamespace(binary=binary, device=device, only="full-refresh-repeat",
-                                     x3_baseline="transferred", timeout=30, trace=False)
+                                     x3_baseline="signed", timeout=30, trace=False)
                 steps = []
 
                 def drive(_args, _binary, scenario, command, *_rest):
@@ -310,6 +310,7 @@ class AdapterTests(unittest.TestCase):
                             "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]}}
 
                 copies = []
+                (root / "emu/snapshots" / device / "signed-in").mkdir(parents=True)
 
                 def clone(source, target):
                     copies.append((source, target))
@@ -321,7 +322,6 @@ class AdapterTests(unittest.TestCase):
                     patch.object(m.host_diag, "wait_signed_identity"),
                     patch.object(m, "SUPERVISOR", None),
                     patch.object(m, "clone", side_effect=clone),
-                    patch.object(m, "transfer_pro_state_to_x3", side_effect=lambda state, _old: (state / "x3").mkdir(parents=True)),
                     patch.object(m, "arguments", return_value=SimpleNamespace()),
                     patch.object(m.r, "provision_emulator_wifi", return_value={}),
                     patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
@@ -441,8 +441,9 @@ class AdapterTests(unittest.TestCase):
             binary.write_bytes(b"test")
             output = root / "captures"
             output.mkdir()
+            (root / "emu/snapshots/x4pro/signed-in").mkdir(parents=True)
             ns = SimpleNamespace(binary=binary, device="x4pro", only="full-refresh-repeat",
-                                 x3_baseline="transferred", timeout=30, trace=False)
+                                 x3_baseline="signed", timeout=30, trace=False)
             failed = {"ok": False, "reasons": ["psram-floor"], "identityInterruptions": [],
                       "scenario": "full-refresh",
                       "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]}}
@@ -760,11 +761,12 @@ class AdapterTests(unittest.TestCase):
             binary.write_bytes(b"test")
             output = root / "captures"
             output.mkdir()
+            (root / "emu/snapshots/x4pro/signed-in").mkdir(parents=True)
             ns = SimpleNamespace(
                 binary=binary,
                 device="x4pro",
                 only="upgrade",
-                x3_baseline="transferred",
+                x3_baseline="signed",
                 timeout=30,
                 trace=False,
             )
@@ -836,11 +838,12 @@ class AdapterTests(unittest.TestCase):
             binary.write_bytes(b"test")
             output = root / "captures"
             output.mkdir()
+            (root / "emu/snapshots/x4pro/signed-in").mkdir(parents=True)
             ns = SimpleNamespace(
                 binary=binary,
                 device="x4pro",
                 only="full-refresh",
-                x3_baseline="transferred",
+                x3_baseline="signed",
                 timeout=30,
                 trace=False,
             )
@@ -1151,52 +1154,57 @@ class AdapterTests(unittest.TestCase):
         )
         self.assertEqual(failed["reasons"], ["error-line"])
 
-    def test_cross_profile_transfer_keeps_c3_boot_and_original_nvs_entries(self):
-        import shutil
+    def test_each_model_runs_on_its_own_signed_state(self):
+        """An X3 on the Pro's copy shared its tailnet node key and never
+        connected (tcp-connect-failed from 12-09). Never clone another model."""
+        import json
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        mk = m.r.module(
-            m.BASE / "toolchains/eink-qemu/eink-qemu/mkflash.py", "emu012_test_flash"
-        )
-        nvs = mk.mknvs
-        off, size = 0x9000, 0x5000
-        original = bytearray(b"\xff" * 0x1000000)
-        original[:8] = b"PRO-BOOT"
-        original[off : off + size] = nvs.image(size, "fixture", {"value": 37})
-        c3 = bytearray(b"\xff" * 0x1000000)
-        c3[:8] = b"C3--BOOT"
-        fixture = SimpleNamespace(
-            make_flash=lambda *args: bytes(c3),
-            read_partitions=lambda *args: [(1, 2, off, size)],
-            mknvs=nvs,
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source = root / "untouched"
-            source.mkdir()
-            (source / "flash.bin").write_bytes(original)
-            (source / "sd.img").write_bytes(b"synthetic card")
+        for device, present in (("x3", True), ("x3", False), ("x4pro", True)):
+            with self.subTest(device=device, present=present), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                binary = root / "firmware.bin"
+                binary.write_bytes(b"test")
+                output = root / "captures"
+                output.mkdir()
+                (root / "emu/snapshots/x4pro/signed-in").mkdir(parents=True)
+                if present:
+                    (root / "emu/snapshots" / device / "signed-in").mkdir(parents=True, exist_ok=True)
+                copies = []
 
-            def copied(_source, target):
-                shutil.copytree(source, target)
+                def clone(source, target):
+                    copies.append(source)
+                    target.mkdir(parents=True)
 
-            with (
-                patch.object(m, "clone", copied),
-                patch.object(m.r, "module", return_value=fixture),
-            ):
-                result = m.transfer_pro_state_to_x3(
-                    root / "copy", Path("synthetic.bin")
-                )
-            self.assertTrue(all(result.values()))
-            self.assertEqual((source / "flash.bin").read_bytes(), bytes(original))
-            self.assertEqual((root / "copy/x3/sd.img").read_bytes(), b"synthetic card")
-            flash = (root / "copy/x3/flash.bin").read_bytes()
-            self.assertEqual(flash[:off], bytes(c3[:off]))
-            self.assertEqual(flash[off : off + 4096], bytes(original[off : off + 4096]))
-            self.assertIn(b"cphw\0", flash[off + 4096 : off + 8192])
-            self.assertIn(b"dev_det\0", flash[off + 4096 : off + 8192])
-            self.assertEqual(flash[off + size :], bytes(c3[off + size :]))
+                def drive(_args, _binary, scenario, *_rest):
+                    (output / scenario).mkdir(exist_ok=True)
+                    (output / scenario / "firmware.log").write_text("")
+                    return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                            "evidence": {}, "internalMin": 50000, "internalLargest": 30000,
+                            "psramMin": 5000000, "psramLargest": 4000000,
+                            "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]}}
+
+                ns = SimpleNamespace(binary=binary, device=device, only="full-refresh",
+                                     x3_baseline="signed", timeout=30, trace=False)
+                with (
+                    patch.object(m, "BASE", root),
+                    patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
+                    patch.object(m.host_diag, "wait_signed_identity"),
+                    patch.object(m, "SUPERVISOR", None),
+                    patch.object(m, "clone", side_effect=clone),
+                    patch.object(m, "arguments", return_value=SimpleNamespace()),
+                    patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                    patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
+                    patch.object(m, "drive", side_effect=drive),
+                ):
+                    m.run_all(ns, output, root / "states")
+                summary = json.loads((output / "summary.json").read_text())
+                self.assertEqual(copies, [root / "emu/snapshots" / device / "signed-in"] if present else [])
+                first = summary["scenarios"][0]
+                if not present:
+                    self.assertFalse(first["ok"])
+                    self.assertIn("matching-signed-in-baseline-unavailable", first["reasons"])
 
 
 if __name__ == "__main__":

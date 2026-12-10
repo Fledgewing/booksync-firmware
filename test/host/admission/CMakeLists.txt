@@ -50,6 +50,7 @@ add_test(NAME FatFreeCount COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_
 add_test(NAME TailnetTeardown COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_teardown_test.py)
 add_test(NAME TailnetTaskBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_task_budget_test.py)
 add_test(NAME EmptySweepBudget COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../catalog_jobs/empty_sweep_budget_test.py)
+add_test(NAME BackfillCancel COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../catalog_jobs/backfill_cancel_test.py)
 
 add_test(NAME HomeNetworkCache COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/home_cache_test.py)
 add_test(NAME TailnetControlWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tailnet_control_wait_test.py)

@@ -30,7 +30,6 @@ RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
 # Import the trusted runner from the same bytes whose hash is retained.
 exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
 host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
-peer_cache = r.module(ROOT / "tools/emu012_peer_cache.py", "emu012_portable_peer_cache")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
 for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
@@ -1602,65 +1601,11 @@ def seed_tour_book(args):
     )
 
 
-def transfer_pro_state_to_x3(state, binary):
-    """Copy portable SD/NVS bytes only; C3 keeps its own bootloader/table/app.
-
-    Seed the model's cached board detection in an erased NVS page, preserving
-    every original credential entry. No private value leaves these copied files.
-    """
-    import struct
-    import zlib
-
-    target = state / "x3"
-    clone(BASE / "emu/snapshots/x4pro/signed-in", target)
-    mk = r.module(
-        BASE / "toolchains/eink-qemu/eink-qemu/mkflash.py", "emu012_transfer_flash"
-    )
-    old = (target / "flash.bin").read_bytes()
-    flash = bytearray(mk.make_flash(binary, "x3", binary.with_suffix(".parttable")))
-    old_nvs = next(p for p in mk.read_partitions(old[0x8000:0x8C00]) if p[:2] == (1, 2))
-    new_nvs = next(
-        p for p in mk.read_partitions(flash[0x8000:0x8C00]) if p[:2] == (1, 2)
-    )
-    if old_nvs[3] != new_nvs[3]:
-        raise ValueError("NVS transfer partition sizes differ")
-    data = bytearray(old[old_nvs[2] : old_nvs[2] + old_nvs[3]])
-    used_namespaces, maximum, free_page, board_namespace = set(), 0, None, None
-    for offset in range(0, len(data), 4096):
-        page = data[offset : offset + 4096]
-        if page == b"\xff" * 4096:
-            if free_page is None:
-                free_page = offset
-            continue
-        maximum = max(maximum, struct.unpack_from("<I", page, 4)[0])
-        for index in range(126):
-            if (page[32 + index // 4] >> ((index % 4) * 2)) & 3 != 2:
-                continue
-            entry = page[64 + index * 32 : 96 + index * 32]
-            if entry[0] == 0 and entry[1] == 1:
-                used_namespaces.add(entry[24])
-                if entry[8:24].split(b"\0")[0] == b"cphw":
-                    board_namespace = entry[24]
-    if free_page is None:
-        raise ValueError("NVS transfer has no erased page for board model")
-    nvs = mk.mknvs
-    ns = board_namespace or next(n for n in range(1, 255) if n not in used_namespaces)
-    entries = ([] if board_namespace else [nvs.entry(0, "cphw", ns)]) + [
-        nvs.entry(ns, "dev_det", 2)
-    ]
-    page = bytearray(nvs.page(entries))
-    struct.pack_into("<I", page, 4, maximum + 1)
-    struct.pack_into(
-        "<I", page, 28, zlib.crc32(bytes(page[4:28]), 0xFFFFFFFF) & 0xFFFFFFFF
-    )
-    data[free_page : free_page + 4096] = page
-    if not any(data[off:off + 4096] == b"\xff" * 4096 for off in range(0, len(data), 4096)):
-        raise ValueError("copied NVS has no erased spare page after board preparation")
-    data, routing = peer_cache.compact_peer_cache(data)
-    (state / "routing-cache-conversion.json").write_text(json.dumps(routing, indent=2) + "\n")
-    flash[new_nvs[2] : new_nvs[2] + new_nvs[3]] = data
-    (target / "flash.bin").write_bytes(flash)
-    return {"sdCopied": True, "nvsCopied": True, "c3BoardSeedAdded": True}
+def signed_snapshot(device):
+    """Each model's own signed-in copy. A device's network identity, routing
+    cache and board records belong to that model; another model's snapshot
+    shares its tailnet node key and never connects (X3 on the Pro copy)."""
+    return BASE / "emu/snapshots" / device / "signed-in"
 
 
 def write_result(output, name, value):
@@ -1687,7 +1632,7 @@ def run_all(ns, output, states):
     results = []
     inconclusive = []
     attempts = {}
-    signed = device == "x4pro" or ns.x3_baseline == "transferred"
+    signed = device == "x4pro" or ns.x3_baseline == "signed"
     # Never share mutable state between scenarios, except that the repeat Full
     # refresh clones the state its first pass published: a reader refreshes over
     # the catalog an earlier refresh saved (build 1142 paused only there). It
@@ -1718,6 +1663,8 @@ def run_all(ns, output, states):
         proxy = None
         identity_lease = None
         try:
+            if scenario in ("upgrade", "full-refresh") and signed and not signed_snapshot(device).is_dir():
+                raise r.LoopFailure("matching-signed-in-baseline-unavailable")
             if scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed:
                 if SUPERVISOR is not None:
                     SUPERVISOR.wait_available()
@@ -1729,19 +1676,11 @@ def run_all(ns, output, states):
                     raise r.LoopFailure("first-full-refresh-required")
                 clone(states / "full-refresh" / device, state / device)
             elif scenario in ("upgrade", "full-refresh"):
-                if device == "x4pro":
-                    clone(BASE / "emu/snapshots/x4pro/signed-in", state / device)
+                if signed:
+                    clone(signed_snapshot(device), state / device)
                 else:
-                    if ns.x3_baseline == "transferred":
-                        old_x3 = (
-                            BASE
-                            / "dl/run47418582403/default/firmware-x3-x4-v2.0.0.1025-bookorbit.1.bin"
-                        )
-                        transfer_pro_state_to_x3(state, old_x3)
-                        capture = False
-                    else:
-                        fresh(state, device)
-                        capture = True
+                    fresh(state, device)
+                    capture = True
             else:
                 fresh(state, device)
             args = arguments(state, device, output, binary, capture, ns.timeout)
@@ -1815,9 +1754,7 @@ def run_all(ns, output, states):
                     for row in result.get("diagnostics", {}).get("networkEvents", [])
                     for event in row["events"]
                 }
-                if (
-                    device == "x4pro" or ns.x3_baseline == "transferred"
-                ) and "wireguard-ready" not in events:
+                if signed and "wireguard-ready" not in events:
                     result["reasons"].append("retained-connectivity-not-proven")
                 if device == "x3" and proxy:
                     result["baseline"] = (
@@ -1851,7 +1788,7 @@ def run_all(ns, output, states):
                     for row in result.get("diagnostics", {}).get("networkEvents", [])
                     for event in row["events"]
                 }
-                if (device == "x4pro" or ns.x3_baseline == "transferred") and (
+                if signed and (
                     "wireguard-ready" not in events
                     or not events
                     & {
@@ -2151,7 +2088,7 @@ def main():
     p.add_argument("--synthetic-state", type=Path, help="completed test-only synthetic state; copied before use")
     p.add_argument("--trace", action="store_true")
     p.add_argument(
-        "--x3-baseline", choices=("transferred", "e2e"), default="transferred"
+        "--x3-baseline", choices=("signed", "e2e"), default="signed"
     )
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
@@ -2169,10 +2106,11 @@ def main():
     output = BASE / "captures/emu012" / stamp / ns.device
     states = BASE / "emu-runs" / ("emu012-" + stamp)
     if ns.scenario == "all":
-        baseline = BASE / "emu/snapshots/x4pro/signed-in"
+        baseline = signed_snapshot(ns.device)
         before = {
             name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
             for name in ("flash.bin", "sd.img")
+            if (baseline / name).is_file()
         }
         global SUPERVISOR
         host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
@@ -2207,7 +2145,7 @@ def main():
         raise ValueError("synthetic copy is only supported by loaded-tour")
     if ns.scenario == "signed-probe":
         host_diag.wait_signed_identity(BASE)
-        clone(BASE / "emu/snapshots/x4pro/signed-in", states / ns.device)
+        clone(signed_snapshot(ns.device), states / ns.device)
     else:
         fresh(states, ns.device)
     args = arguments(

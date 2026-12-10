@@ -9,13 +9,13 @@ find the cause, add its regression, rebuild and repeat the gate. A diagnostic
 replay used to distinguish a transient failure also retains the earlier result.
 Never qualify a candidate by discarding a failed run.
 
-The real-account gate uses signed-in X4 Pro and the retained-identity X3 transfer.
-The transfer keeps C3's bootloader/table and copies portable SD/NVS state. Pro's
-740-byte public peer cache is compacted to C3's existing 280-byte capacity in
-place, preserving the saved server peer before filling remaining slots by LRU.
-It preserves identity records and the erased NVS page reserve; it never reads
-an authentication-key file. A copy is not connectivity proof: upgrade and refresh
-must still pass the retained-network, heap and terminal-settlement checks.
+The real-account gate runs each model on its own signed-in snapshot,
+`emu/snapshots/<device>/signed-in`. A model never runs on another model's copy:
+from 12-09 the X3 ran on the Pro's NVS, shared its tailnet node key, and every
+refresh ended in `tcp-connect-failed`. Without an X3 snapshot the signed X3
+scenarios fail with `matching-signed-in-baseline-unavailable`. A copy is not
+connectivity proof: upgrade and refresh must still pass the retained-network,
+heap and terminal-settlement checks.
 The owned 10,020-book synthetic X3 baseline remains an explicitly labeled
 auxiliary test, not proof of real-account connectivity.
 
@@ -27,7 +27,7 @@ Refresh timing targets are 900 guest seconds on real Pro and 1,800 on
 X3; Pro also has an absolute 1,800-second ceiling. Both retain the same heap,
 progress, terminal-settlement and restart checks. Measurement definitions,
 per-phase ledgers and the native ProjectionStore port plan are in
-[emu-refresh-speed.md](emu-refresh-speed.md). A failed real transfer blocks the
+[emu-refresh-speed.md](emu-refresh-speed.md). A failed real-account run blocks the
 real-account handoff; synthetic results are reported separately and do not
 claim that the user's real X3 account has been paired.
 
@@ -76,7 +76,7 @@ Each invocation creates a unique private directory under
 `~/booksync-review/emu-runs/emu012-*`. Each scenario gets an independent flash/SD
 pair. On macOS, copies use APFS copy-on-write clones, never hard links. There is
 no `--state` override that can accidentally point this adapter at the original.
-The signed-in source is `~/booksync-review/emu/snapshots/x4pro/signed-in`.
+The signed-in source is `~/booksync-review/emu/snapshots/<device>/signed-in`.
 Before/after full-image hashes are compared in memory; the result records only
 whether both originals stayed unchanged. The canonical live state is never used. Signed-in copied-state jobs also take
 an advisory lock under `emu-runs/`: separate state directories still retain the
@@ -118,9 +118,7 @@ do not label that initial capture as Home in a review or handoff.
   and OTA selection, boot 0.12 and require retained login/Wi-Fi import plus
   positive retained-network evidence and a complete post-upgrade refresh.
   Provision the known emulator AP on the copy before booting 1025. Imported bytes
-  alone are not a pass. Cross-profile SD/NVS transfer is diagnostic only: it keeps
-  C3's bootloader/table/app, copies NVS only when partition sizes match and adds
-  the emulator's X3 board-detection entry in an erased NVS page.
+  alone are not a pass.
 * **Full refresh:** a different signed-in copy receives the known synthetic open
   emulator AP credential **before** 0.12 import. The original 0.11 snapshot has
   a last-connected open AP but no saved credential for it, as documented by the
@@ -144,7 +142,7 @@ do not label that initial capture as Home in a review or handoff.
   single-refresh check and then paused for memory on a real X4 Pro's second Full
   refresh, when the previous catalog's indexes and the new ones were both
   resident. `--only full-refresh-repeat` runs both passes. The case runs on the
-  real signed copy (Pro, and X3 with the transferred baseline) and on the
+  real signed copy (each model its own) and on the
   synthetic X3 baseline (`--x3-baseline e2e`), where the repeat's loopback
   server listens on the port the first pass saved and no tailnet is required.
 * **PSRAM floor (X4 Pro):** every X4 Pro drive also records `psramMin`, the
@@ -194,12 +192,6 @@ proofs, while all six Tailnet key blobs stay in NVS. Reading history and other
 legacy queues are not imported. No partition migration is documented or needed
 for this supplied image pair.
 
-The X3 transfer copies SD and compatible NVS bytes while retaining C3's own
-bootloader, table and application. `routing-cache-conversion.json` records only
-numeric/boolean proof of the copied public cache adaptation. CRC, count, chunk,
-identity-byte and erased-page checks guard the conversion. Keeping only recent
-peers can drop the saved server route and force an unnecessary control session;
-appending a new NVS page can exhaust its garbage-collection reserve.
 `--device x3 --x3-baseline e2e` creates an independent 1025 synthetic baseline
 with 10,020 books and tests its app-only upgrade; this does not claim real X3
 pairing or user-server coverage. X4 Classic builds ESP32-S3 (image chip ID 9),

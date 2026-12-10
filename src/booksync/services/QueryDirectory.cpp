@@ -42,6 +42,19 @@ int compareText(const char* a, const char* b) {
     if (!x) return 0;
   }
 }
+// compareText's case fold of the first four bytes, big-endian: unequal
+// prefixes order exactly as compareText orders the whole strings.
+uint32_t groupPrefix(const char* text) {
+  uint32_t value = 0;
+  bool ended = false;
+  for (unsigned i = 0; i < 4; ++i) {
+    unsigned char c = ended ? 0 : static_cast<unsigned char>(text[i]);
+    ended = ended || !c;
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    value = (value << 8) | c;
+  }
+  return value;
+}
 template <size_t N>
 void copyText(std::array<char, N>& out, const char* in) {
   const size_t n = std::min(N - 1, std::strlen(in));
@@ -619,6 +632,7 @@ bool QueryDirectory::before(const Entry& a, const Entry& b) const {
     return sortField_ <= QueryFacet::Tags ? compareText(selectionLabel(a), selectionLabel(b)) < 0 : a.option < b.option;
   }
   if (groups || facets) {
+    if (sortGroupPrefix_ && a.books != b.books) return a.books < b.books;
     const int c = compareText(selectionLabel(a), selectionLabel(b));
     if (c) return c < 0;
     if (groups) {
@@ -695,8 +709,19 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
     // Keep their stable ordinal ties without repeating an O(N log N) sort.
     if (!groups && !facets && sortMode_ == QuerySort::Order && sortGroup_ == QueryGroup::None) {
       if (sortDescending_) std::reverse(entries, entries + length);
-    } else if (!std::is_sorted(entries, entries + length, Order{*this}))
-      std::sort(entries, entries + length, Order{*this});
+    } else {
+      // A first group list sorts every book by its label in PSRAM. Order most
+      // pairs by a folded four-byte prefix held in the not-yet-counted books
+      // word (each gathered group entry counts one book), so a cold Authors
+      // open does not wait on 10k full-text comparisons.
+      sortGroupPrefix_ = groups;
+      for (uint32_t i = 0; sortGroupPrefix_ && i < length; ++i)
+        entries[i].books = groupPrefix(selectionLabel(entries[i]));
+      if (!std::is_sorted(entries, entries + length, Order{*this}))
+        std::sort(entries, entries + length, Order{*this});
+      for (uint32_t i = 0; sortGroupPrefix_ && i < length; ++i) entries[i].books = 1;
+      sortGroupPrefix_ = false;
+    }
     if (groups || facets) {
       uint32_t unique = 0;
       for (uint32_t i = 0; i < length; ++i) {
