@@ -754,6 +754,65 @@ TEST(CatalogStateMachine, ApprovedTextRowsAndSourcePagesRemainBounded) {
   EXPECT_EQ(ui.catalogOffset(), 3u);
 }
 
+// A list whose search index is still being prepared answers "pending". A
+// swipe made then must turn the page once the index is ready, not vanish.
+void holdQueryForIndex(catalogFixture::SceneLibrary& f) {
+  f.result.pending = true;
+  f.result.count = 0;
+  f.result.hasMore = false;
+  f.result.publication = ++f.sequence;
+}
+void finishIndex(catalogFixture::SceneLibrary& f) {
+  const auto queries = f.queries;
+  f.requestQuery(f.wanted);  // the same request, now answered with rows
+  f.queries = queries;
+}
+TEST(CatalogStateMachine, SwipeDuringIndexPreparationTurnsThePageWhenReady) {
+  catalogFixture::SceneLibrary f;
+  TestCatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::All);
+  holdQueryForIndex(f);
+  ui.pollCatalog();
+  ASSERT_EQ(ui.catalogState(), CatalogSurface::State::Loading);
+  const uint32_t rows = f.wanted.limit;
+  const auto queries = f.queries;
+  ui.pageCatalog(1);
+  EXPECT_EQ(ui.catalogOffset(), 0u);
+  EXPECT_EQ(f.queries, queries);
+  finishIndex(f);
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogOffset(), rows);
+  EXPECT_EQ(f.wanted.offset, rows);
+  EXPECT_EQ(f.queries, queries + 1);
+
+  holdQueryForIndex(f);
+  ui.pollCatalog();
+  ASSERT_EQ(ui.catalogState(), CatalogSurface::State::Loading);
+  ui.pageCatalog(-1);
+  EXPECT_EQ(ui.catalogOffset(), rows);
+  finishIndex(f);
+  EXPECT_TRUE(ui.pollCatalog());
+  EXPECT_EQ(ui.catalogOffset(), 0u);
+  EXPECT_EQ(f.wanted.offset, 0u);
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogState(), CatalogSurface::State::Ready);
+}
+TEST(CatalogStateMachine, SwipeQueuedDuringIndexDoesNotFollowANewList) {
+  catalogFixture::SceneLibrary f;
+  TestCatalogSurface ui(f);
+  ui.enterCatalog();
+  ui.browseCatalog(CatalogRoot::All);
+  holdQueryForIndex(f);
+  ui.pollCatalog();
+  ui.pageCatalog(1);
+  ui.browseCatalog(CatalogRoot::OnCard);
+  ui.pollCatalog();
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogOffset(), 0u);
+  EXPECT_EQ(f.wanted.offset, 0u);
+}
+
 TEST(CatalogStateMachine, MissingListKeepsFilterAndRetryAsSeparateActions) {
   catalogFixture::SceneLibrary f;
   f.configureScene(14);
