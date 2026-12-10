@@ -144,8 +144,9 @@ do not label that initial capture as Home in a review or handoff.
   single-refresh check and then paused for memory on a real X4 Pro's second Full
   refresh, when the previous catalog's indexes and the new ones were both
   resident. `--only full-refresh-repeat` runs both passes. The case runs on the
-  real signed copy (Pro, and X3 with the transferred baseline); the synthetic X3
-  baseline omits it.
+  real signed copy (Pro, and X3 with the transferred baseline) and on the
+  synthetic X3 baseline (`--x3-baseline e2e`), where the repeat's loopback
+  server listens on the port the first pass saved and no tailnet is required.
 * **PSRAM floor (X4 Pro):** every X4 Pro drive also records `psramMin`, the
   lowest sum of SPIRAM `infoMinFree` across complete heap walks, and fails below
   1536 KiB (`psram-floor`), the floor Orbify's emu-loop uses: 1 MiB catalog floor

@@ -340,6 +340,59 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(repeat["ok"], not reasons)
                 self.assertEqual(repeat["firstPass"]["psramMin"], 5000000)
 
+    def test_synthetic_x3_repeat_reuses_the_first_pass_server_port(self):
+        import json
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            ns = SimpleNamespace(binary=binary, device="x3", only="full-refresh-repeat",
+                                 x3_baseline="e2e", timeout=30, trace=False)
+            ports = []
+
+            def proxy(_wrong, _ports=None, listen_port=0):
+                ports.append(listen_port)
+                return SimpleNamespace(server_address=("127.0.0.1", listen_port or 41000),
+                                       state=SimpleNamespace(lock=threading.Lock(), entries=[]),
+                                       guest_requests=0, guest_401=0,
+                                       shutdown=lambda: None, server_close=lambda: None)
+
+            def drive(_args, _binary, scenario, _command, *_rest):
+                folder = output / scenario
+                folder.mkdir(exist_ok=True)
+                (folder / "firmware.log").write_text("[100] [BSC] Delta committed: books=1\n")
+                return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                        "internalMin": 50000, "internalLargest": 30000, "psramMin": None,
+                        "psramLargest": None,
+                        "evidence": {"terminal": {"jobStartedGuestSeconds": 800.0}},
+                        "diagnostics": {"networkEvents": [{"events": ["wifi-joined"]}]}}
+
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "fresh", side_effect=lambda state, device: (state / device).mkdir(parents=True)),
+                patch.object(m, "clone", side_effect=lambda _s, target: target.mkdir(parents=True)),
+                patch.object(m, "arguments", side_effect=lambda state, device, *_a: SimpleNamespace(state=state, device=device)),
+                patch.object(m, "start_test_proxy", side_effect=proxy),
+                patch.object(m, "seed"),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "drive", side_effect=drive),
+            ):
+                m.run_all(ns, output, root / "states")
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertEqual([x["scenario"] for x in summary["scenarios"]],
+                             ["full-refresh", "full-refresh-repeat"])
+            # No tailnet on the loopback fixture; the repeat answers on the
+            # port the first pass saved in the reader's account.
+            self.assertEqual(summary["scenarios"][1]["reasons"], [])
+            self.assertEqual(ports, [0, 41000])
+
     def test_repeat_request_waits_for_boot_sync_and_directory_preparation(self):
         synced = "[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"
         self.assertFalse(m.boot_work_quiet("[100] [ADMISSION] sync selected: x\n"))
