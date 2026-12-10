@@ -134,6 +134,25 @@ do not label that initial capture as Home in a review or handoff.
   scenario-start boundary; a restart during the monitored job fails. Setup/boot
   resets remain visible in the runner diagnostics. Only the modeled missing IMU uses the runner's existing
   narrow exception.
+* **Full refresh twice (`full-refresh-repeat`):** clone the state the passing
+  full-refresh scenario published, boot it again and wait for any boot-time job
+  to settle. Then request a Full refresh from Settings > Sync, as a reader does,
+  and monitor it to the same terminal, stall, reset and heap gates as the first
+  pass. A new worker admission after the input proves the request; a `Delta
+  committed` line after it fails the case (`repeat-was-not-full-refresh`). The
+  time limit counts from the requested job's start. 0.11 build 1142 passed every
+  single-refresh check and then paused for memory on a real X4 Pro's second Full
+  refresh, when the previous catalog's indexes and the new ones were both
+  resident. `--only full-refresh-repeat` runs both passes. The case runs on the
+  real signed copy (Pro, and X3 with the transferred baseline) and on the
+  synthetic X3 baseline (`--x3-baseline e2e`), where the repeat's loopback
+  server listens on the port the first pass saved and no tailnet is required.
+* **PSRAM floor (X4 Pro):** every X4 Pro drive also records `psramMin`, the
+  lowest sum of SPIRAM `infoMinFree` across complete heap walks, and fails below
+  1536 KiB (`psram-floor`), the floor Orbify's emu-loop uses: 1 MiB catalog floor
+  plus about 512 KiB that the real radio and DERP buffers take and the emulator
+  does not. A drive with no PSRAM walk also fails. The X3 has no PSRAM floor;
+  its PSRAM figures are reported only.
 * **Settings stress:** independent synthetic cards attempt seven no-Wi-Fi,
   seven connected and six failed-sign-in Settings/Device settings open/close
   cycles. Each screen is verified and each cycle has a heap walk. The failed

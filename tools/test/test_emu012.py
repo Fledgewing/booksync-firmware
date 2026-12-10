@@ -18,6 +18,16 @@ parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_pa
 
 
 class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        # Scenario tests use stand-in binaries; the ELF preflight has its own test.
+        from unittest.mock import patch
+
+        if self._testMethodName not in ("test_missing_elf_fails_preflight_before_any_emulator",
+                                        "test_mismatched_elf_is_rejected_before_memory_inspection"):
+            guard = patch.object(m, "require_matching_elf")
+            guard.start()
+            self.addCleanup(guard.stop)
+
     def test_query_progress_and_membership_telemetry_allow_only_fixed_numeric_fields(self):
         for body in ('[BSLIST] Scene panel=1 root=0',
                      '[BSLIST] Request panel=3 root=7 offset=0',
@@ -239,6 +249,218 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(receipt, [{"name": "screen-library", "guestMs": 10,
                                        "internalMin": 40000, "internalLargest": 20000}])
             self.assertNotIn("PRIVATE", json.dumps(receipt))
+
+    def test_psram_floor_uses_lowest_spiram_watermark(self):
+        import json
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "heaps").mkdir()
+            (root / "run.jsonl").write_text("".join(json.dumps(x) + "\n" for x in (
+                {"step": "heap", "ok": True, "name": "refresh-0"},
+                {"step": "heap", "ok": True, "name": "refresh-1"},
+                {"step": "heap", "ok": True, "name": "partial"})))
+            internal = {"caps": ["INTERNAL"], "infoMinFree": 40000, "largest": 20000}
+            (root / "heaps/refresh-0.json").write_text(json.dumps({"heaps": [internal,
+                {"caps": ["SPIRAM"], "infoMinFree": 3000000, "largest": 2000000}]}))
+            (root / "heaps/refresh-1.json").write_text(json.dumps({"heaps": [internal,
+                {"caps": ["SPIRAM"], "infoMinFree": 1000000, "largest": 600000},
+                {"caps": ["SPIRAM"], "infoMinFree": 300000, "largest": 200000}]}))
+            (root / "heaps/partial.json").write_text(json.dumps({"missing": 1, "heaps": [
+                {"caps": ["SPIRAM"], "infoMinFree": 1, "largest": 1}]}))
+            evidence = m.psram_evidence(root)
+            self.assertEqual(evidence, {"psramMin": 1300000, "psramLargest": 600000, "psramSamples": 2})
+            # 1.3 MB free is below the 1.5 MiB Pro floor (build 1142 paused near 1.26 MB).
+            self.assertEqual(m.psram_floor_reasons("x4pro", evidence), ["psram-floor"])
+            self.assertEqual(m.psram_floor_reasons("x4pro", {"psramMin": None}), ["psram-floor"])
+            self.assertEqual(m.psram_floor_reasons("x4pro", {"psramMin": 1536 * 1024}), [])
+            self.assertEqual(m.psram_floor_reasons("x3", evidence), [])
+
+    def test_repeat_full_refresh_runs_over_the_first_pass_catalog(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        for device, delta, reasons in (
+            ("x4pro", False, []),
+            ("x3", False, []),
+            ("x4pro", True, ["repeat-was-not-full-refresh"]),
+        ):
+            with self.subTest(device=device, delta=delta), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                binary = root / "firmware.bin"
+                binary.write_bytes(b"test")
+                output = root / "captures"
+                output.mkdir()
+                ns = SimpleNamespace(binary=binary, device=device, only="full-refresh-repeat",
+                                     x3_baseline="transferred", timeout=30, trace=False)
+                steps = []
+
+                def drive(_args, _binary, scenario, command, *_rest):
+                    steps.append((scenario, command))
+                    folder = output / scenario
+                    folder.mkdir(exist_ok=True)
+                    log = "[100] [BSC] Delta committed: books=1\n"
+                    if scenario == "full-refresh-repeat" and delta:
+                        log += "[900000] [BSC] Delta committed: books=1\n"
+                    (folder / "firmware.log").write_text(log)
+                    return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                            "internalMin": 50000, "internalLargest": 30000,
+                            "psramMin": 5000000, "psramLargest": 4000000,
+                            "evidence": {"terminal": {"jobStartedGuestSeconds": 800.0}},
+                            "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]}}
+
+                copies = []
+
+                def clone(source, target):
+                    copies.append((source, target))
+                    target.mkdir(parents=True)
+
+                with (
+                    patch.object(m, "BASE", root),
+                    patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
+                    patch.object(m.host_diag, "wait_signed_identity"),
+                    patch.object(m, "SUPERVISOR", None),
+                    patch.object(m, "clone", side_effect=clone),
+                    patch.object(m, "transfer_pro_state_to_x3", side_effect=lambda state, _old: (state / "x3").mkdir(parents=True)),
+                    patch.object(m, "arguments", return_value=SimpleNamespace()),
+                    patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                    patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
+                    patch.object(m, "drive", side_effect=drive),
+                ):
+                    m.run_all(ns, output, root / "states")
+                summary = json.loads((output / "summary.json").read_text())
+                names = [x["scenario"] for x in summary["scenarios"]]
+                self.assertEqual(names, ["full-refresh", "full-refresh-repeat"])
+                self.assertIn(("full-refresh-repeat", ["full-refresh-request"]), steps)
+                # The repeat starts from the state the first pass published.
+                self.assertEqual(copies[-1], (root / "states/full-refresh" / device,
+                                              root / "states/full-refresh-repeat" / device))
+                repeat = summary["scenarios"][1]
+                self.assertEqual(repeat["reasons"], reasons)
+                self.assertEqual(repeat["ok"], not reasons)
+                self.assertEqual(repeat["firstPass"]["psramMin"], 5000000)
+
+    def test_synthetic_x3_repeat_reuses_the_first_pass_server_port(self):
+        import json
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            ns = SimpleNamespace(binary=binary, device="x3", only="full-refresh-repeat",
+                                 x3_baseline="e2e", timeout=30, trace=False)
+            ports = []
+
+            def proxy(_wrong, _ports=None, listen_port=0):
+                ports.append(listen_port)
+                return SimpleNamespace(server_address=("127.0.0.1", listen_port or 41000),
+                                       state=SimpleNamespace(lock=threading.Lock(), entries=[]),
+                                       guest_requests=0, guest_401=0,
+                                       shutdown=lambda: None, server_close=lambda: None)
+
+            def drive(_args, _binary, scenario, _command, *_rest):
+                folder = output / scenario
+                folder.mkdir(exist_ok=True)
+                (folder / "firmware.log").write_text("[100] [BSC] Delta committed: books=1\n")
+                return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                        "internalMin": 50000, "internalLargest": 30000, "psramMin": None,
+                        "psramLargest": None,
+                        "evidence": {"terminal": {"jobStartedGuestSeconds": 800.0}},
+                        "diagnostics": {"networkEvents": [{"events": ["wifi-joined"]}]}}
+
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "fresh", side_effect=lambda state, device: (state / device).mkdir(parents=True)),
+                patch.object(m, "clone", side_effect=lambda _s, target: target.mkdir(parents=True)),
+                patch.object(m, "arguments", side_effect=lambda state, device, *_a: SimpleNamespace(state=state, device=device)),
+                patch.object(m, "start_test_proxy", side_effect=proxy),
+                patch.object(m, "seed"),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "drive", side_effect=drive),
+            ):
+                m.run_all(ns, output, root / "states")
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertEqual([x["scenario"] for x in summary["scenarios"]],
+                             ["full-refresh", "full-refresh-repeat"])
+            # No tailnet on the loopback fixture; the repeat answers on the
+            # port the first pass saved in the reader's account.
+            self.assertEqual(summary["scenarios"][1]["reasons"], [])
+            self.assertEqual(ports, [0, 41000])
+
+    def test_repeat_request_waits_for_boot_sync_and_directory_preparation(self):
+        synced = "[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"
+        self.assertFalse(m.boot_work_quiet("[100] [ADMISSION] sync selected: x\n"))
+        self.assertTrue(m.boot_work_quiet(synced))
+        # Build r12 starts directory preparation right after publication; the
+        # first Settings tap then raced the preparation and the upgrade notice.
+        started = synced + "[950] [INF] [BSQI] Start books=10020\n"
+        self.assertFalse(m.boot_work_quiet(started))
+        self.assertFalse(m.boot_work_quiet(started + "[960] [INF] [BSQI] Progress done=32 total=10020 phase=3\n"))
+        self.assertTrue(m.boot_work_quiet(started + "[990] [INF] [BSQI] Stats slices=9 maxSliceMs=40 restored=0\n"))
+
+    def test_repeat_request_uses_only_keys_each_model_has(self):
+        from types import SimpleNamespace
+
+        for device, forbidden in (("x4pro", "press:back"), ("x3", "touch:")):
+            with self.subTest(device=device):
+                sent = []
+                log = ["[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"]
+
+                def command(_verb, *steps):
+                    sent.extend(steps)
+                    if any(x in ("touch:180,230", "press:confirm") for x in steps):
+                        log[0] += "[950] [ADMISSION] sync selected: x\n"
+                    return ""
+
+                session = SimpleNamespace(args=SimpleNamespace(device=device), command=command,
+                                          log=lambda: log[0])
+                self.assertEqual(m.request_full_refresh(session)["priorJobs"], 1)
+                self.assertFalse([x for x in sent if x.startswith(forbidden)])
+                # Settings > Full refresh is the fourth row on both models.
+                self.assertIn("touch:180,230" if device == "x4pro" else "press:confirm", sent)
+                # Two upgrade screens (News, then the notice) each take a Back
+                # before Settings; one Back left the notice eating the taps.
+                back = "touch:45,30" if device == "x4pro" else "press:back"
+                first_settings = sent.index("touch:390,70" if device == "x4pro" else "press:right")
+                self.assertEqual(sent[:first_settings].count(back), 2)
+
+    def test_repeat_full_refresh_needs_a_passing_first_pass(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            ns = SimpleNamespace(binary=binary, device="x4pro", only="full-refresh-repeat",
+                                 x3_baseline="transferred", timeout=30, trace=False)
+            failed = {"ok": False, "reasons": ["psram-floor"], "identityInterruptions": [],
+                      "scenario": "full-refresh",
+                      "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]}}
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
+                patch.object(m.host_diag, "wait_signed_identity"),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "clone"),
+                patch.object(m, "arguments", return_value=SimpleNamespace()),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
+                patch.object(m, "drive", return_value=failed),
+            ):
+                self.assertEqual(m.run_all(ns, output, root / "states"), 1)
+            summary = json.loads((output / "summary.json").read_text())
+            self.assertFalse(summary["ok"])
+            self.assertEqual([x["scenario"] for x in summary["scenarios"]], ["full-refresh"])
 
     def test_incomplete_heap_is_not_a_floor_measurement(self):
         import json
@@ -857,8 +1079,22 @@ class AdapterTests(unittest.TestCase):
             binary = Path(d) / "firmware.bin"
             binary.write_bytes(bytes(256))
             binary.with_suffix(".elf").write_bytes(b"different-build")
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
                 m.progress_address(binary)
+
+    def test_missing_elf_fails_preflight_before_any_emulator(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as d:
+            binary = Path(d) / "firmware.bin"
+            binary.write_bytes(bytes(256))
+            with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
+                m.progress_address(binary)
+            from unittest.mock import patch
+
+            with patch.object(m, "drive", side_effect=AssertionError("emulator started")):
+                with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
+                    m.run_all(SimpleNamespace(binary=binary, device="x4pro"), Path(d), Path(d))
 
     def test_numeric_settled_marker_is_idempotent(self):
         safe = m.sanitize(

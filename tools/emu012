@@ -645,6 +645,109 @@ def numeric_heap_timeline(directory):
     return receipts
 
 
+# X4 Pro PSRAM floor, the same one Orbify's emu-loop applies (Orbify #327): firmware
+# catalog work must keep 1 MiB free and the device's radio/DERP buffers take about
+# 512 KiB more of it than the emulator does. Build 1142 passed internal floors at
+# 1.26 MB free PSRAM, then paused for memory on a real X4 Pro's second Full refresh.
+MIN_PSRAM = 1536 * 1024
+
+
+def psram_evidence(directory):
+    """Lowest PSRAM watermark (sum of SPIRAM heaps) and smallest largest block."""
+    records = directory / "run.jsonl"
+    low = block = None
+    samples = 0
+    if not records.exists():
+        return {"psramMin": None, "psramLargest": None, "psramSamples": 0}
+    for record in (json.loads(line) for line in records.read_text().splitlines()):
+        name = record.get("name", "")
+        if record.get("step") != "heap" or not record.get("ok") or not re.fullmatch(r"[a-z0-9-]+", name):
+            continue
+        snapshot = directory / "heaps" / (name + ".json")
+        if not snapshot.exists():
+            continue
+        data = json.loads(snapshot.read_text())
+        if data.get("missing", 0):
+            continue
+        regions = [region for region in data.get("heaps", []) if "SPIRAM" in region.get("caps", [])]
+        if not regions:
+            continue
+        samples += 1
+        value = sum(region["infoMinFree"] for region in regions)
+        largest = max(region["largest"] for region in regions)
+        low = value if low is None else min(low, value)
+        block = largest if block is None else min(block, largest)
+    return {"psramMin": low, "psramLargest": block, "psramSamples": samples}
+
+
+def boot_work_quiet(log):
+    """No sync job and no browse-directory preparation is running or about to."""
+    selected = re.findall(r"^\[\d+\] \[ADMISSION\] sync selected:", log, re.MULTILINE)
+    settled = re.findall(r"^\[\d+\] \[SYNC\] result=\d+ catalog=\d+\s*$", log, re.MULTILINE)
+    if len(selected) > len(settled) or browse_preparation(log)["active"]:
+        return False
+    starts = [m.end() for m in re.finditer(r"\[(?:BSQI|BSGI)\] (?:Start books=\d+|Stage stage=)", log)]
+    ends = [m.end() for m in re.finditer(
+        r"\[(?:BSGI|BSQI)\] (?:Prepared books=\d+ ms=\d+|Ready books=\d+ textBytes=\d+|Stats slices=\d+)", log)]
+    return not starts or (bool(ends) and ends[-1] > starts[-1])
+
+
+REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed")
+
+
+def psram_floor_reasons(device, evidence):
+    """X4 Pro only: the X3 has no PSRAM floor of its own in Orbify's loop."""
+    if device != "x4pro":
+        return []
+    low = evidence.get("psramMin")
+    return ["psram-floor"] if low is None or low < MIN_PSRAM else []
+
+
+def request_full_refresh(session):
+    """Ask for a Full refresh through Settings > Sync, as a reader does.
+
+    Used on a state whose catalog an earlier Full refresh published. Waits for
+    any boot-time job to settle first so the request starts its own job rather
+    than coalescing into a running one. Signed states cannot capture screens:
+    proof is a new numeric worker admission after the input.
+    """
+    selected = re.compile(r"^\[\d+\] \[ADMISSION\] sync selected:", re.MULTILINE)
+    settled = re.compile(r"^\[\d+\] \[SYNC\] result=\d+ catalog=\d+\s*$", re.MULTILINE)
+    session.command("do", "wait:30")
+    quiet_checks = 0
+    for _ in range(360):  # 30 guest minutes in 5-second steps
+        if boot_work_quiet(session.log()):
+            quiet_checks += 1
+            if quiet_checks == 3:  # stays quiet for 10 guest seconds
+                break
+        else:
+            quiet_checks = 0
+        session.command("do", "wait:5")
+    else:
+        raise ValueError("boot-work-not-settled")
+    before = len(selected.findall(session.log()))
+    touch = session.args.device == "x4pro"
+    nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
+    # The first pass never answers the 0.12 upgrade screens, so two can still
+    # cover Home: the "A familiar place" News page (Recovery.cpp retires it on
+    # Back) and then the upgrade notice (UpgradeNotice::back). Each needs its own
+    # Back; one Back left the notice eating the Settings taps. On Home the same
+    # spot is the clock, and Home returns from it. The X4 Pro has no Back key
+    # (up/down/power/home only), so it touches the Back target, as the signed
+    # list-timing route does (emu012_routes_timing.py).
+    session.command("do", *([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
+                            if touch else ["press:back", "wait:2", "press:back", "wait:3"]))
+    session.command(
+        "do", *nav["settings"], "wait:3",
+        *(["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"]),
+    )
+    for _ in range(24):  # 120 guest seconds
+        if len(selected.findall(session.log())) > before:
+            return {"fullRefreshRequested": True, "route": "settings-sync", "priorJobs": before}
+        session.command("do", "wait:5")
+    raise ValueError("full-refresh-request-not-observed")
+
+
 def sdk_heap_evidence(log, min_internal, min_block):
     """Combine historical SDK minima with fragmentation at publication seams."""
     proof = [tuple(map(int, match)) for match in re.findall(
@@ -697,6 +800,7 @@ def drive(args, binary, scenario, steps, monitor=False):
     started = time.monotonic()
     error = None
     evidence = {}
+    requested = None
     with tempfile.TemporaryDirectory(prefix="emu012-", dir="/tmp") as tmp:
         session = Session(args, Path(tmp))
         try:
@@ -710,15 +814,20 @@ def drive(args, binary, scenario, steps, monitor=False):
             ):
                 evidence = tour_or_stress(session, output, steps)
                 response = ""
+            elif steps == ["full-refresh-request"]:
+                requested = request_full_refresh(session)
+                response = ""
             else:
                 response = session.command("do", *steps)
             (output / "steps.jsonl").write_text(response)
             if monitor:
                 evidence = refresh_monitor(session, binary, output)
+                if requested:
+                    evidence["request"] = requested
                 if not evidence["complete"]:
                     error = evidence["reason"]
                 else:
-                    evidence["timing"] = qualify_refresh_time(evidence, args.device)
+                    evidence["timing"] = qualify_refresh_time(evidence, args.device, bool(requested))
                     if not evidence["timing"]["ok"]:
                         error = evidence["timing"]["reason"]
         except Exception as exc:
@@ -727,7 +836,8 @@ def drive(args, binary, scenario, steps, monitor=False):
             evidence["adapterException"] = type(exc).__name__
             evidence["adapterLine"] = traceback.extract_tb(exc.__traceback__)[-1].lineno
             evidence["subprocessFailure"] = dict(LAST_FAILURE)
-            error = "emulator-step-failed"
+            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES
+                     else "emulator-step-failed")
         finally:
             session.stop()
         # Upstream telemetry retains all error/reset/heap gates. Home detection
@@ -749,6 +859,8 @@ def drive(args, binary, scenario, steps, monitor=False):
                 if key in sdk:
                     result[key] = min(result.get(key, sdk[key]), sdk[key])
         result["reasons"].extend(sdk_reasons)
+        result.update(psram_evidence(session.out))
+        result["reasons"].extend(psram_floor_reasons(getattr(args, "device", None), result))
         result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
         result["identityInterruptions"] = (
             SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
@@ -1102,11 +1214,16 @@ def fresh(state, device):
     )
 
 
-def progress_address(binary):
+def require_matching_elf(binary):
     # Never inspect an address from another build: it could contain private data.
     elf = binary.with_suffix(".elf")
-    if hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
+    if not elf.is_file() or hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
         raise ValueError("matching progress ELF required")
+    return elf
+
+
+def progress_address(binary):
+    require_matching_elf(binary)
     # Resolve the tested ELF each time. Never assume an address across builds.
     nm = (
         Path.home()
@@ -1145,8 +1262,12 @@ def coherent_progress(first, after):
     return words
 
 
-def qualify_refresh_time(evidence, device):
-    """Bound a dedicated fresh guest from boot through first main-loop settlement."""
+def qualify_refresh_time(evidence, device, requested=False):
+    """Bound a dedicated fresh guest from boot through first main-loop settlement.
+
+    A refresh requested later in the session (the repeat pass) is bounded from
+    its own job start; the boot and settle wait before the input are not refresh work.
+    """
     terminal = evidence.get("terminal", {})
     start = terminal.get("jobStartedGuestSeconds")
     end = terminal.get("guestSeconds")
@@ -1156,9 +1277,9 @@ def qualify_refresh_time(evidence, device):
         return {"ok": False, "limitGuestSeconds": limit, "reason": "refresh-time-missing"}
     # Selection is logged after scope recovery. Counting this dedicated fresh
     # session from guest zero includes that work instead of silently dropping it.
-    elapsed = end
+    elapsed = end - start if requested else end
     return {"ok": elapsed <= limit, "limitGuestSeconds": limit,
-            "measurement": "guest-boot-to-first-main-loop-success",
+            "measurement": "job-start-to-main-loop-success" if requested else "guest-boot-to-first-main-loop-success",
             "selectedToTerminalGuestSeconds": round(end - start, 3),
             "elapsedGuestSeconds": round(elapsed, 3),
             "reason": "ok" if elapsed <= limit else "refresh-time-budget"}
@@ -1558,23 +1679,37 @@ def run_all(ns, output, states):
     binary, device = ns.binary.resolve(), ns.device
     if not binary.is_file():
         raise ValueError("firmware binary absent")
+    # Refresh monitoring reads progress through the build's own ELF. Check it
+    # before any emulator starts or the shared identity is leased: a bundle
+    # without firmware.elf otherwise failed mid-scenario as a step fault.
+    require_matching_elf(binary)
     ports = fixture_ports(ns.fixture_state) if getattr(ns, "fixture_state", None) else None
     results = []
     inconclusive = []
     attempts = {}
-    # Never share mutable state between scenarios.
+    signed = device == "x4pro" or ns.x3_baseline == "transferred"
+    # Never share mutable state between scenarios, except that the repeat Full
+    # refresh clones the state its first pass published: a reader refreshes over
+    # the catalog an earlier refresh saved (build 1142 paused only there). It
+    # runs on the real signed account; the synthetic X3 baseline omits it.
     planned = [
         scenario
         for scenario in (
             "upgrade",
             "full-refresh",
+            "full-refresh-repeat",
             "screens",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",
         )
-        if ns.only is None or scenario == ns.only
+        if (ns.only is None or scenario == ns.only
+            or (ns.only == "full-refresh-repeat" and scenario == "full-refresh"))
+        and (scenario != "full-refresh-repeat" or signed or ns.x3_baseline == "e2e")
     ]
+    # The synthetic X3 repeat must reach the same loopback port its first pass
+    # saved in the reader's account.
+    e2e_port = None
     pending = list(planned)
     while pending:
         scenario = pending.pop(0)
@@ -1583,14 +1718,17 @@ def run_all(ns, output, states):
         proxy = None
         identity_lease = None
         try:
-            if scenario in ("upgrade", "full-refresh") and (
-                device == "x4pro" or ns.x3_baseline == "transferred"
-            ):
+            if scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed:
                 if SUPERVISOR is not None:
                     SUPERVISOR.wait_available()
                 host_diag.wait_signed_identity(BASE)
             capture = scenario == "screens" or scenario.startswith("settings-")
-            if scenario in ("upgrade", "full-refresh"):
+            if scenario == "full-refresh-repeat":
+                first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
+                if not first or not first["ok"]:
+                    raise r.LoopFailure("first-full-refresh-required")
+                clone(states / "full-refresh" / device, state / device)
+            elif scenario in ("upgrade", "full-refresh"):
                 if device == "x4pro":
                     clone(BASE / "emu/snapshots/x4pro/signed-in", state / device)
                 else:
@@ -1608,7 +1746,7 @@ def run_all(ns, output, states):
                 fresh(state, device)
             args = arguments(state, device, output, binary, capture, ns.timeout)
             args.trace = ns.trace
-            args.signed_identity = scenario in ("upgrade", "full-refresh") and (device == "x4pro" or ns.x3_baseline == "transferred")
+            args.signed_identity = scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed
             if args.signed_identity:
                 identity_lease = host_diag.acquire_identity(r, args, BASE)
             args.fixture_ports = ports
@@ -1644,6 +1782,11 @@ def run_all(ns, output, states):
                 proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
                 args.test_port = proxy.server_address[1]
                 seed(args, books=0 if ports else 10020)
+                if scenario == "full-refresh":
+                    e2e_port = args.test_port
+            if device == "x3" and not signed and scenario == "full-refresh-repeat":
+                proxy = start_test_proxy(False, ports, listen_port=e2e_port)
+                args.test_port = proxy.server_address[1]
             if scenario in ("upgrade", "full-refresh"):
                 adaptation = r.provision_emulator_wifi(args)
             if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
@@ -1719,6 +1862,26 @@ def run_all(ns, output, states):
                 ):
                     result["reasons"].append("retained-network-not-ready")
                 result["ok"] = not result["reasons"]
+            elif scenario == "full-refresh-repeat":
+                result = drive(args, binary, scenario, ["full-refresh-request"], True)
+                start = result["evidence"].get("terminal", {}).get("jobStartedGuestSeconds")
+                log = (output / scenario / "firmware.log").read_text()
+                if start is not None and any(
+                    int(stamp) >= start * 1000
+                    for stamp in re.findall(r"^\[(\d+)\] \[BSC\] Delta committed", log, re.MULTILINE)
+                ):
+                    result["reasons"].append("repeat-was-not-full-refresh")
+                events = {
+                    event
+                    for row in result.get("diagnostics", {}).get("networkEvents", [])
+                    for event in row["events"]
+                }
+                if ("wireguard-ready" not in events and signed) or not events & {
+                    "wifi-associated", "wifi-joined", "wifi-ip-ready"}:
+                    result["reasons"].append("retained-network-not-ready")
+                result["firstPass"] = {key: first.get(key) for key in (
+                    "internalMin", "internalLargest", "psramMin", "psramLargest")}
+                result["ok"] = not result["reasons"]
             elif scenario == "screens":
                 steps = ["tour"]
                 result = drive(args, binary, scenario, steps)
@@ -1745,6 +1908,7 @@ def run_all(ns, output, states):
                         "reasons",
                         "internalMin",
                         "internalLargest",
+                        "psramMin",
                         "elapsedHostSeconds",
                     )
                 }
@@ -1835,6 +1999,7 @@ def run_all(ns, output, states):
                 in (
                     "matching-signed-in-baseline-unavailable",
                     "partition layout changed; app-only update refused",
+                    "first-full-refresh-required",
                 )
                 else "adapter-or-emulator-failed"
             )
@@ -1883,6 +2048,8 @@ def run_all(ns, output, states):
                         "ok",
                         "internalMin",
                         "internalLargest",
+                        "psramMin",
+                        "psramLargest",
                         "elapsedHostSeconds",
                         "reasons",
                     )
@@ -1975,6 +2142,7 @@ def main():
             "screens",
             "upgrade",
             "full-refresh",
+            "full-refresh-repeat",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",
