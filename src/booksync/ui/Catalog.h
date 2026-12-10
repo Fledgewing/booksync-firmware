@@ -198,6 +198,7 @@ class CatalogSurface {
   uint8_t requestedCovers_ = 0;
   bool coverChanged_ = false, preparing_ = false, availabilityUnknown_ = false;
   uint8_t returnFocus_ = 0, focus_ = 0, depth_ = 0, bitmapCount_ = 0;
+  int8_t queuedPage_ = 0;  // swipe made while the page was still loading
   bool lookupSuspended_ = false;
   bool textOnly_ = false, pending_ = false, queryAccepted_ = false, autoOpen_ = false, connecting_ = false;
   DownloadError inlineError_ = DownloadError::None;

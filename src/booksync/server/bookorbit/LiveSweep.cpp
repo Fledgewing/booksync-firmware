@@ -79,7 +79,11 @@ bool LiveSync::backfill() {
     LOG_ERR("BSS", "Native display backfill unavailable");
     return false;
   }
-  for (uint32_t seen = 0; workerPermitted(this) && seen < storage::Index::MaxBooks * 64; ++seen) {
+  for (uint32_t seen = 0; seen < storage::Index::MaxBooks * 64; ++seen) {
+    // Foreground navigation (Home's exit, reading) retires the admitted worker
+    // and pauses the refresh. Like every other worker step, a canceled backfill
+    // stops quietly; only an exhausted bound is an error.
+    if (!workerPermitted(this)) return false;
     const auto next = frame->records.next(frame->entry, journalScratch_->data(), SyncOwner::ScratchBytes);
     if (next == storage::JournalResult::NotFound) return true;
     if (next != storage::JournalResult::Ok) return false;
@@ -93,7 +97,7 @@ bool LiveSync::backfill() {
                             frame->sample.totalSeconds, frame->sample.hasStats, frame->sample.nativeOpen}))
       return false;
   }
-  LOG_ERR("BSS", "Native display backfill canceled or capacity exceeded");
+  LOG_ERR("BSS", "Native display backfill capacity exceeded");
   return false;
 }
 bool LiveSync::sweep() {

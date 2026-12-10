@@ -161,6 +161,7 @@ void CatalogSurface::requestCatalogPage() {
   groupProgressCounts_.fill(0);
   pending_ = true;
   queryAccepted_ = false;
+  queuedPage_ = 0;  // a new location never inherits the old list's swipe
   state_ = State::Loading;
   seen_ = library_.subscribe();
   inlineError_ = DownloadError::None;
@@ -404,6 +405,14 @@ bool CatalogSurface::pageCatalog(int direction) {
   if (!catalogLive() || dialog_ != Dialog::None ||
       (panel_ != Panel::Sources && panel_ != Panel::Books && panel_ != Panel::Groups))
     return false;
+  if (state_ == State::Loading) {
+    // The page under the finger is still being prepared (for example the
+    // search index after a refresh), so its cursor is not known yet. Keep the
+    // latest swipe and apply it once that page settles instead of dropping it.
+    queuedPage_ = direction > 0 ? 1 : -1;
+    return false;
+  }
+  queuedPage_ = 0;
   if (entry_.destination == CatalogDestination::BookList) {
     if (direction > 0) {
       if (!catalogHasMore() || !result_.count || current_.offset > UINT32_MAX - result_.count) return false;
@@ -696,6 +705,11 @@ bool CatalogSurface::pollCatalog() {
       groupPreviewIndex_ = 0;
       requestCatalogGroupPreview();
     }
+  }
+  if (queuedPage_ && state_ != State::Loading && !groupPreviewsStarted_) {
+    const int direction = queuedPage_;
+    queuedPage_ = 0;
+    if (pageCatalog(direction)) return true;
   }
   if (groupPreviewPending_) changed = pollCatalogGroupPreview() || changed;
   if (preparing_) {

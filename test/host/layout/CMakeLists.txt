@@ -20,3 +20,6 @@ add_test(NAME refresh_intent_contract
 
 add_test(NAME refresh_input_routes
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/refresh_input_routes_test.py)
+
+add_test(NAME catalog_index_repaint
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/catalog_index_repaint_test.py)

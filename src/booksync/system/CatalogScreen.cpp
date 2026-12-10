@@ -1302,8 +1302,13 @@ class CatalogActivity final : public Activity {
 
  public:
   // Loading is foreground work: idle polling both delays each batch and drops
-  // the CPU clock during a long scan. Restore ordinary idle policy after draw.
-  bool skipLoopDelay() override { return catalog_ && catalog_->catalogState() == CatalogSurface::State::Loading; }
+  // the CPU clock during a long scan. Index preparation is too: a reader
+  // browsing a ready page while it runs will next open a group list that waits
+  // for it (Home applies the same policy). Restore ordinary idle policy after.
+  bool skipLoopDelay() override {
+    return catalog_ && (catalog_->catalogState() == CatalogSurface::State::Loading ||
+                        library_.catalogPreparation().preparingCatalog);
+  }
   bool allowGlobalHomeSwipeGesture() const override { return false; }
   CatalogActivity(GfxRenderer& renderer, MappedInputManager& input, Library& library, CatalogRoute entry)
       : Activity("Library", renderer, input), library_(library), entry_(entry) {}
@@ -1414,7 +1419,11 @@ class CatalogActivity final : public Activity {
       const auto bucket = preparation.preparingCatalog ? preparation.preparedBooks / 2048 : UINT32_MAX;
       if (bucket != preparationBucket_) {
         preparationBucket_ = bucket;
-        update = true;
+        // Only a Loading page paints "Indexing n/m". Repainting a ready page
+        // changes no pixels but holds the render lock for a whole e-ink
+        // refresh, and touch is sampled only by this loop: a swipe started in
+        // that window lost its origin and was dropped.
+        update = catalog_->catalogState() == CatalogSurface::State::Loading || update;
       }
       if (listTimingPending_ && !listQueryMs_ && catalog_->catalogState() != CatalogSurface::State::Loading)
         listQueryMs_ = millis() - listStarted_;
