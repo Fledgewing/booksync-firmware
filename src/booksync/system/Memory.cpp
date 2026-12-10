@@ -80,11 +80,32 @@ void* tlsAllocate(size_t bytes) {
   {
     std::lock_guard<std::mutex> lock(arenaMutex);
     if (tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle()) {
-      void* result = tlsArena.allocate(bytes);
-      if (!result) LOG_ERR("ADMISSION", "Reserved sync TLS arena exhausted");
-      return result;  // Strict: never fall back to the fragmented live heap.
+      if (void* result = tlsArena.allocate(bytes)) return result;
+#if !FREEINK_FB_PSRAM
+      LOG_ERR("ADMISSION", "Reserved sync TLS arena exhausted");
+      return nullptr;  // C3 strict: never fall back to the fragmented live heap.
+#endif
     }
   }
+#if FREEINK_FB_PSRAM
+  // S3's 64 KiB arena is a guaranteed floor, not a ceiling: a larger TLS
+  // allocation (big certificate chain, session growth) spills to PSRAM instead
+  // of failing the refresh as Memory while PSRAM is free (0.11 #322). The
+  // spill never touches internal RAM; tlsFree releases it by ownership.
+  bool spill = false;
+  {
+    std::lock_guard<std::mutex> lock(arenaMutex);
+    spill = tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle();
+  }
+  if (spill) {
+    void* result = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (result)
+      LOG_ERR("ADMISSION", "Sync TLS arena full; spilled %u bytes to PSRAM", static_cast<unsigned>(bytes));
+    else
+      LOG_ERR("ADMISSION", "Sync TLS arena full; PSRAM spill of %u bytes failed", static_cast<unsigned>(bytes));
+    return result;
+  }
+#endif
   // wolfSSL owns these runtime-sized allocations, including protected-book
   // crypto. The job buffer cap must not change reader allocation semantics.
 #if !FREEINK_FB_PSRAM

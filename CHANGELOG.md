@@ -12,6 +12,8 @@
 
 ### Fixed
 
+- On the X4 Pro, a library refresh whose secure connection needs more than its reserved 64 KiB now borrows spare PSRAM instead of stopping with a memory error. The X3 keeps its strict reserve.
+
 - Preserve the cached server route and NVS spare pages when adapting a Pro snapshot for X3 emulator qualification, without changing the retained identity.
 
 - Draw Series list pages with one grayscale display activation, avoiding a second full refresh when opening a series.
