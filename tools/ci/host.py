@@ -2,6 +2,7 @@
 """Run retained host tests and activate F01 guards atomically when available."""
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import sys
 
@@ -29,9 +30,19 @@ if (root / 'module-layers.json').exists() or any(p.exists() for p in guards):
 else:
     print('F01 not landed: boundary guards pending', flush=True)
 run(sys.executable, 'scripts/gen_i18n.py', '--strip-unused')
-run('cmake', '-S', 'test', '-B', 'build/host', '-DPython3_EXECUTABLE=' + sys.executable)
-run('cmake', '--build', 'build/host', '-j', '2')
+# The suite compiles ~2,400 translation units but only ~775 distinct sources:
+# each test executable rebuilds the shared storage/services/widget sources.
+# ccache serves those repeats (and every unchanged unit on later CI runs from
+# the restored cache), and the build uses every runner core instead of two.
+configure = ['cmake', '-S', 'test', '-B', 'build/host', '-DPython3_EXECUTABLE=' + sys.executable]
+if shutil.which('ccache'):
+    configure += ['-DCMAKE_C_COMPILER_LAUNCHER=ccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache']
+jobs = str(os.cpu_count() or 2)
+run(*configure)
+run('cmake', '--build', 'build/host', '-j', jobs)
 # Explicitly run every widget executable; CTest test-name collisions must not
 # conceal a failing widget case. The aggregate continues through all binaries.
-run('cmake', '--build', 'build/host', '--target', 'booksync-widget-host-suite', '-j', '2')
+run('cmake', '--build', 'build/host', '--target', 'booksync-widget-host-suite', '-j', jobs)
+if shutil.which('ccache'):
+    run('ccache', '--show-stats')
 run('ctest', '--test-dir', 'build/host', '--output-on-failure')
