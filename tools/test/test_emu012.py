@@ -17,6 +17,14 @@ l.exec_module(m)
 parser = m.r.module(m.BASE / "wt/device-loop/tools/device-loop", "emu012_test_parser")
 
 
+
+def upgrade_log(scenario):
+    outcome = "saved snapshot" if scenario == "upgrade-reboot" else "imported"
+    return (
+        "[IMPORT] BookOrbit " + outcome + "\n[IMPORT] Wi-Fi " + outcome + "\n"
+        "[IMPORT] activation restored\n[IMPORT] service selected\n"
+    )
+
 class AdapterTests(unittest.TestCase):
     def setUp(self):
         # Scenario tests use stand-in binaries; the ELF preflight has its own test.
@@ -785,15 +793,13 @@ class AdapterTests(unittest.TestCase):
                     "diagnostics": {"networkEvents": [{"events": ["wireguard-ready"]}]},
                 }
 
-            outcomes = [interrupted, clean(), clean()]
+            outcomes = [interrupted, clean(), clean(), clean()]
 
             def drive(*call):
                 scenario = call[2]
                 folder = output / scenario
                 folder.mkdir(exist_ok=True)
-                (folder / "firmware.log").write_text(
-                    "[IMPORT] BookOrbit imported\n[IMPORT] service selected\n[IMPORT] Wi-Fi imported\n"
-                )
+                (folder / "firmware.log").write_text(upgrade_log(scenario))
                 return dict(outcomes.pop(0), scenario=scenario)
 
             def clone(_source, target):
@@ -812,11 +818,12 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(m.run_all(ns, output, root / "states"), 1)
             self.assertEqual(
                 [call.args[2] for call in drives.call_args_list],
-                ["upgrade-old", "upgrade-old", "upgrade"],
+                ["upgrade-old", "upgrade-old", "upgrade", "upgrade-reboot"],
             )
             self.assertEqual(copies.call_count, 2)
             summary = json.loads((output / "summary.json").read_text())
             self.assertTrue(summary["ok"])
+            self.assertTrue(summary["scenarios"][0]["signedInAfterReboot"])
             self.assertEqual(len(summary["scenarios"]), 1)
             self.assertTrue(summary["scenarios"][0]["oldBootOk"])
             rejected = summary["inconclusiveAttempts"][0]
@@ -826,6 +833,72 @@ class AdapterTests(unittest.TestCase):
             self.assertFalse(rejected["oldBootOk"])
             self.assertTrue((output / rejected["artifact"] / "result.json").is_file())
             self.assertTrue((root / "states" / rejected["artifact"] / "x4pro").is_dir())
+
+    def run_upgrade(self, device, reboot_log):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            binary = root / "firmware.bin"
+            binary.write_bytes(b"test")
+            output = root / "captures"
+            output.mkdir()
+            (root / "emu/snapshots" / device / "signed-in").mkdir(parents=True)
+            ns = SimpleNamespace(binary=binary, device=device, only="upgrade",
+                                 x3_baseline="signed", timeout=30, trace=False)
+            olds = []
+
+            def drive(args, firmware, scenario, *_rest, **_kw):
+                if scenario.endswith("-old"):
+                    olds.append(Path(firmware).relative_to(root).as_posix())
+                folder = output / scenario
+                folder.mkdir(exist_ok=True)
+                log = reboot_log if scenario == "upgrade-reboot" else upgrade_log(scenario)
+                (folder / "firmware.log").write_text(log)
+                return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                        "diagnostics": {"networkEvents": [{"events": ["wireguard-ready"]}]}}
+
+            with (
+                patch.object(m, "BASE", root),
+                patch.object(m.host_diag, "acquire_identity", return_value=SimpleNamespace(close=lambda: None)),
+                patch.object(m, "SUPERVISOR", None),
+                patch.object(m, "clone", side_effect=lambda _s, t: t.mkdir(parents=True)),
+                patch.object(m, "arguments", return_value=SimpleNamespace()),
+                patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "drive", side_effect=drive),
+            ):
+                code = m.run_all(ns, output, root / "states")
+            return code, json.loads((output / "summary.json").read_text()), olds
+
+    def test_upgrade_starts_from_stable_0114_firmware_on_both_models(self):
+        for device, name in (("x4pro", "firmware-x4-pro-v2.0.0.1142"), ("x3", "firmware-x3-x4-v2.0.0.1142")):
+            code, summary, olds = self.run_upgrade(device, upgrade_log("upgrade-reboot"))
+            self.assertTrue(summary["ok"], device)  # --only always exits 1
+            self.assertTrue(summary["scenarios"][0]["signedInAfterReboot"], device)
+            self.assertEqual(len(olds), 1)
+            self.assertIn("dl/xteink-1142/", olds[0])
+            self.assertIn(name, olds[0])
+
+    def test_upgrade_that_signs_out_on_next_boot_fails(self):
+        # The device log after flashing 0.12 over 0.11.4: snapshots listed,
+        # then activation refused and the reader came up signed out.
+        signed_out = (
+            "[552] [IMPORT] BookOrbit saved snapshot\n[552] [IMPORT] Wi-Fi saved snapshot\n"
+            "[557] [ERR] [BSP] Publication candidate validation/close failed\n"
+            "[560] [ERR] [BSA] Upgrade activation unavailable; sources retained and saved reading available\n"
+        )
+        _, summary, _ = self.run_upgrade("x4pro", signed_out)
+        self.assertFalse(summary["ok"])
+        scenario = summary["scenarios"][0]
+        self.assertFalse(scenario["signedInAfterReboot"])
+        self.assertIn("signed-out-after-reboot", scenario["reasons"])
+
+    def test_saved_snapshot_outcome_survives_sanitization(self):
+        safe = "[552] [IMPORT] BookOrbit saved snapshot"
+        self.assertEqual(m.sanitize("[552] [INF] [BSA] BookOrbit import: saved snapshot", parser), safe)
+        self.assertEqual(m.sanitize(safe, parser), safe)
 
     def test_genuine_firmware_failure_is_not_retried(self):
         import json

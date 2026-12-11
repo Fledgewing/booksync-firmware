@@ -470,3 +470,63 @@ TEST(Activation, CutEachUnresolvedUpgradeWriteAndRecover) {
       EXPECT_EQ(card.files.at("/.crosspoint/bookorbit.json"), oldBookOrbit());
     }
 }
+// Real X4 Pro upgrade (0.11.4 -> 0.12): a frozen snapshot left unreadable by an
+// earlier build made every boot fail "sources retained", signing the reader out.
+TEST(Activation, DamagedFrozenSnapshotRestagesFromRetainedSourceOnRetry) {
+  for (const char* damaged : {"/.booksync/import/sync", "/.booksync/import/networks"}) {
+    for (const char* bytes : {"torn", "BSI1"}) {
+      seed();
+      const auto before = card.files;
+      Credentials credentials(key);
+      Activation first;
+      ASSERT_EQ(first.boot(credentials, identity()), ActivationResult::Active);
+      card.files[damaged] = bytes;
+      card.disk = card.files;
+      card.restart();
+      Activation retry;
+      ASSERT_EQ(retry.boot(credentials, identity()), ActivationResult::Active) << damaged;
+      EXPECT_EQ(card.files.at(std::string(damaged) + ".damaged0"), bytes);
+      Adapter adapter;
+      Account account(adapter);
+      EXPECT_EQ(retry.restore(credentials, CredentialFamily::LibrarySync, account), ImportResult::Restored);
+      EXPECT_TRUE(retry.hasLogin(CredentialFamily::LibrarySync));
+      EXPECT_TRUE(card.files.count("/.booksync/wifi.json"));
+      sourcesUnchanged(before);
+      card.restart();
+      Activation again;
+      ASSERT_EQ(again.boot(credentials, identity()), ActivationResult::Active);
+      EXPECT_TRUE(again.hasLogin(CredentialFamily::LibrarySync));
+      EXPECT_FALSE(card.files.count(std::string(damaged) + ".damaged1"));
+    }
+  }
+}
+TEST(Activation, DamagedSnapshotNeverRevivesRemovedLoginOrBlocksOtherFamilies) {
+  seed();
+  Credentials credentials(key);
+  Activation first;
+  ASSERT_EQ(first.boot(credentials, identity()), ActivationResult::Active);
+  Adapter adapter;
+  Account account(adapter);
+  ASSERT_EQ(first.restore(credentials, CredentialFamily::LibrarySync, account), ImportResult::Restored);
+  ASSERT_EQ(account.removeLogin(LoginKind::Sync, account.snapshot().ticket), AuthError::None);
+  card.files["/.booksync/import/sync"] = "torn";
+  card.disk = card.files;
+  card.restart();
+  Activation removed;
+  ASSERT_EQ(removed.boot(credentials, identity()), ActivationResult::Active);
+  Account fresh(adapter);
+  EXPECT_NE(removed.restore(credentials, CredentialFamily::LibrarySync, fresh), ImportResult::Restored);
+  EXPECT_EQ(card.files.at("/.booksync/import/sync"), "torn");
+
+  seed();
+  Activation wifiGone;
+  ASSERT_EQ(wifiGone.boot(credentials, identity()), ActivationResult::Active);
+  card.files.erase("/.crosspoint/wifi.json");
+  card.files["/.booksync/import/networks"] = "torn";
+  card.disk = card.files;
+  card.restart();
+  Activation retry;
+  ASSERT_EQ(retry.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_TRUE(retry.hasLogin(CredentialFamily::LibrarySync));
+  EXPECT_EQ(card.files.at("/.booksync/import/networks"), "torn");
+}
