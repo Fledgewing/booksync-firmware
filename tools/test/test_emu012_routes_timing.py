@@ -1,9 +1,12 @@
+import json
 import importlib.util
 from pathlib import Path
 import unittest
 
 SPEC=importlib.util.spec_from_file_location('routes_timing',Path(__file__).resolve().parents[1]/'emu012_routes_timing.py')
 m=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(m)
+# The Library tap comes from the tour data, so a Home layout change moves it in one place.
+LIBRARY_TAP=json.loads((Path(__file__).resolve().parents[1]/'emu012-data/x4pro.json').read_text())['library'][0]
 
 def case(ms=2000,offset=0):
     draw=dict(panel=3,root=7,offset=offset,rows=5,state=1,ms=ms,queryMs=400,paintMs=50,displayMs=1450,
@@ -62,7 +65,7 @@ class RouteTimingTest(unittest.TestCase):
                 for step in steps:
                     self.events.append(step);self.now+=100
                     if step=='press:home':self.home=True
-                    if step=='touch:160,390':self.lines.append('[BSLIST] Scene panel=1 root=0')
+                    if step==LIBRARY_TAP:self.lines.append('[BSLIST] Scene panel=1 root=0')
                     if step=='touch:350,140':
                         self.frames+=1
                         row=case(100)['draw'];row['meta']['more']=0
@@ -96,7 +99,7 @@ class RouteTimingTest(unittest.TestCase):
             def command(self,verb,*steps):
                 for step in steps:
                     self.now+=100
-                    if step=='touch:160,390':self.lines.append('[BSLIST] Scene panel=1 root=0')
+                    if step==LIBRARY_TAP:self.lines.append('[BSLIST] Scene panel=1 root=0')
                     if step=='touch:350,450':
                         self.frames+=1
                         row=case(100)['draw'];row.update(root=2,panel=4,rows=3)

@@ -39,7 +39,7 @@ class StorageActivity final : public Activity {
   bool blocksGlobalInput() const override { return true; }
   void loop() override {
     int x = 0, y = 0;
-    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto f = kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
     const auto back = f.back();
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         (mappedInput.wasScreenTapped(x, y) && x >= back.x && x < back.x + back.width && y >= back.y &&
@@ -48,7 +48,7 @@ class StorageActivity final : public Activity {
   }
   void render(RenderLock&&) override {
     renderer.clearScreen();
-    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto f = kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
     const auto c = f.content();
     kit::header(renderer, f, tr(STR_SETTINGS_TITLE));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},

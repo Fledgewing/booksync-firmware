@@ -191,7 +191,7 @@ def exercise(session, output, _steps):
             text, _ = m.capture_text(session, 'list-library-navigation')
             if re.search(r'(?m)^Library\s*$', text):
                 break
-            session.command('do', 'touch:90%,97%')
+            session.command('do', *nav['library_page'])
         else:
             raise ValueError('library-page-unavailable')
     if touch:

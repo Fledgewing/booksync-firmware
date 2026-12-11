@@ -147,7 +147,7 @@ def exercise(session, output, steps):
         for _ in range(20):
             text,_=m.capture_text(session,'route-library-navigation')
             if re.search(r'(?m)^Library\s*$',text):break
-            session.command('do','touch:90%,97%')
+            session.command('do',*nav['library_page'])
         else:raise ValueError('library-page-unavailable')
         session.command('do',*nav['library'])
         for _ in range(12):

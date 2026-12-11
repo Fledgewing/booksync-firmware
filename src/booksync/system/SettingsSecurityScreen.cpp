@@ -43,7 +43,7 @@ class SettingsSecurityActivity final : public Activity {
   SecurityView memo{};
   uint8_t focus = 0;
   const bool gate;
-  kit::Frame securityFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame securityFrame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   bool entry() const {
     return memo.scene == Scene::Choose || memo.scene == Scene::Repeat || memo.scene == Scene::Unlock;
   }

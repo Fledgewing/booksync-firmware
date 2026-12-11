@@ -57,7 +57,7 @@ class SettingsControlActivity final : public Activity {
   GfxRenderer::Orientation entryOrientation_;
   uint8_t focus = 0;
   mutable char valueText[48]{};
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   bool noLight() const {
     return !panel.draft().lightSupported && (panel.scene() == Scene::LightSchedule ||
                                              panel.scene() == Scene::LightClock || panel.scene() == Scene::LightTime);
@@ -75,29 +75,26 @@ class SettingsControlActivity final : public Activity {
     result.actionsY = result.rowsY + visibleRows() * rowHeight() + previewHeight() + pagingHeight() + frame().unit(14);
     return result;
   }
+  // The hub and every leaf share one frame: header, title line and row style.
   kit::Flow baseLayout() const {
-    if (panel.scene() == Scene::Hub) {
-      const auto c = frame().content();
-      const int top = frame().safeTop;
-      return {top, top + rowHeight(), top + rowHeight() + 12, 0};
-    }
-    return kit::flow(renderer, frame(), title(), body(), 0);
+    return kit::flow(renderer, frame(), title(), panel.scene() == Scene::Hub ? nullptr : body(), 0);
   }
   int bodyTop() const { return baseLayout().bodyY; }
   int rowsTop() const { return baseLayout().rowsY; }
-  int rowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
-  int pagingHeight() const { return rows() > controlRowsPerPage() ? rowHeight() : 0; }
+  int rowHeight() const { return frame().row(0, kit::kSettingsRowPixels).height; }
+  int pagingHeight() const { return rows() > controlRowsPerPage() ? DeviceMetrics::target(gpio.deviceIsX3()) : 0; }
   uint8_t controlRowsPerPage() const {
     const int reserve =
         (panel.scene() == Scene::Hub ? 0 : frame().actions(0, controlActionCount(), false).container.height) +
-        rowHeight() + 28;
+        DeviceMetrics::target(gpio.deviceIsX3()) + 28;
     return std::max(1, (frame().footer().y - rowsTop() - reserve - previewHeight()) / rowHeight());
   }
   uint8_t firstRow() const { return focus < rows() ? focus / controlRowsPerPage() * controlRowsPerPage() : 0; }
   uint8_t visibleRows() const { return std::min<int>(controlRowsPerPage(), rows() - firstRow()); }
   Rect paging() const {
-    return Rect{frame().content().x, rowsTop() + visibleRows() * rowHeight() + previewHeight(), frame().content().width,
-                pagingHeight()};
+    return Rect{frame().content().x,
+                rowsTop() + visibleRows() * rowHeight() + previewHeight() + (pagingHeight() ? frame().unit(10) : 0),
+                frame().content().width, pagingHeight()};
   }
   uint8_t rows() const {
     if (noLight()) return 0;
@@ -485,11 +482,9 @@ class SettingsControlActivity final : public Activity {
     if (panel.scene() == Scene::Hub) kit::auditFrame(f);
 #endif
     const auto c = f.content();
-    if (panel.scene() != Scene::Hub) kit::header(renderer, f, tr(STR_C4_SUBTITLE));
+    kit::header(renderer, f, tr(STR_C4_SUBTITLE));
     if (panel.scene() == Scene::Hub) {
-      kit::text(renderer, f, frame().back(), tr(STR_BACK), kit::Type::Body, true);
-      kit::text(renderer, f, Rect{c.x + 108, baseLayout().titleY, c.width - 108, rowHeight()}, title(),
-                kit::Type::Title);
+      kit::paragraph(renderer, f, Rect{c.x, baseLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     } else {
       const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
       kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
@@ -516,21 +511,15 @@ class SettingsControlActivity final : public Activity {
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), unsigned(i + 1), label);
         label = numbered;
       }
-      if (panel.scene() == Scene::Hub) {
-        const auto r = control(i);
-        renderer.drawRect(r.x, r.y, r.width, r.height, !f.touch && focus == i ? 3 : 1, true);
-        kit::text(renderer, f, Rect{r.x + 12, r.y, r.width - 24, r.height}, label, kit::Type::Body);
-      } else {
+      if (panel.scene() == Scene::Hub)
+        kit::row(renderer, f, control(i), label, nullptr, !f.touch && focus == i, true);
+      else
         kit::row(renderer, f, control(i), label, selected ? tr(STR_SELECTED) : controlRowValue(i),
                  !f.touch && focus == i);
-      }
     }
-    if (pagingHeight() && !mappedInput.hasTouch()) {
-      auto r = paging();
-      r.width /= 2;
-      kit::text(renderer, f, r, tr(STR_HOME_PREV), kit::Type::Body, true);
-      r.x += r.width;
-      kit::text(renderer, f, r, tr(STR_HOME_NEXT), kit::Type::Body, true);
+    if (pagingHeight()) {
+      const unsigned perPage = controlRowsPerPage();
+      kit::pager(renderer, f, paging(), firstRow() / perPage, (rows() + perPage - 1) / perPage);
     }
     if (previewHeight()) {
       const Rect r{c.x, rowsTop() + visibleRows() * rowHeight(), c.width, previewHeight()};

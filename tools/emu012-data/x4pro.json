@@ -1,25 +1,27 @@
 {
   "settings": [
-    "touch:390,70"
+    "touch:385,40"
   ],
   "device": [
-    "touch:200,187"
+    "touch:200,353"
   ],
   "back": [
     "touch:45,30"
   ],
   "library_page": [
-    "touch:90%,97%",
-    "wait:3",
-    "touch:90%,97%"
+    "swipe:left:250",
+    "wait-quiet:1"
   ],
   "library": [
-    "touch:160,390"
+    "touch:120,585"
   ],
   "detail": [
     "touch:160,180:1200"
   ],
   "on_card": [
     "touch:350,670"
+  ],
+  "refresh": [
+    "touch:180,415"
   ]
 }

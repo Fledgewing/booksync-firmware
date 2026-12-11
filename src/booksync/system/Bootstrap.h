@@ -16,6 +16,8 @@ bool selectHomeReminderEntryScene();
 // Scenario-only counter; caller holds RenderLock.
 uint32_t homeScenePaints();
 bool noticeControlCenter(uint8_t index, int& x, int& y);
+// Centre of a drawn Settings menu row (by entry index); false when off-page.
+bool homeSettingsRowCenter(uint8_t index, int& x, int& y);
 enum class HomeSceneLayout { WidgetGrid, Device };
 // Component specimens retain their grid; device-flow fixtures opt into the
 // same native layout used by showHome(). Neither path changes saved settings.

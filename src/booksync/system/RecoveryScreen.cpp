@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "RecoveryScreen.h"
 
-#include <I18n.h>
 #include <BitmapHelpers.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -88,7 +88,7 @@ class RecoveryActivity final : public Activity {
   const RecoveryScene initial;
   RecoveryView cached{};
   uint8_t focus = 0;
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const Copy& text() const { return copy[static_cast<unsigned>(cached.scene)]; }
   kit::Flow flow() const {
     return kit::flow(renderer, frame(), I18N.get(text().title), I18N.get(text().body), text().rows);
@@ -104,8 +104,8 @@ class RecoveryActivity final : public Activity {
 
   void paintRules() const {
     const auto f = frame();
-    const auto pixel = grayPlanePixel(2, renderer.getRenderMode() == GfxRenderer::GRAYSCALE_MSB,
-                                     renderer.grayPlanesAreAbsolute());
+    const auto pixel =
+        grayPlanePixel(2, renderer.getRenderMode() == GfxRenderer::GRAYSCALE_MSB, renderer.grayPlanesAreAbsolute());
     if (!pixel.write) return;
     for (uint8_t i = 0; i < text().rows; ++i) {
       const auto r = f.row(rowsTop() + i * f.unit(62));
@@ -249,8 +249,10 @@ class RecoveryActivity final : public Activity {
       renderer.clearScreen(0x00);
       renderer.setRenderMode(mode);
       paintRules();
-      if (mode == GfxRenderer::GRAYSCALE_LSB) renderer.copyGrayscaleLsbBuffers();
-      else renderer.copyGrayscaleMsbBuffers();
+      if (mode == GfxRenderer::GRAYSCALE_LSB)
+        renderer.copyGrayscaleLsbBuffers();
+      else
+        renderer.copyGrayscaleMsbBuffers();
     }
     renderer.displayGrayBuffer();
     renderer.setRenderMode(GfxRenderer::BW);
