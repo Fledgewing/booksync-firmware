@@ -4382,7 +4382,7 @@ class ShellActivity final : public Activity {
     return y;
   }
   BookSyncPresentation::Frame noticeFrame() const {
-    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    return BookSyncPresentation::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
   }
   int noticeContent(bool paint) const {
     namespace kit = BookSyncPresentation;

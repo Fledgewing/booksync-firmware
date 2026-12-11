@@ -52,7 +52,7 @@ class ReaderToolsActivity final : public Activity {
   uint64_t painted = 0;
   unsigned scanBudget = 0;
   mutable char titleText[128]{}, bodyText[192]{};
-  kit::Frame toolFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame toolFrame() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   static bool toolCatalog(void* c, uint16_t page, ReaderToolsView& v) {
     auto& self = *static_cast<ReaderToolsActivity*>(c);
     self.scanBudget = 0;

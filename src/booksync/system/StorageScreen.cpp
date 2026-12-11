@@ -53,7 +53,7 @@ class StorageActivity final : public Activity {
     kit::header(renderer, f, tr(STR_SETTINGS_TITLE));
     kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
                  I18N.get(cached.needsAttention ? StrId::STR_RECOVERY_EXPORT_FAILED_CAP : StrId::STR_ACCOUNT_READY));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(60)},
+    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(30), c.width, f.unit(60)},
                    tr(STR_RECOVERY_EXPORT_FAILED_ACTION_1), kit::Type::Title);
     const auto card = cached.card == StorageCard::Ready     ? StrId::STR_STORAGE_CARD_READY
                       : cached.card == StorageCard::Missing ? StrId::STR_STORAGE_CARD_MISSING

@@ -33,7 +33,7 @@ class AccountFormActivity final : public Activity {
   bool shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   mutable char failureText_[64]{};
-  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame presentation() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Frame paragraphFrame() const {
     auto f = presentation();
     // Keep the approved paragraph measure on wider panels. Fields and controls

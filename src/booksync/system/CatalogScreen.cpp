@@ -261,7 +261,9 @@ class CatalogActivity final : public Activity {
     const auto horizontal = [&](int value) {
       return catalogPixels(value) + extra * std::clamp(value - 16, 0, 448) / 448;
     };
-    return Rect{horizontal(x), catalogPixels(y), horizontal(x + width) - horizontal(x), catalogPixels(height)};
+    // Logical y is measured from the shared top gap, like every native screen.
+    return Rect{horizontal(x), presentation().area.y + catalogPixels(y), horizontal(x + width) - horizontal(x),
+                catalogPixels(height)};
   }
   bool catalogSymbol(uint32_t cp) const { return cp == 0x22ef || cp == 0x25cf || cp == 0x25d0 || cp == 0x25cb; }
   int catalogSymbolWidth(uint32_t cp, int pixels) const {
@@ -280,7 +282,7 @@ class CatalogActivity final : public Activity {
     return advance;
   }
   BookSyncPresentation::Frame presentation() const {
-    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    auto f = BookSyncPresentation::screenFrame(renderer, mappedInput.hasTouch(), textOnly_);
     f.surface = true;
     f.footerPixels = 48;
     f.navigationFooter = catalog_ && (catalog_->catalogHasMore() || catalog_->catalogOffset());
@@ -313,6 +315,8 @@ class CatalogActivity final : public Activity {
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
            bool black = true, bool measure = false, bool reinforce = false, bool monochromeMask = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
+    // Library captions and counts never drop below the shared e-ink floor.
+    if (face == UI_10_FONT_ID) size = std::max(size, BookSyncPresentation::kMinTextPixels);
     monochromeMask = monochromeMask || renderer.grayPlanesAreAbsolute();
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // Catalog/list body uses the native UI_10 face on every profile.
@@ -514,10 +518,13 @@ class CatalogActivity final : public Activity {
 #endif
     char back[64];
     std::snprintf(back, sizeof(back), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    // Same baseline at logical y=35: the 15px link and 23px title have
-    // different ascenders, rather than independently centering their ink.
-    text(Rect{h.x + f.unit(12), h.y + f.unit(20), f.unit(56), f.unit(26)}, back, 15);
-    text(Rect{h.x + f.unit(74), h.y + f.unit(12), h.width - f.unit(86), f.unit(38)}, title, 23, true);
+    // The bold native-size link shares the title row; the title starts after
+    // the measured link so translated Back labels never overlap it.
+    const auto link = f.backLink();
+    const int linkWidth = std::min(link.width, renderer.getTextWidth(UI_10_FONT_ID, back, EpdFontFamily::BOLD));
+    text(Rect{link.x, h.y + f.unit(12), link.width, f.unit(38)}, back, 19, true);
+    const int titleX = link.x + linkWidth + f.unit(BookSyncPresentation::kActionGap);
+    text(Rect{titleX, h.y + f.unit(12), h.x + h.width - f.unit(12) - titleX, f.unit(38)}, title, 23, true);
     renderer.drawLine(h.x, h.y + f.unit(54), h.x + h.width - 1, h.y + f.unit(54));
   }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
@@ -810,9 +817,9 @@ class CatalogActivity final : public Activity {
               tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
     int top = bounds.y + f.unit(160);
-    if (!result.count && !result.membershipComplete)
+    if (!result.count)
       kit::text(renderer, f, Rect{bounds.x + f.unit(16), top, bounds.width - f.unit(32), f.unit(48)},
-                tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
+                result.membershipComplete ? tr(STR_CATALOG_EMPTY) : tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
     const int cardWidth = bounds.width - f.unit(32), inner = cardWidth - f.unit(24), gap = f.unit(10);
     const int coverWidth = (inner - 3 * gap) / 4, coverHeight = coverWidth * 3 / 2;
     for (uint8_t group = 0; group < result.count && group < 2; ++group) {
@@ -944,22 +951,23 @@ class CatalogActivity final : public Activity {
     }
     const bool groups = panel == Panel::Groups, sources = panel == Panel::Sources;
     if (!sources) {
+      const char* filterLabel = groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER);
       auto filter = catalogRect(16, 70, groups ? 73 : 59, 46);
       filter.y = std::max(filter.y, headerBottom() + 2);
-      BookSyncPresentation::pill(renderer, presentation(), filter,
-                                 groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
-                                 catalogFocused(count));
+      filter.width = BookSyncPresentation::pillWidth(renderer, presentation(), filterLabel, filter.width);
+      BookSyncPresentation::pill(renderer, presentation(), filter, filterLabel, catalogFocused(count));
 #ifdef SIMULATOR
       recordCatalogControl(filter, catalogFocused(count) && !mappedInput.hasTouch());
 #endif
       hit(filter, count, 5);
       if (groups) {
+        const char* chipLabel = catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
+                                                                                : tr(STR_CATALOG_BY_SERIES_REMOVE);
         auto chip = catalogRect(99, 70, 103, 46);
         chip.y = filter.y;
-        BookSyncPresentation::pill(renderer, presentation(), chip,
-                                   catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
-                                                                                   : tr(STR_CATALOG_BY_SERIES_REMOVE),
-                                   catalogFocused(count * 2 + 3));
+        chip.x = std::max(chip.x, filter.x + filter.width + catalogPixels(10));
+        chip.width = BookSyncPresentation::pillWidth(renderer, presentation(), chipLabel, chip.width);
+        BookSyncPresentation::pill(renderer, presentation(), chip, chipLabel, catalogFocused(count * 2 + 3));
 #ifdef SIMULATOR
         recordCatalogControl(chip, catalogFocused(count * 2 + 3) && !mappedInput.hasTouch());
 #endif

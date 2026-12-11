@@ -46,7 +46,7 @@ class RefreshScreen final : public Activity {
   bool closing_ = false;
   RefreshView painted_{};
   uint32_t at_ = 0;
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   uint8_t count() const { return uint8_t((painted_.running ? 2 : 3) - (mappedInput.hasTouch() ? 1 : 0)); }
   void leaveRefresh() {
     libraryRefreshCancel();

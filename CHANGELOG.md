@@ -4,6 +4,8 @@
 
 - Home on the X4 and X4 Pro shows the approved widget grid again, with only the centred page name in the footer (no Back or tap hints) and a short "--:--" when the clock is not set. Swipe up from the bottom edge, tap the header, or press Right to open Settings; swipe sideways to turn Home pages. The X3 card Home uses the same centred page footer.
 
+- Every BookSync screen on the X3, X4 and X4 Pro now follows one layout standard: a gap below the screen edge before the header (Full sync, Book details, Account, welcome and notice pages no longer start at the very top), a bold full-size Back link, library captions and counts at a readable minimum size instead of 12 px grey-looking text, larger Home widget labels, and a "No books here yet." message on an empty Series view.
+
 - Settings uses one page frame on the menu and every leaf: the same Back header, a top margin below the screen edge, and full-width 62 px rows with bold labels, values on the right and dividers. Long menus page with a bottom pager instead of shrinking rows.
 
 - Store the bundled Bitter Regular reader font losslessly compressed in firmware, preserving the font and its cache identity while restoring OTA flash reserve.
