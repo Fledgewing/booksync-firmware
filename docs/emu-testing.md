@@ -114,14 +114,23 @@ do not label that initial capture as Home in a review or handoff.
   placeholders fail. Navigation lives in `tools/emu012-data/{x4pro,x3}.json`;
   text expectations live in `expectations.json`. X3's portrait menu Down maps
   to physical Right and its Settings shortcut maps to physical Down.
-* **Upgrade:** boot build 1025 from a signed-in copy, then replace only the app
-  and OTA selection, boot 0.12 and require retained login/Wi-Fi import plus
-  positive retained-network evidence and a complete post-upgrade refresh.
-  Provision the known emulator AP on the copy before booting 1025. Imported bytes
-  alone are not a pass.
+* **Upgrade:** boot build 1166 (the last 0.11.4 build, Orbify test/011-all)
+  from a signed-in copy, then replace only the app and OTA selection, boot 0.12
+  and require retained login/Wi-Fi import, a Wi-Fi join on every model, positive
+  retained-network evidence and a complete post-upgrade refresh. Provision the
+  known emulator AP on the copy before booting 1166, plus one synthetic saved
+  network exactly as 1166's own Wi-Fi store wrote it for the emulator's default
+  MAC (`test/fixtures/upgrade-011/generate.py`): a validated CPV1 octet password
+  (Orbify 0091). 1166 loads its Wi-Fi store only on demand, so the old boot does
+  not rewrite it; the run fails as `011-saved-networks-not-seeded` unless it is
+  still on the card afterwards. The retained unreadable profile (0092) is
+  covered by the host tests only: 0.12 truthfully logs it as unreadable, which
+  this gate fails as a credential read error. Imported bytes alone are not a
+  pass. #147's scenario started from 1142 state with only the open AP, so no
+  saved password ever reached the import.
 * **Upgrade then sync (`upgrade-sync`):** synthetic loopback account only,
-  never the user's server. Seed a signed-in 0.11 build 1142 card, replace its
-  saved Wi-Fi with an AP the emulator never offers, boot 1142, upgrade to 0.12
+  never the user's server. Seed a signed-in 0.11 build 1166 card, replace its
+  saved Wi-Fi with an AP the emulator never offers, boot 1166, upgrade to 0.12
   and let the retained sign-in start a sync. The sync must end with the
   specific visible issue (`[BSS] Sync failed: saved Wi-Fi could not be joined`,
   shown as "Couldn't connect to Wi-Fi"); a silent settlement fails as
@@ -207,7 +216,7 @@ proofs, while all six Tailnet key blobs stay in NVS. Reading history and other
 legacy queues are not imported. No partition migration is documented or needed
 for this supplied image pair.
 
-`--device x3 --x3-baseline e2e` creates an independent 1025 synthetic baseline
+`--device x3 --x3-baseline e2e` creates an independent 1166 synthetic baseline
 with 10,020 books and tests its app-only upgrade; this does not claim real X3
 pairing or user-server coverage. X4 Classic builds ESP32-S3 (image chip ID 9),
 while eink-qemu's `x4`

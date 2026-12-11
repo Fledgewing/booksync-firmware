@@ -332,6 +332,8 @@ class AdapterTests(unittest.TestCase):
                     patch.object(m, "clone", side_effect=clone),
                     patch.object(m, "arguments", return_value=SimpleNamespace()),
                     patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                    patch.object(m, "seed_011_saved_networks"),
+                    patch.object(m, "written_by_011", return_value=True),
                     patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                     patch.object(m, "drive", side_effect=drive),
                 ):
@@ -390,6 +392,8 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "start_test_proxy", side_effect=proxy),
                 patch.object(m, "seed"),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "seed_011_saved_networks"),
+                patch.object(m, "written_by_011", return_value=True),
                 patch.object(m, "drive", side_effect=drive),
             ):
                 m.run_all(ns, output, root / "states")
@@ -519,6 +523,8 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone"),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "seed_011_saved_networks"),
+                patch.object(m, "written_by_011", return_value=True),
                 patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", return_value=failed),
             ):
@@ -846,7 +852,7 @@ class AdapterTests(unittest.TestCase):
                     "ok": True,
                     "reasons": [],
                     "identityInterruptions": [],
-                    "diagnostics": {"networkEvents": [{"events": ["wireguard-ready"]}]},
+                    "diagnostics": {"networkEvents": [{"events": ["wireguard-ready", "wifi-joined"]}]},
                 }
 
             outcomes = [interrupted, clean(), clean(), clean()]
@@ -868,6 +874,8 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone", side_effect=clone) as copies,
                 patch.object(m, "arguments", return_value=args),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "seed_011_saved_networks"),
+                patch.object(m, "written_by_011", return_value=True),
                 patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", side_effect=drive) as drives,
             ):
@@ -890,7 +898,7 @@ class AdapterTests(unittest.TestCase):
             self.assertTrue((output / rejected["artifact"] / "result.json").is_file())
             self.assertTrue((root / "states" / rejected["artifact"] / "x4pro").is_dir())
 
-    def run_upgrade(self, device, reboot_log):
+    def run_upgrade(self, device, reboot_log, written=True, events=("wireguard-ready", "wifi-joined")):
         import json
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -914,7 +922,7 @@ class AdapterTests(unittest.TestCase):
                 log = reboot_log if scenario == "upgrade-reboot" else upgrade_log(scenario)
                 (folder / "firmware.log").write_text(log)
                 return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
-                        "diagnostics": {"networkEvents": [{"events": ["wireguard-ready"]}]}}
+                        "diagnostics": {"networkEvents": [{"events": list(events)}]}}
 
             with (
                 patch.object(m, "BASE", root),
@@ -923,19 +931,49 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone", side_effect=lambda _s, t: t.mkdir(parents=True)),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "seed_011_saved_networks"),
+                patch.object(m, "written_by_011", return_value=written),
                 patch.object(m, "drive", side_effect=drive),
             ):
                 code = m.run_all(ns, output, root / "states")
             return code, json.loads((output / "summary.json").read_text()), olds
 
     def test_upgrade_starts_from_stable_0114_firmware_on_both_models(self):
-        for device, name in (("x4pro", "firmware-x4-pro-v2.0.0.1142"), ("x3", "firmware-x3-x4-v2.0.0.1142")):
+        for device, name in (("x4pro", "firmware-x4-pro-v2.0.0.1166"), ("x3", "firmware-x3-x4-v2.0.0.1166")):
             code, summary, olds = self.run_upgrade(device, upgrade_log("upgrade-reboot"))
             self.assertTrue(summary["ok"], device)  # --only always exits 1
             self.assertTrue(summary["scenarios"][0]["signedInAfterReboot"], device)
             self.assertEqual(len(olds), 1)
-            self.assertIn("dl/xteink-1142/", olds[0])
+            self.assertIn("dl/xteink-1166/", olds[0])
             self.assertIn(name, olds[0])
+
+    def test_upgrade_requires_011_written_wifi_that_joins(self):
+        # #147's scenario started from 1142 state holding only the open AP, so
+        # the 0.11 saved-network shapes (octet password, retained unreadable
+        # profile) never reached the import and Wi-Fi was never required.
+        for device in ("x4pro", "x3"):
+            _, summary, _ = self.run_upgrade(device, upgrade_log("upgrade-reboot"), written=False)
+            self.assertFalse(summary["ok"], device)
+            self.assertIn("011-saved-networks-not-seeded", summary["scenarios"][0]["reasons"])
+            _, summary, _ = self.run_upgrade(device, upgrade_log("upgrade-reboot"), events=("wireguard-ready",))
+            self.assertFalse(summary["ok"], device)
+            self.assertIn("retained-wifi-not-connected", summary["scenarios"][0]["reasons"])
+
+    def test_011_saved_networks_survive_old_boot(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        args = SimpleNamespace(state=Path("/state"), device="x4pro")
+        rows = m.saved_011_rows()
+        self.assertFalse(any(row["password_obf"] == "not-base64!" for row in rows))
+        self.assertTrue(any(row["ssid"] == "synthetic-octets" for row in rows))
+        self.assertTrue(any(row["ssid"] == "PICSimLabWifi" for row in rows))
+        for state, expected in (({"credentials": rows}, True),
+                                ({"credentials": rows[1:]}, False),
+                                ({"credentials": rows + [{"ssid": "x", "password": "y"}]}, False)):
+            with patch.object(m, "quiet", return_value=json.dumps(state)):
+                self.assertEqual(m.written_by_011(args), expected)
 
     def test_upgrade_that_signs_out_on_next_boot_fails(self):
         # The device log after flashing 0.12 over 0.11.4: snapshots listed,
@@ -992,6 +1030,8 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "clone"),
                 patch.object(m, "arguments", return_value=SimpleNamespace()),
                 patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                patch.object(m, "seed_011_saved_networks"),
+                patch.object(m, "written_by_011", return_value=True),
                 patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                 patch.object(m, "drive", return_value=failed) as drive,
             ):
@@ -1341,6 +1381,8 @@ class AdapterTests(unittest.TestCase):
                     patch.object(m, "clone", side_effect=clone),
                     patch.object(m, "arguments", return_value=SimpleNamespace()),
                     patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                    patch.object(m, "seed_011_saved_networks"),
+                    patch.object(m, "written_by_011", return_value=True),
                     patch.object(m.host_diag, "acquire_legacy_identity", return_value=__import__("contextlib").ExitStack()),
                     patch.object(m, "drive", side_effect=drive),
                 ):

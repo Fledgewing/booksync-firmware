@@ -3,6 +3,8 @@
 
 #include <fstream>
 #include <iterator>
+#include <utility>
+#include <vector>
 
 #include "booksync/import/Credentials.h"
 #include "booksync/server/bookorbit/Auth.h"
@@ -384,4 +386,76 @@ TEST_F(CredentialsTest, ProtectedLoginRestoresBothPrivateSecretsAcrossTwoBoots) 
     EXPECT_EQ(transport.restores, 1u);
     EXPECT_EQ(card.files.at("/legacy"), raw);
   }
+}
+
+// Real X4 Pro 0.11.4 build 1166 -> 0.12 upgrade: 1166 keeps a validated octet
+// Wi-Fi password (Orbify 0091) and retains a profile it cannot read (0092).
+// The fixture is the 1166 writer's own output (test/fixtures/upgrade-011).
+namespace {
+std::string saved1166() {
+  std::ifstream in(std::string(UPGRADE_011_ROOT) + "/sd/.crosspoint/wifi.json");
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+struct Offered final : WifiTarget {
+  size_t expected = 0;
+  std::string last;
+  std::vector<std::pair<std::string, std::string>> rows;
+  bool committed = false;
+  bool begin(size_t n, std::string_view lastSsid) override {
+    expected = n;
+    last = lastSsid;
+    rows.clear();
+    return true;
+  }
+  bool add(std::string_view ssid, std::string_view secret) override {
+    rows.emplace_back(ssid, secret);
+    return true;
+  }
+  bool finish(bool accept) override { return committed = accept; }
+};
+}  // namespace
+TEST_F(CredentialsTest, Wifi1166SavedNetworksImportAndOfferOnlyUsableRows) {
+  const auto raw = saved1166();
+  ASSERT_NE(raw.find("synthetic-unreadable"), std::string::npos);
+  seed(raw);
+  for (unsigned boot = 0; boot < 2; ++boot) {
+    if (boot) card.restart();
+    ASSERT_EQ(importer->stage(CredentialFamily::Wifi, "/legacy", paths),
+              boot ? ImportResult::AlreadyImported : ImportResult::Imported);
+    // The retained unreadable profile stays in the exact private snapshot.
+    EXPECT_EQ(card.files.at(paths.current).substr(16), raw);
+    uint32_t proof = 0;
+    EXPECT_TRUE(importer->proof(CredentialFamily::Wifi, paths, proof));
+    Offered target;
+    ASSERT_EQ(importer->restoreWifi(paths, target), ImportResult::Restored);
+    EXPECT_TRUE(target.committed);
+    EXPECT_EQ(target.last, "synthetic-network");
+    ASSERT_EQ(target.expected, 2u);
+    ASSERT_EQ(target.rows.size(), 2u);
+    EXPECT_EQ(target.rows[0].first, "synthetic-octets");
+    EXPECT_TRUE(target.rows[0].second == std::string("synthetic-\x01\xff-octets", 19));
+    EXPECT_EQ(target.rows[1].first, "synthetic-network");
+    EXPECT_TRUE(target.rows[1].second == "synthetic-wifi-secret");
+    EXPECT_EQ(card.files.at("/legacy"), raw);
+  }
+}
+TEST_F(CredentialsTest, Wifi1166ActivatesRuntimeStoreAndWrongDeviceStaysUnresolved) {
+  const auto raw = saved1166();
+  seed(raw);
+  ASSERT_EQ(importer->stage(CredentialFamily::Wifi, "/legacy", paths), ImportResult::Imported);
+  ASSERT_TRUE(importer->activateWifi(paths));
+  EXPECT_EQ(card.files.at("/.booksync/wifi.json"), raw);
+  uint8_t other[6]{3, 0, 0, 0, 0, 1};
+  Credentials wrong(other);
+  card = {};
+  seed(raw);
+  EXPECT_EQ(wrong.stage(CredentialFamily::Wifi, "/legacy", paths), ImportResult::Unresolved);
+  // Only profiles 0.11 itself could not read: nothing usable, never published.
+  const std::string unreadable =
+      "{\"lastConnectedSsid\":\"\",\"credentials\":[{\"ssid\":\"a\",\"password_obf\":\"not-base64!\"}]}";
+  card = {};
+  seed(unreadable);
+  EXPECT_EQ(importer->stage(CredentialFamily::Wifi, "/legacy", paths), ImportResult::Unresolved);
+  EXPECT_FALSE(card.files.count(paths.current));
+  EXPECT_EQ(card.files.at("/legacy"), unreadable);
 }

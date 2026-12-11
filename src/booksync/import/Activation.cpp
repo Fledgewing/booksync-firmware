@@ -250,6 +250,25 @@ ActivationResult Activation::boot(Credentials& credentials, const import::Identi
       if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
     }
   }
+  // 0.12 builds before this fix rejected a whole 0.11.4 saved-network file
+  // holding a validated octet password (Orbify 0091) or a retained unreadable
+  // profile (0092), and froze Wi-Fi unresolved. Retry from the retained source:
+  // a stale snapshot is kept as .damagedN, an existing runtime Wi-Fi store is
+  // never replaced, and a failure leaves the family unresolved, never blocking
+  // the other families. The legacy source is only read.
+  constexpr unsigned wifi = static_cast<unsigned>(CredentialFamily::Wifi);
+  if (selected != storage::PublishedFile::Missing && (record_[6] & (1u << wifi)) && !(record_[5] & (1u << wifi)) &&
+      Storage.exists(sources[wifi])) {
+    if (repairSnapshot(credentials, wifi) == Repair::Restaged) {
+      record_[5] |= 1u << wifi;
+      record_[6] &= ~(1u << wifi);
+      put32(record_ + 60, checksum(record_, 60));
+      storage::FilePublish writer(recordPaths, validRecord);
+      if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
+    } else {
+      LOG_ERR("BSA", "Wi-Fi import retry deferred; source retained");
+    }
+  }
   if (selected != storage::PublishedFile::Missing)
     for (unsigned i = 0; i < 4; ++i)
       LOG_INF("BSA", "%s import: %s", familyLabels[i],

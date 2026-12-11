@@ -211,7 +211,14 @@ bool Credentials::decode(std::string_view encoded, size_t limit, bool allowLegac
   if (hash != get32(reinterpret_cast<const uint8_t*>(w.decoded + 4))) return false;
   w.decodedBytes = count - 8;
   std::memmove(w.decoded, w.decoded + 8, w.decodedBytes);
-  return obfuscation::isCredentialText(w.decoded, w.decodedBytes);
+  // 0.11 (1010 writer, kept by Orbify 0091) saved validated octet Wi-Fi
+  // passwords; checksum and size bound them. Logins still need text.
+  return family_ == CredentialFamily::Wifi || obfuscation::isCredentialText(w.decoded, w.decodedBytes);
+}
+bool Credentials::usableNetwork(std::string_view encoded) {
+  eraseSecret(work_->decoded, sizeof(work_->decoded));
+  work_->decodedBytes = 0;
+  return encoded.empty() || decode(encoded, 64);
 }
 bool Credentials::parse() {
   auto& w = *work_;
@@ -256,16 +263,20 @@ bool Credentials::parse() {
     if (!root["credentials"].is<JsonArrayConst>() || !bounded(root["lastConnectedSsid"], 32, true)) return false;
     const auto rows = root["credentials"].as<JsonArrayConst>();
     if (rows.size() > 8) return false;
+    size_t usable = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
       const auto row = rows[i];
       if (!row["password"].isNull() || !bounded(row["ssid"], 32) || !bounded(row["password_obf"], 128, true))
         return false;
       for (size_t j = 0; j < i; ++j)
         if (text(rows[j]["ssid"]) == text(row["ssid"])) return false;
-      const auto password = text(row["password_obf"]);
-      if (!password.empty() && !decode(password, 64)) return false;
+      if (usableNetwork(text(row["password_obf"]))) ++usable;
     }
-    return true;
+    // 0.11 (Orbify 0092) retains a profile it cannot read, verbatim, beside
+    // usable ones; it stays in the exact snapshot and is never offered to the
+    // radio. With no usable row (wrong device, or only unreadable profiles)
+    // nothing proves the file belongs to this device: never published.
+    return usable || rows.size() == 0;
   }
   if (family_ == CredentialFamily::Acquisition) {
     if (!root["servers"].is<JsonArrayConst>() || root["servers"].size() > 8 || !root["servers"].size()) return false;
@@ -456,13 +467,15 @@ ImportResult Credentials::restoreWifi(storage::PublishPaths paths, WifiTarget& t
   family_ = CredentialFamily::Wifi;
   if (!loadSnapshot(paths)) return importFailure(ImportResult::Unresolved);
   auto rows = work_->doc["credentials"].as<JsonArrayConst>();
-  bool accepted = target.begin(rows.size(), text(work_->doc["lastConnectedSsid"]));
+  size_t usable = 0;
+  for (JsonVariantConst row : rows)
+    if (usableNetwork(text(row["password_obf"]))) ++usable;
+  bool accepted = target.begin(usable, text(work_->doc["lastConnectedSsid"]));
   for (JsonVariantConst row : rows) {
     if (!accepted) break;
-    const auto encoded = text(row["password_obf"]);
-    work_->decodedBytes = 0;
-    accepted = (encoded.empty() || decode(encoded, 64)) &&
-               target.add(text(row["ssid"]), {work_->decoded, work_->decodedBytes});
+    // A retained unreadable 0.11 profile is never offered to the radio.
+    if (usableNetwork(text(row["password_obf"])))
+      accepted = target.add(text(row["ssid"]), {work_->decoded, work_->decodedBytes});
     eraseSecret(work_->decoded, sizeof(work_->decoded));
     work_->decodedBytes = 0;
   }
