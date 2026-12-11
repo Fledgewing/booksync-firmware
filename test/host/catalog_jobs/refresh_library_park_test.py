@@ -57,6 +57,8 @@ std::atomic<bool> canceled{false};
 SyncStatus status=SyncStatus::Idle;
 SyncWorkResult result=SyncWorkResult::Unavailable;
 void run(void*){}
+unsigned factResets=0;
+void resetAttemptFacts(){++factResets;}  // Each accepted attempt starts with clean failure facts.
 bool resident=true; unsigned parks=0,restores=0,launched=0,launchedResident=0;
 void parkLocalLibrary(){if(resident){resident=false;++parks;}}
 void restoreLocalLibrary(){resident=true;++restores;}
