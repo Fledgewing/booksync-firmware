@@ -96,6 +96,9 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 }  // namespace
 #ifdef SIMULATOR
 void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
+void auditText(Rect bounds, const char* label) {
+  if (geometrySink && label && *label) geometrySink(bounds, label, true);
+}
 #endif
 EpdFontFamily::Style weight(Type type) {
   return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::CoverCaption ||
@@ -150,37 +153,56 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
 int font(Type type, bool textDevice) {
   if (type == Type::WidgetLabel || type == Type::WidgetTitle || type == Type::WidgetAction ||
       type == Type::WidgetEyebrow || type == Type::WidgetCount || type == Type::Clock || type == Type::Serif ||
-      type == Type::CoverCaption) return widgetFont(type);
+      type == Type::CoverCaption)
+    return widgetFont(type);
   if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
   return UI_10_FONT_ID;
 }
 
 int widgetFont(Type type) {
   switch (type) {
-    case Type::Body: return BOOKSYNC_BODY_FONT_ID;
-    case Type::Value: return BOOKSYNC_VALUE_FONT_ID;
-    case Type::Caption: return BOOKSYNC_CAPTION_FONT_ID;
-    case Type::Button: return BOOKSYNC_LABEL_FONT_ID;
-    case Type::Back: return BOOKSYNC_BACK_FONT_ID;
-    case Type::CoverCaption: return BOOKSYNC_COVER_CAPTION_FONT_ID;
+    case Type::Body:
+      return BOOKSYNC_BODY_FONT_ID;
+    case Type::Value:
+      return BOOKSYNC_VALUE_FONT_ID;
+    case Type::Caption:
+      return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::Button:
+      return BOOKSYNC_LABEL_FONT_ID;
+    case Type::Back:
+      return BOOKSYNC_BACK_FONT_ID;
+    case Type::CoverCaption:
+      return BOOKSYNC_COVER_CAPTION_FONT_ID;
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-    case Type::WidgetLabel: return BOOKSYNC_WIDGET_LABEL_FONT_ID;
-    case Type::WidgetTitle: return BOOKSYNC_WIDGET_TITLE_FONT_ID;
-    case Type::WidgetEyebrow: return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
-    case Type::WidgetAction: return BOOKSYNC_WIDGET_ACTION_FONT_ID;
-    case Type::WidgetCount: return BOOKSYNC_WIDGET_COUNT_FONT_ID;
-    case Type::Clock: return BOOKSYNC_CLOCK_FONT_ID;
-    case Type::Serif: return BOOKSYNC_SERIF_FONT_ID;
+    case Type::WidgetLabel:
+      return BOOKSYNC_WIDGET_LABEL_FONT_ID;
+    case Type::WidgetTitle:
+      return BOOKSYNC_WIDGET_TITLE_FONT_ID;
+    case Type::WidgetEyebrow:
+      return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
+    case Type::WidgetAction:
+      return BOOKSYNC_WIDGET_ACTION_FONT_ID;
+    case Type::WidgetCount:
+      return BOOKSYNC_WIDGET_COUNT_FONT_ID;
+    case Type::Clock:
+      return BOOKSYNC_CLOCK_FONT_ID;
+    case Type::Serif:
+      return BOOKSYNC_SERIF_FONT_ID;
 #else
-    case Type::WidgetLabel: return BOOKSYNC_LABEL_FONT_ID;
-    case Type::WidgetTitle: return BOOKSYNC_BODY_FONT_ID;
+    case Type::WidgetLabel:
+      return BOOKSYNC_LABEL_FONT_ID;
+    case Type::WidgetTitle:
+      return BOOKSYNC_BODY_FONT_ID;
     case Type::WidgetEyebrow:
     case Type::WidgetAction:
-    case Type::WidgetCount: return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::WidgetCount:
+      return BOOKSYNC_CAPTION_FONT_ID;
     case Type::Clock:
-    case Type::Serif: return UI_12_FONT_ID;
+    case Type::Serif:
+      return UI_12_FONT_ID;
 #endif
-    default: return font(type);
+    default:
+      return font(type);
   }
 }
 
@@ -236,6 +258,12 @@ Frame surfaceFrame(const GfxRenderer& r, bool touch, bool textDevice) {
   f.area.height -= f.unit(24);
   f.footerPixels = 37;
   f.surface = true;
+  return f;
+}
+Frame settingsFrame(const GfxRenderer& r, bool touch, bool textDevice) {
+  auto f = frame(r, touch, textDevice);
+  f.area.y += f.unit(kSettingsTopMargin);
+  f.area.height -= f.unit(kSettingsTopMargin);
   return f;
 }
 Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char* body, unsigned rows, int rowPixels) {
@@ -562,6 +590,19 @@ void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool ro
 void pill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, bool focused) {
   outline(r, f, b, focused);
   text(r, f, b, label, Type::Value, true, true, true);
+}
+void pager(const GfxRenderer& r, const Frame& f, Rect b, unsigned page, unsigned pages) {
+  if (pages < 2) return;
+  const int side = std::min(b.width / 4, f.unit(96));
+  const Rect previous{b.x, b.y, side, b.height}, next{b.x + b.width - side, b.y, side, b.height};
+  // Both sides stay tappable; the chevron font matches the row chevron.
+  outline(r, f, previous);
+  text(r, f, previous, "\xE2\x80\xB9", Type::Label, true);
+  outline(r, f, next);
+  text(r, f, next, "\xE2\x80\xBA", Type::Label, true);
+  char label[24];
+  std::snprintf(label, sizeof(label), tr(STR_HOME_PAGE_FORMAT), page + 1, pages);
+  text(r, f, Rect{b.x + side, b.y, b.width - 2 * side, b.height}, label, Type::Value, true);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {
   box.height = std::max(box.height, lineHeight(Type::Section, f.textDevice));

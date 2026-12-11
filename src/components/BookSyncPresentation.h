@@ -78,6 +78,14 @@ struct Flow {
 Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body, unsigned rows = 0,
           int rowPixels = 62);
 Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
+// Settings menu and every settings leaf share this frame: the header starts
+// below a fixed top margin so the bezel never clips the Back capsule.
+constexpr int kSettingsTopMargin = 16;
+Frame settingsFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
+// Settings list rows: bold label, value on the right, divider; finger sized.
+constexpr int kSettingsRowPixels = 62;
+// Shared list pager: "<", "page / pages", ">" outlines across bounds.
+void pager(const GfxRenderer& renderer, const Frame& frame, Rect bounds, unsigned page, unsigned pages);
 Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
 Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
@@ -120,6 +128,8 @@ void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* l
 #ifdef SIMULATOR
 using GeometrySink = void (*)(Rect, const char*, bool);
 void setGeometrySink(GeometrySink sink);
+// Report text drawn outside the kit (Home grid) to the same geometry sink.
+void auditText(Rect bounds, const char* label);
 #endif
 void section(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label);
 void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,

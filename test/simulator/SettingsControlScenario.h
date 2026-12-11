@@ -128,27 +128,29 @@ inline bool tick() {
   if (f == 28) {
     require(activityManager.isCurrentActivityNamed("BookSync device settings"), "Home menu settings route");
     capture(directory, "hub");
-    const auto hub = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
-    constexpr unsigned rows = 11;
-    const unsigned hubControls = rows + (CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE ? 2 : 1) +
-                                 CROSSINK_APP_CAP_VERIFIED_UPDATES;
-    int previousX = -1, previousY = -1;
+    const auto hub = BookSyncPresentation::settingsFrame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+    // Every hub entry is a settings row (Updates and the native escape included).
+    constexpr unsigned hubControls = 11 + CROSSINK_APP_CAP_VERIFIED_UPDATES + CROSSINK_APP_CAP_NATIVE_SETTINGS_ESCAPE;
+    const int rowPitch = hub.row(0, BookSyncPresentation::kSettingsRowPixels).height;
+    int previousY = -1;
+    unsigned visibleRows = 0;
+    bool paged = false;
     for (unsigned i = 0; i < hubControls; ++i) {
       int x = 0, y = 0;
-      require(settingsControlCenter(i, x, y), "all hub rows and actions have live targets");
+      if (!settingsControlCenter(i, x, y)) {
+        paged = true;  // Later rows live on the next hub page.
+        continue;
+      }
+      require(!paged, "the first hub page shows rows in order without gaps");
       require(x >= hub.content().x && x < hub.content().x + hub.content().width && y < hub.footer().y,
               "every hub target stays inside content and above footer");
-      if (i < rows) {
-        require(y > previousY, "hub rows remain vertically ordered");
-        if (i) require(y - previousY == hub.unit(32), "hub rows share 32px drawing and hit spacing");
-      } else if (i == rows || !CROSSINK_APP_CAP_VERIFIED_UPDATES) {
-        require(y > previousY, "hub actions follow rows");
-      } else {
-        require(y == previousY && x > previousX, "Updates and retained actions share one ordered horizontal row");
-      }
-      previousX = x;
+      require(y > previousY, "hub rows remain vertically ordered");
+      if (visibleRows) require(y - previousY == rowPitch, "hub rows share the finger-sized settings row pitch");
+      ++visibleRows;
       previousY = y;
     }
+    require(visibleRows >= 4, "the first hub page holds every row the scenario opens");
+    require(rowPitch >= hub.unit(BookSyncPresentation::kSettingsRowPixels), "hub rows are finger-sized");
     int extraX = 0, extraY = 0;
     require(!settingsControlCenter(hubControls, extraX, extraY), "hub exposes exactly every registered control");
     light = homeLibrary().settingsControlView().saved.lightSupported;

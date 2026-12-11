@@ -19,5 +19,11 @@
   ],
   "detail": [
     "press:confirm:1200"
+  ],
+  "refresh": [
+    "press:right",
+    "press:right",
+    "press:right",
+    "press:confirm"
   ]
 }

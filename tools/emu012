@@ -738,7 +738,7 @@ def request_full_refresh(session):
     # list-timing route does (emu012_routes_timing.py).
     home = ([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
             if touch else ["press:back", "wait:2", "press:back", "wait:3"])
-    row = ["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"]
+    row = nav["refresh"]
     # Signed states cannot capture screens, so the route is blind: whether the
     # notice is up yet when the Backs land is a race (build r12 showed it late,
     # after Home, in one run). The menu and its Sync row log when they take the
@@ -1042,6 +1042,11 @@ def browse_preparation(log):
     return {"active": active, "token": token}
 
 
+# The approved Home grid has no "Continue Reading" heading (its hero says
+# READING); either Home proves the reader is on its first page with content.
+HOME_CONTENT = r"Continue Reading|READING|Also reading|Resume|Reading streak"
+
+
 def ensure_home(session, output):
     idle_attempts = 0
     previous = None
@@ -1049,7 +1054,7 @@ def ensure_home(session, output):
     for attempt in range(600):
         text, shot = capture_text(session, "home-probe-" + str(attempt))
         if re.search(r"^Home\s*$", text, re.MULTILINE) and re.search(
-            r"Continue Reading", text, re.IGNORECASE
+            HOME_CONTENT, text
         ):
             session.command("do", "heap:screen-home")
             r.shutil.copyfile(shot, output / "tour-home.png")
@@ -1089,7 +1094,8 @@ def loaded_tour(session, output):
     for _ in range(8):
         text, _ = capture_text(session, "loaded-home-navigation")
         if re.search(r"(?m)^Home\s*$", text):
-            session.command("do", "touch:390,70", "wait:3", "touch:45,30", "wait:3")
+            nav = json.loads((ROOT / "tools/emu012-data/x4pro.json").read_text())
+            session.command("do", *nav["settings"], "wait:3", *nav["back"], "wait:3")
             break
         session.command("do", "touch:45,30")
     ensure_home(session, output)
@@ -1146,11 +1152,7 @@ def tour_or_stress(session, output, steps):
                 )
                 session.command(
                     "do",
-                    *(
-                        ["touch:180,230"]
-                        if touch
-                        else ["press:right"] * 3 + ["press:confirm"]
-                    ),
+                    *nav["refresh"],
                 )
         raise ValueError("refresh progress screen unavailable")
     # Let the imported synthetic connector finish its initial publication (or
@@ -1163,7 +1165,7 @@ def tour_or_stress(session, output, steps):
         screen(session, output, "refresh-settings", r"Home widgets.*Device settings")
         session.command(
             "do",
-            *(["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"]),
+            *nav["refresh"],
         )
         return {"refreshRequested": True}
     cycles = int(steps[1]) if steps[0] == "stress" else 1
@@ -1178,7 +1180,7 @@ def tour_or_stress(session, output, steps):
         session.command("do", *nav["back"])
         screen(session, output, "settings-return", r"Home widgets.*Device settings")
         session.command("do", *nav["back"])
-        screen(session, output, "home-return", r"(?m)^Home\s*$.*Continue Reading")
+        screen(session, output, "home-return", r"(?ms)^Home\s*$.*(?:" + HOME_CONTENT + ")")
     if steps[0] == "stress":
         return {"screensVerified": True, "cycles": cycles}
     missing = []
@@ -1213,7 +1215,7 @@ def tour_or_stress(session, output, steps):
     session.command("do", *nav["settings"])
     screen(session, output, "refresh-settings", r"Home widgets.*Device settings")
     session.command(
-        "do", *(["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"])
+        "do", *nav["refresh"]
     )
     try:
         screen(

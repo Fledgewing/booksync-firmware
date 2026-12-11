@@ -2,6 +2,10 @@
 
 ### Changed
 
+- Home on the X4 and X4 Pro shows the approved widget grid again, with only the centred page name in the footer (no Back or tap hints) and a short "--:--" when the clock is not set. Swipe up from the bottom edge, tap the header, or press Right to open Settings; swipe sideways to turn Home pages. The X3 card Home uses the same centred page footer.
+
+- Settings uses one page frame on the menu and every leaf: the same Back header, a top margin below the screen edge, and full-width 62 px rows with bold labels, values on the right and dividers. Long menus page with a bottom pager instead of shrinking rows.
+
 - Store the bundled Bitter Regular reader font losslessly compressed in firmware, preserving the font and its cache identity while restoring OTA flash reserve.
 
 - Normal library refresh uses a fast delta with a timestamp overlap, author/ID census and library-move detection. Tag/genre-only edits and equal-count opaque-list swaps remain Full refresh repairs.

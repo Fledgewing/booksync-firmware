@@ -90,7 +90,10 @@ inline bool tick() {
   const char* output = std::getenv("BOOKSYNC_WIDGET_CAPTURES");
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
+  // The device Home is the widget grid wherever the grid is compiled in; only
+  // the X3 (C3) shows the native card stack.
   const bool nativeLayout = std::getenv("BOOKSYNC_WIDGET_NATIVE") != nullptr;
+  const bool cardHome = BOOKSYNC_WIDGET_C3 && nativeLayout;
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
   if (frame++ == 0) {
@@ -120,8 +123,8 @@ inline bool tick() {
   // list starts on its first book, so its second book takes one fewer move.
   // X3 starts on a shelf too: grid includes All, native starts on book one.
   if (scene == 0) {
-    if (fixture.page.textOnly ? (frame == 15 || (!nativeLayout && frame == 18))
-                              : (frame >= 15 && frame <= (nativeLayout ? 30u : 33u) && (frame - 15) % 3 == 0))
+    if (fixture.page.textOnly ? (frame == 15 || (!cardHome && frame == 18))
+                              : (frame >= 15 && frame <= (cardHome ? 30u : 33u) && (frame - 15) % 3 == 0))
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (frame == (fixture.page.textOnly ? 23u : 36u))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);

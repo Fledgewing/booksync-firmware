@@ -105,6 +105,9 @@ namespace booksync {
 namespace {
 #ifdef SIMULATOR
 Rect noticeTargets[3];
+// Drawn Settings menu row targets; written under the render lock.
+constexpr unsigned kMenuTargetSlots = 16;
+Rect menuTargets[kMenuTargetSlots];
 uint32_t scenePaints = 0;  // Read only while holding RenderLock in the scenario harness.
 #endif
 legacy::Activation upgrade;
@@ -173,9 +176,35 @@ class HomeSettingsActivity final : public Activity {
   const bool returnEditor;
   uint8_t entryCount() const { return HomeSettingsMenu::count(hasRestartReport); }
   HomeSettingsMenu::Item entry(unsigned i) const { return HomeSettingsMenu::item(i, hasRestartReport); }
-  int menuRowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
-  unsigned rowsPerPage(int top, int bottom) const {
-    return std::max(1, std::min<int>(entryCount(), (bottom - top - menuRowHeight() - 36) / menuRowHeight()));
+  // Same page frame as every settings leaf: kit header, title line, kit rows.
+  struct MenuLayout {
+    BookSyncPresentation::Frame frame;
+    int top, rowHeight;
+    unsigned perPage, first;
+    Rect pager;
+    Rect row(unsigned slot) const { return frame.row(top + int(slot) * rowHeight, rowHeight); }
+    unsigned pages(unsigned count) const { return (count + perPage - 1) / perPage; }
+  };
+  MenuLayout menuLayout() const {
+    namespace kit = BookSyncPresentation;
+    MenuLayout l{kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()), 0, 0, 1, 0, Rect{}};
+    const auto c = l.frame.content();
+    l.top = kit::flow(renderer, l.frame, tr(STR_SETTINGS_TITLE), nullptr).rowsY;
+    l.rowHeight = l.frame.row(0, kit::kSettingsRowPixels).height;
+    const int pagerHeight = DeviceMetrics::target(gpio.deviceIsX3()), gap = l.frame.unit(10);
+    const int bottom = c.y + c.height;
+    unsigned fit = std::max(1, (bottom - l.top) / l.rowHeight);
+    if (fit < entryCount()) fit = std::max(1, (bottom - l.top - pagerHeight - gap) / l.rowHeight);
+    l.perPage = std::min<unsigned>(fit, entryCount());
+    l.first = focus / l.perPage * l.perPage;
+    if (l.perPage < entryCount()) l.pager = Rect{c.x, l.top + int(l.perPage) * l.rowHeight + gap, c.width, pagerHeight};
+    return l;
+  }
+  void turnPage(const MenuLayout& l, bool next) {
+    focus = next                   ? std::min<unsigned>(entryCount() - 1, l.first + l.perPage)
+            : l.first >= l.perPage ? l.first - l.perPage
+                                   : 0;
+    requestUpdate();
   }
   void leaveSettings() {
     if (returnEditor)
@@ -269,16 +298,8 @@ class HomeSettingsActivity final : public Activity {
       requestUpdate();
     }
     const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-      const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int top = safe.y + menuRowHeight() + 24;
-      const unsigned count = rowsPerPage(top, safe.y + safe.height), first = focus / count * count;
-      focus = swipe == MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount() - 1, first + count)
-              : first >= count                          ? first - count
-                                                        : 0;
-      requestUpdate();
-    }
+    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down)
+      turnPage(menuLayout(), swipe == MappedInputManager::SwipeDir::Up);
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       leaveSettings();
     } else {
@@ -291,26 +312,22 @@ class HomeSettingsActivity final : public Activity {
       int x = 0, y = 0;
       bool activate = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
       if (mappedInput.wasScreenTapped(x, y)) {
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-        const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int top = safe.y + menuRowHeight() + 24;
-        if (x >= safe.x && x < safe.x + 120 && y >= safe.y && y < safe.y + menuRowHeight()) {
+        const auto l = menuLayout();
+        auto hit = [x, y](Rect r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; };
+        if (hit(l.frame.back())) {
           leaveSettings();
           return;
         }
-        const unsigned count = rowsPerPage(top, safe.y + safe.height);
-        const unsigned first = focus / count * count;
-        if (y >= safe.y + safe.height - menuRowHeight()) {
-          focus = x < safe.x + safe.width / 2 ? (first >= count ? first - count : 0)
-                                              : std::min<unsigned>(entryCount() - 1, first + count);
-          requestUpdate();
+        if (hit(l.pager)) {
+          turnPage(l, x >= l.pager.x + l.pager.width / 2);
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
-            y < top + int(std::min<unsigned>(count, entryCount() - first)) * menuRowHeight()) {
-          focus = first + (y - top) / menuRowHeight();
-          activate = true;
-        }
+        for (unsigned slot = 0; slot < l.perPage && l.first + slot < entryCount(); ++slot)
+          if (hit(l.row(slot))) {
+            focus = l.first + slot;
+            activate = true;
+            break;
+          }
       }
       if (activate && entry(focus).destination != HomeSettingsMenu::Destination::Sync && settingsSecurityLocked()) {
         auto gate = createSettingsSecurityGate(renderer, mappedInput);
@@ -326,49 +343,41 @@ class HomeSettingsActivity final : public Activity {
   bool allowsReminderOverlay() const override { return true; }
   void render(RenderLock&&) override {
     // Paint uses only menu-local values; Library intent/polling stays in loop().
+    namespace kit = BookSyncPresentation;
     renderer.clearScreen();
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-    const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-    const int line = renderer.getLineHeight(UI_10_FONT_ID);
-    const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto l = menuLayout();
+    const auto& f = l.frame;
+    const auto c = f.content();
+    kit::header(renderer, f, tr(STR_SETTINGS_SUBTITLE));
+    kit::paragraph(renderer, f,
+                   Rect{c.x, kit::flow(renderer, f, tr(STR_SETTINGS_TITLE), nullptr).titleY, c.width, f.unit(100)},
+                   tr(STR_SETTINGS_TITLE), kit::Type::Title);
+    const char* status = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
+                         : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
+                         : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
+                         : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
+                         : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
+                                                        : nullptr;
 #ifdef SIMULATOR
-    BookSyncPresentation::auditFrame(f);
+    for (auto& target : menuTargets) target = Rect{};
 #endif
-    BookSyncPresentation::text(renderer, f, Rect{safe.x + 12, safe.y, 108, menuRowHeight()}, tr(STR_BACK),
-                               BookSyncPresentation::Type::Body, true);
-    BookSyncPresentation::text(renderer, f, Rect{safe.x + 132, safe.y, safe.width - 144, menuRowHeight()},
-                               tr(STR_SETTINGS_TITLE), BookSyncPresentation::Type::Title);
-    const int top = safe.y + menuRowHeight() + 24;
-    const unsigned count = rowsPerPage(top, safe.y + safe.height);
-    const unsigned first = focus / count * count;
-    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount() - first); ++row) {
-      const unsigned i = first + row;
-      renderer.drawRect(safe.x + 24, top + row * menuRowHeight(), safe.width - 48, menuRowHeight(), focus == i ? 3 : 1,
-                        true);
+    for (unsigned slot = 0; slot < l.perPage && l.first + slot < entryCount(); ++slot) {
+      const unsigned i = l.first + slot;
       const char* label = I18N.get(settingsMenuLabel(entry(i).label));
+      char numbered[96]{};
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
-        char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
-        BookSyncPresentation::text(renderer, f,
-                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
-                                   numbered, BookSyncPresentation::Type::Body);
-      } else
-        BookSyncPresentation::text(renderer, f,
-                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
-                                   label, BookSyncPresentation::Type::Body);
+        label = numbered;
+      }
+      const bool syncRow = entry(i).destination == HomeSettingsMenu::Destination::Sync;
+      kit::row(renderer, f, l.row(slot), label, syncRow ? status : nullptr, !f.touch && focus == i, !syncRow);
+#ifdef SIMULATOR
+      if (i < kMenuTargetSlots) menuTargets[i] = l.row(slot);
+#endif
     }
-    const char* message = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
-                          : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
-                          : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
-                          : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
-                          : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
-                                                         : "";
-    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowsPerPage(top, safe.y + safe.height) * menuRowHeight() + 8,
-                      message);
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
-    if (!mappedInput.hasTouch()) {
-      BookSyncPresentation::footer(renderer, f, "", tr(STR_SERIES_BUTTON_HINT));
-    }
+    kit::pager(renderer, f, l.pager, l.first / l.perPage, l.pages(entryCount()));
+    kit::footer(renderer, f, tr(STR_SETTINGS_TITLE),
+                f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
@@ -456,6 +465,10 @@ class ShellActivity final : public Activity {
 #ifdef SIMULATOR
     if (widgetGridScene) return false;
 #endif
+#if !BOOKSYNC_WIDGET_C3
+    // The approved widget grid is the device Home wherever it is compiled in.
+    if (compactHome()) return false;
+#endif
     return !editorOnly && homeEditorClosed();
   }
   int physicalTarget() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
@@ -541,14 +554,10 @@ class ShellActivity final : public Activity {
     focusRow = 0;
     requestUpdate();
   }
-  bool deviceHomeInput() {
-    if (!deviceHome()) return false;
-    char clock[sizeof(nativeClock)]{};
-    clockLabel(library.clockStatus(), clock, sizeof(clock), SETTINGS.clockFormat == 1);
-    if (std::strcmp(clock, nativeClock)) {
-      std::memcpy(nativeClock, clock, sizeof(clock));
-      requestUpdate();
-    }
+  // Shared by the grid and card Homes: swipe up from the bottom edge opens
+  // Settings and horizontal swipes turn pages. Card Homes also scroll cards.
+  bool homeGestureInput() {
+    if (!homeEditorClosed() || editorOnly) return false;
     int x = 0, y = 0;
     const bool multiple = gpio.getTouchSnapshot().reportedCount > 1;
     if (mappedInput.wasScreenTouchDown(x, y))
@@ -570,10 +579,21 @@ class ShellActivity final : public Activity {
       }
       return true;
     }
-    if (action == HomeGesture::Action::Up || action == HomeGesture::Action::Down) {
+    if (deviceHome() && (action == HomeGesture::Action::Up || action == HomeGesture::Action::Down)) {
       turnDeviceCards(action == HomeGesture::Action::Up ? 1 : -1);
       return true;
     }
+    return false;
+  }
+  bool deviceHomeInput() {
+    if (!deviceHome()) return false;
+    char clock[sizeof(nativeClock)]{};
+    clockLabel(library.clockStatus(), clock, sizeof(clock), SETTINGS.clockFormat == 1);
+    if (std::strcmp(clock, nativeClock)) {
+      std::memcpy(nativeClock, clock, sizeof(clock));
+      requestUpdate();
+    }
+    int x = 0, y = 0;
     if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
       showHomeSettings(renderer, mappedInput);
       return true;
@@ -668,7 +688,7 @@ class ShellActivity final : public Activity {
     const auto h = deviceHeader();
     const int target = physicalTarget();
     kit::text(renderer, f, Rect{h.x + 12, h.y, h.width - 24, 36},
-              nativeClock[0] ? nativeClock : tr(STR_HOME_CLOCK_EMPTY), kit::Type::Body);
+              nativeClock[0] ? nativeClock : I18N.get(homeClockUnknownCopy()), kit::Type::Body);
     {
       const auto preparation = library.catalogPreparation();
       if (preparation.preparingCatalog) {
@@ -762,7 +782,15 @@ class ShellActivity final : public Activity {
           kit::text(renderer, f, Rect{r.x + 12, r.y + 50, r.width - 24, target}, label, role);
         }
       }
-    if (!mappedInput.hasTouch()) kit::footer(renderer, f, "", tr(STR_SERIES_BUTTON_HINT));
+    {
+      // Same rule as the grid Home: the page name, centred; no hints or Back.
+      const auto band = devicePager();
+      const char* label = widgets ? pageLabel(widgets->page()) : tr(STR_HOME);
+      const int foot = band.y + band.height + (mappedInput.hasTouch() ? 0 : 4);
+      renderer.drawLine(band.x, foot, band.x + band.width - 1, foot);
+      kit::text(renderer, f, Rect{band.x, foot, band.width, renderer.getScreenHeight() - foot}, label, kit::Type::Label,
+                true);
+    }
     renderer.displayBuffer(initialRefresh);
     initialRefresh = HalDisplay::FAST_REFRESH;
   }
@@ -816,26 +844,17 @@ class ShellActivity final : public Activity {
         renderer, compactHome() && homeEditorClosed() ? 64 : UITheme::getInstance().getMetrics().headerHeight, safe);
   }
   struct HomeFooter {
-    Rect home{}, back{};
-    int hintX = 0, textY = 0;
+    Rect home{};
+    int textY = 0;
   };
   HomeFooter homeFooter() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
     const int top = safe.y + safe.height - 42;
-    const int hintWidth =
-        renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, I18N.get(homeFooterHint(mappedInput.hasTouch())));
-    const int homeWidth =
-        std::min(safe.width / 3,
-                 renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME),
-                                       EpdFontFamily::BOLD));
-    const int backWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_BACK));
-    // Match the approved space-between footer captions.
-    const int homeX = safe.x + 18 + hintWidth + (safe.width - 36 - hintWidth - homeWidth - backWidth) / 2;
-    const int backX = safe.x + safe.width - 18 - backWidth;
+    const int labelWidth = renderer.getTextWidth(
+        BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME), EpdFontFamily::BOLD);
+    const auto slot = homeFooterSlot(safe.x + 18, safe.width - 36, labelWidth);
     HomeFooter out;
-    out.home = Rect{homeX - 10, top, std::max(50, homeWidth + 20), 42};
-    out.back = Rect{backX - 12, top, backWidth + 30, 42};
-    out.hintX = safe.x + 18;
+    out.home = Rect{slot.x, top, slot.width, 42};
     out.textY = top + 15;
     return out;
   }
@@ -2111,6 +2130,9 @@ class ShellActivity final : public Activity {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
+#ifdef SIMULATOR
+    BookSyncPresentation::auditText(Rect{x, y, width, height}, caption);
+#endif
     const int textWidth = std::max(0, width - rightReserve);
     char captionLine[96]{};
     size_t start = 0;
@@ -5294,6 +5316,7 @@ class ShellActivity final : public Activity {
         return;
       }
       if (refreshHoldInput()) return;
+      if (homeGestureInput()) return;
       if (deviceHomeInput()) return;
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto beforeEditorPanel = editor.panel();
@@ -5389,18 +5412,9 @@ class ShellActivity final : public Activity {
               x < safe.x + safe.width) {
             const auto& page = widgets->page();
             int next = page.page;
-            if (compactFooter) {
-              const auto slots = homeFooter();
-              if (x >= slots.back.x) {
-                if (page.page)
-                  next = page.page - 1;
-                else {
-                  finish();
-                  return;
-                }
-              } else if (x >= slots.home.x && x < slots.home.x + slots.home.width)
-                next = 0;
-            } else
+            if (compactFooter)
+              next = 0;  // The footer names this page; tapping it returns to the first page.
+            else
               next += x < safe.x + safe.width / 2 ? -1 : 1;
             if (next != page.page && next >= 0 && next < page.pages) {
               widgets->enter(next);
@@ -5536,7 +5550,7 @@ class ShellActivity final : public Activity {
       if (clock.hasDateTime())
         std::snprintf(status, sizeof(status), tr(STR_HOME_CLOCK_TIME_FORMAT), clock.local.hour, clock.local.minute);
       else
-        std::snprintf(status, sizeof(status), "%s", tr(STR_HOME_CLOCK_EMPTY));
+        std::snprintf(status, sizeof(status), "%s", I18N.get(homeClockUnknownCopy()));
       const int statusFont = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
       const auto statusWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int timeWidth = std::min(130, renderer.getTextWidth(statusFont, status, statusWeight));
@@ -5666,13 +5680,9 @@ class ShellActivity final : public Activity {
       const auto footer = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const int top = footer.y + footer.height - 42;
       renderer.drawLine(footer.x, top + 3, footer.x + footer.width, top + 3);
-      const auto slots = homeFooter();
-      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18,
-                      I18N.get(homeFooterHint(mappedInput.hasTouch())), true, BOOKSYNC_CAPTION_FONT_ID, 256);
-      paintWidgetText(slots.home.x + 10, slots.textY, slots.home.width - 10, 18,
+      const auto slot = homeFooter();
+      paintWidgetText(slot.home.x, slot.textY, slot.home.width + 1, 18,
                       widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256, true);
-      paintWidgetText(slots.back.x + 12, slots.textY, slots.back.width - 12, 18, tr(STR_BACK), true,
-                      BOOKSYNC_CAPTION_FONT_ID, 256);
 
     } else
 #endif
@@ -5864,6 +5874,13 @@ void showHome(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::Refr
   activityManager.replaceActivity(std::move(shell));
 }
 #ifdef SIMULATOR
+bool homeSettingsRowCenter(uint8_t index, int& x, int& y) {
+  RenderLock lock;
+  if (index >= kMenuTargetSlots || menuTargets[index].width <= 0) return false;
+  x = menuTargets[index].x + menuTargets[index].width / 2;
+  y = menuTargets[index].y + menuTargets[index].height / 2;
+  return true;
+}
 bool noticeControlCenter(uint8_t index, int& x, int& y) {
   RenderLock lock;
   if (index >= 3 || noticeTargets[index].width <= 0) return false;

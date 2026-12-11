@@ -103,7 +103,7 @@ class FontAssetsActivity final : public Activity {
   FontAssetsView memo{};
   uint64_t painted = 0;
   uint8_t focus = 0;
-  kit::Frame fontFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame fontFrame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   FontAssetPorts fontPorts() { return {&renderer, fontCatalog, applyFontAsset}; }
   const char* fontTitle() const {
     return I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_C4_FONT_ASSETS_TITLE

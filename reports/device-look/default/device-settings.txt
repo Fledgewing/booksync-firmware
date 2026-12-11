@@ -1,15 +1,22 @@
-Back
+‹ Back
+BookSync
+Device and reader controls
 Device settings
 1. Screen and display
+›
 2. Reading lines
+›
 3. Button shortcuts
+›
 4. Light schedule
+›
 5. Settings lock
+›
 6. Card and files
+›
 7. Fonts on this reader
-8. WiFi Networks
-9. Private connection
-10. Screen calibration
-11. About
-12. Updates
+›
+‹
+›
+1 / 2
 Back · Select · Previous · Next · BookSync 0.12

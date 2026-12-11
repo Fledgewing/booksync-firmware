@@ -38,7 +38,7 @@ class ConnectionsActivity final : public Activity {
   std::atomic<bool> painted{false};
   uint8_t focus = 0, selected = 0;
   bool privateConnection, shifted = false, symbols = false, qrReady = false, passwordVisible = false;
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const ConnectionText& copy() const { return connectionText[unsigned(view.scene)]; }
   bool editing() const { return view.scene == S::WifiHidden || view.scene == S::WifiPassword; }
   const char* body() const {

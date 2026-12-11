@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "booksync/interface/DeviceMetrics.h"
-#include "CaptureTextReference.h"
-#include "WidgetActionReference.h"
 #include <Logging.h>
-#include "booksync/interface/DeviceMetrics.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 
+#include "CaptureTextReference.h"
+#include "WidgetActionReference.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Forecast.h"
 #include "booksync/services/widgets/Goal.h"
@@ -163,11 +162,10 @@ inline bool tick() {
       if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(9);
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int row = booksync::DeviceMetrics::target(gpio.deviceIsX3());
-        const int y = safe.y + row + 24 + row / 2;
-        mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
-        mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);
+        int x = 0, y = 0;
+        if (!booksync::homeSettingsRowCenter(0, x, y)) std::_Exit(9);
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        mappedInputManager.simulatorInjectTouchRelease(x, y);
       } else
 #endif
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -205,10 +203,9 @@ inline bool tick() {
       if (!fixture.selectedLast) std::_Exit(8);
       LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off, Add last entry");
       std::fflush(nullptr);
-    if (!fixture.page.textOnly)
-      widgetActionReference(output, "specimen-role.pgm", "left",
-                            BookSyncPresentation::Type::Value, 256, false);
-    std::_Exit(0);
+      if (!fixture.page.textOnly)
+        widgetActionReference(output, "specimen-role.pgm", "left", BookSyncPresentation::Type::Value, 256, false);
+      std::_Exit(0);
     }
   }
   if (frame < (scene == 11 && !fixture.page.textOnly ? 60u : 35u)) return true;
@@ -235,7 +232,8 @@ inline bool tick() {
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, file);
     std::fclose(file);
     if (!fixture.page.textOnly && scene == 5)
-      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(10).id, 256, false, EpdFontFamily::REGULAR, true);
+      captureTextReference(output, "age.reference", "Saved 2 days ago", BookSyncPresentation::sansFace(10).id, 256,
+                           false, EpdFontFamily::REGULAR, true);
   }
   if (scene == 11 && !fixture.page.textOnly) return true;
   frame = 0;
@@ -248,8 +246,7 @@ inline bool tick() {
     LOG_INF("BSW", "BookSync F40w goal/forecast PASS: twelve states, one batch, X3 off");
     std::fflush(nullptr);
     if (!fixture.page.textOnly)
-      widgetActionReference(output, "specimen-role.pgm", "left",
-                            BookSyncPresentation::Type::Value, 256, false);
+      widgetActionReference(output, "specimen-role.pgm", "left", BookSyncPresentation::Type::Value, 256, false);
     std::_Exit(0);
   }
   return true;

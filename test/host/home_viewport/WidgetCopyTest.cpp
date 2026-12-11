@@ -9,9 +9,20 @@ TEST(WidgetCopy, EveryWidgetUsesCompleteSharedOffAndUnsupportedReasons) {
   EXPECT_EQ(widgetStateCopy(WidgetState::Oversize), widgetStateCopy(WidgetState::Error));
 }
 
-TEST(WidgetCopy, ButtonOnlyHomeNeverOffersTouchInstructions) {
-  EXPECT_EQ(booksync::homeFooterHint(false), StrId::STR_HOME_BUTTON_CARD_HINT);
-  EXPECT_EQ(booksync::homeFooterHint(true), StrId::STR_HOME_TAP_CARD_COVER);
+TEST(WidgetCopy, HomeFooterCentresThePageLabelOnly) {
+  const auto slot = booksync::homeFooterSlot(0, 480, 40);
+  EXPECT_EQ(slot.x, 220);
+  EXPECT_EQ(slot.width, 40);
+  EXPECT_EQ(slot.x - 0, 480 - (slot.x + slot.width));
+  // A label wider than the band is clamped to it, never off-centre.
+  const auto wide = booksync::homeFooterSlot(10, 100, 300);
+  EXPECT_EQ(wide.x, 10);
+  EXPECT_EQ(wide.width, 100);
+}
+
+TEST(WidgetCopy, UnsetClockIsAShortPlaceholderNotAMessage) {
+  EXPECT_EQ(booksync::homeClockUnknownCopy(), StrId::STR_HOME_CLOCK_UNKNOWN);
+  EXPECT_NE(booksync::homeClockUnknownCopy(), StrId::STR_HOME_CLOCK_EMPTY);
 }
 
 TEST(WidgetCopy, LightHasItsApprovedLiteralUnsupportedReason) {

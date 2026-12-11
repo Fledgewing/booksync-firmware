@@ -36,7 +36,7 @@ class ReminderSettingsActivity final : public Activity {
   uint8_t focus = 0, dayPage = 0, timeField = 0;
   bool numbers = false, touching = false, upperCase = false;
   uint8_t touched = 255;
-  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame presentation() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   bool compactSurface() const {
     if constexpr (!CROSSINK_APP_CAP_TOUCH) return false;
     const auto f = presentation();

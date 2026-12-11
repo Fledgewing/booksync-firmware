@@ -29,7 +29,7 @@ class AboutScreenActivity final : public Activity {
   // Only the page counter needs formatting. Privacy paragraphs remain separate
   // translated strings so a long translation cannot truncate the exclusions.
   mutable char bodyText_[32]{};
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   [[gnu::cold, gnu::noinline]]
   const char* title() const {
     if (panel_.scene() == AboutScene::Scope) return tr(STR_SUPPORT_SCOPE);

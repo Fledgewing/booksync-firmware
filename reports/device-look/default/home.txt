@@ -1,4 +1,4 @@
-09:16
+--:--
 Home
 Settings
 Continue Reading
@@ -7,4 +7,4 @@ Shelf
 The Orchard Map
 Paper Horizons
 The Slow Road
-Back · Select · Previous · Next · BookSync 0.12
+Home

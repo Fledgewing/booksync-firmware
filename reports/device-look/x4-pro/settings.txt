@@ -1,9 +1,17 @@
-Back
+‹ Back
+BookSync
+Home, sync and this reader
 Settings
 Home widgets
+›
 Reminders
+›
 Device settings
-Sync now
+›
+Full refresh
 Saved changes
+›
 Storage
+›
 Reset BookSync settings
+›
