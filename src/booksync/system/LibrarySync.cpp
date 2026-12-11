@@ -48,7 +48,7 @@ storage::NativeServiceChoice choice{
 uint8_t selected = 0;
 std::atomic<bool> canceled{false};
 // Why an attempt ended without data, so it never fails silently (SyncIssueMap.h).
-std::atomic<bool> userCanceled{false}, wifiFailed{false};
+std::atomic<bool> userCanceled{false}, wifiFailed{false}, withdrawn{false};
 uint32_t tunnelFailuresAtStart = 0;
 Admission::Token tls, catalog;
 SyncWorkRequest request;
@@ -109,6 +109,7 @@ SyncIssue issue() {
   SyncAttemptFacts facts;
   facts.userCanceled = userCanceled.load();
   facts.wifiFailed = wifiFailed.load();
+  facts.withdrawn = withdrawn.load();
   facts.tunnelUnreachable = networkTunnelUnreachable() != tunnelFailuresAtStart;
   const auto value = syncIssueFor(result, facts);
   if (value == SyncIssue::TunnelUnreachable) LOG_ERR("BSS", "Sync failed: server not reachable over Tailscale");
@@ -129,8 +130,12 @@ void run(void*) {
   publication = {};
   if (acquiring) {
     acquisitionResult = adapter->acquire(*account, request, acquisitionRequest, acquisition.observer());
-  } else if (permit())
+  } else if (permit()) {
     result = adapter->synchronize(*account, request, publication);
+    // Only the main loop withdraws the permit (reader, Settings, memory, cancel);
+    // the worker's own teardown never does, so this is the foreground's stop.
+    if (!permit()) withdrawn.store(true);
+  }
 }
 uint64_t wallClock() {
   if (trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) return 0;
@@ -153,6 +158,7 @@ SyncContext context() {
 void resetAttemptFacts() {
   userCanceled.store(false);
   wifiFailed.store(false);
+  withdrawn.store(false);
   tunnelFailuresAtStart = networkTunnelUnreachable();
 }
 bool start(void*, const SyncContext& state) {

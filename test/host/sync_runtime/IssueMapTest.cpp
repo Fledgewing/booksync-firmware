@@ -31,6 +31,20 @@ TEST(SyncIssueMap, UserCancelStaysQuiet) {
   EXPECT_EQ(syncIssueFor(SyncWorkResult::Unavailable, facts), SyncIssue::NoIssue);
   EXPECT_EQ(syncIssueFor(SyncWorkResult::Unreachable, facts), SyncIssue::NoIssue);
 }
+TEST(SyncIssueMap, ForegroundTakeoverIsAPauseNotAFailure) {
+  // emu012 settings-wifi: Settings took the network back mid-catalog (result=2
+  // after 46 good requests). The runtime resumes; no failure message.
+  SyncAttemptFacts facts;
+  facts.withdrawn = true;
+  EXPECT_EQ(syncIssueFor(SyncWorkResult::Unavailable, facts), SyncIssue::NoIssue);
+  EXPECT_EQ(syncIssueFor(SyncWorkResult::Unreachable, facts), SyncIssue::Unreachable);
+  // A real failure seen before the takeover still shows.
+  facts.tunnelUnreachable = true;
+  EXPECT_EQ(syncIssueFor(SyncWorkResult::Unavailable, facts), SyncIssue::TunnelUnreachable);
+  facts.tunnelUnreachable = false;
+  facts.wifiFailed = true;
+  EXPECT_EQ(syncIssueFor(SyncWorkResult::Unavailable, facts), SyncIssue::WifiFailed);
+}
 TEST(SyncIssueMap, ServerAnswersKeepTheirOwnIssue) {
   SyncAttemptFacts facts;
   facts.tunnelUnreachable = facts.wifiFailed = true;

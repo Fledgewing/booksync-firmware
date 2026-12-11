@@ -9,6 +9,7 @@ struct SyncAttemptFacts {
   bool userCanceled = false;       // Cancel/leave on the refresh screen: the user knows.
   bool wifiFailed = false;         // connect() could not join a saved network.
   bool tunnelUnreachable = false;  // A Tailscale address got no WireGuard session in time.
+  bool withdrawn = false;          // The device took the network back (reader, Settings, memory); it retries.
 };
 constexpr SyncIssue syncIssueFor(SyncWorkResult result, SyncAttemptFacts facts) {
   if (result == SyncWorkResult::SignInRequired) return SyncIssue::SignInRequired;
@@ -21,6 +22,9 @@ constexpr SyncIssue syncIssueFor(SyncWorkResult result, SyncAttemptFacts facts) 
   if (facts.userCanceled) return SyncIssue::NoIssue;
   if (facts.tunnelUnreachable) return SyncIssue::TunnelUnreachable;
   if (facts.wifiFailed) return SyncIssue::WifiFailed;
+  // The foreground took the network back mid-run: a pause the runtime resumes,
+  // not a failure. Checked after the two real failures so it never hides them.
+  if (facts.withdrawn && result == SyncWorkResult::Unavailable) return SyncIssue::NoIssue;
   return result == SyncWorkResult::Unreachable ? SyncIssue::Unreachable : SyncIssue::Interrupted;
 }
 }  // namespace booksync
