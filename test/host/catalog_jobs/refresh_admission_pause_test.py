@@ -43,6 +43,7 @@ SyncWorkResult result=SyncWorkResult::Unavailable;
 void run(void*){}
 unsigned launched=0;
 bool startNetworkWorker(void(*)(void*),void*){++launched;return true;}
+void parkLibraryForRefresh(){}  // Covered by refresh_library_park_test.py.
 struct RefreshView {int percent=0;};
 enum class RefreshStep {Inventory,Preparing};
 struct Progress {RefreshView read(){return {};} template<class T>void publish(T){} };

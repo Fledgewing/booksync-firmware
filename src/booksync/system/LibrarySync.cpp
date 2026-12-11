@@ -59,6 +59,28 @@ bool visibleRefresh = false, preparing = false, restartPlanned = false, startOve
      launchFrame = false;
 std::atomic<bool> presented{false};
 RefreshPreparation preparationState;
+// PSRAM builds admit network jobs without parking the display, so Admission
+// never runs NetworkPhase park(). A Full refresh started from Home would keep
+// the local library (browse directory, remote projection, query state) in
+// internal heap while MicroLink takes its ~30 KiB control extent, splitting the
+// largest block under the 16 KiB floor. Park it like C3 does; publish rebuilds
+// the directory from the new catalog anyway.
+#if FREEINK_FB_PSRAM
+constexpr bool parkLibraryForFullRefresh = true;
+#else
+constexpr bool parkLibraryForFullRefresh = false;  // NetworkPhase park() already owns this on C3.
+#endif
+bool libraryParkedForRefresh = false;
+void parkLibraryForRefresh() {
+  if (!parkLibraryForFullRefresh || acquiring || !startOver || libraryParkedForRefresh) return;
+  parkLocalLibrary();
+  libraryParkedForRefresh = true;
+}
+void restoreLibraryAfterRefresh() {
+  if (!libraryParkedForRefresh) return;
+  libraryParkedForRefresh = false;
+  restoreLocalLibrary();
+}
 #ifdef SIMULATOR
 bool refreshFixture = false;
 #endif
@@ -161,6 +183,7 @@ bool start(void*, const SyncContext& state) {
     status = SyncStatus::Running;
     return true;
   }
+  parkLibraryForRefresh();
   tls = networkAdmission().acquire(Resource::Tls);
   catalog = networkAdmission().acquire(Resource::Catalog);
   canceled.store(false);
@@ -231,6 +254,7 @@ SyncCompletion poll(void*) {
     preparation();
     return SyncCompletion::Pending;
   }
+  restoreLibraryAfterRefresh();
   active = false;
   attemptPrepared = false;
   startOver = false;
