@@ -33,7 +33,9 @@ for column in (0, 1):
 using esp_err_t = int; using tailnet_service_job_t = int;
 constexpr int TAILNET_JOB_NONE = 0;
 bool permit = true, parked = false; int calls = 0;
+bool warming = false;
 bool tailnet_service_permitted() { return permit; }
+bool tailnet_service_warming() { return warming; }
 bool tailnet_display_park() { return parked; }
 int tailnet_service_job() { return 2; }
 void tailnet_log_emit(const char*, ...) {}
@@ -70,6 +72,10 @@ int main() {
  assert(received.rx_mgmt_buf_num <= 3);
  permit = false;
  assert(__wrap_esp_wifi_init(&config) == ESP_ERR_INVALID_STATE && calls == 2);
+ // A prepared owner's named control warm-up may init the driver, still capped.
+ warming = true; parked = false;
+ assert(__wrap_esp_wifi_init(&config) == 0 && calls == 3);
+ assert(received.static_rx_buf_num <= 2 && received.dynamic_rx_buf_num <= 4 && received.dynamic_tx_buf_num <= 2);
 }
 """
     with tempfile.TemporaryDirectory(prefix="emu012-wifi-") as directory:
@@ -80,4 +86,4 @@ int main() {
             check=True,
         )
         subprocess.run([str(p / "test")], check=True)
-print("Production C3/Pro Wi-Fi buffer caps, BA window, no NVS and lease refusal: PASS")
+print("Production C3/Pro Wi-Fi buffer caps, BA window, no NVS, lease refusal and control warm-up: PASS")

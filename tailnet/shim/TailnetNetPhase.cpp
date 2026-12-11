@@ -12,7 +12,8 @@ constexpr uint32_t kReleased = 2u;
 constexpr uint32_t kJobMask = 28u;
 constexpr uint32_t kReady = 32u;
 constexpr uint32_t kCanceled = 64u;
-constexpr uint32_t kEpochStep = 128u;
+constexpr uint32_t kWarmup = 128u;
+constexpr uint32_t kEpochStep = 256u;
 std::atomic<uint32_t> state{kReading};
 }  // namespace
 extern "C" void tailnet_set_reading(bool reading) {
@@ -41,7 +42,7 @@ static tailnet_service_lease_t acquire(tailnet_service_job_t job, bool released,
 extern "C" void tailnet_service_release(tailnet_service_lease_t lease) {
   uint32_t previous = state.load();
   while (lease.epoch && (previous & ~(kEpochStep - 1)) == lease.epoch && (previous & kJobMask)) {
-    if (state.compare_exchange_weak(previous, previous & ~(kReleased | kJobMask | kReady))) {
+    if (state.compare_exchange_weak(previous, previous & ~(kReleased | kJobMask | kReady | kWarmup))) {
       tailnet_service_changed();
       return;
     }
@@ -53,6 +54,25 @@ extern "C" bool tailnet_service_permitted(void) {
 }
 extern "C" bool tailnet_service_tunnel_wanted(void) {
   return tailnet_service_permitted() && tailnet_service_job() != TAILNET_JOB_CLOCK;
+}
+// Prepared-only: an idle, reading, active or draining state never warms.
+static bool warmable(uint32_t current) { return (current & kJobMask) && !(current & (kReading | kReady | kCanceled)); }
+extern "C" tailnet_service_lease_t tailnet_service_begin_warmup(void) {
+  uint32_t previous = state.load();
+  while (warmable(previous)) {
+    if (state.compare_exchange_weak(previous, previous | kWarmup)) return {previous & ~(kEpochStep - 1)};
+  }
+  return {0};
+}
+extern "C" void tailnet_service_end_warmup(tailnet_service_lease_t lease) {
+  uint32_t previous = state.load();
+  while (lease.epoch && (previous & ~(kEpochStep - 1)) == lease.epoch && (previous & kWarmup)) {
+    if (state.compare_exchange_weak(previous, previous & ~kWarmup)) return;
+  }
+}
+extern "C" bool tailnet_service_warming(void) {
+  const uint32_t current = state.load();
+  return (current & kWarmup) && warmable(current);
 }
 extern "C" bool tailnet_service_idle(void) { return !(state.load() & (kReading | kJobMask)); }
 extern "C" bool tailnet_display_park(void) {
@@ -72,7 +92,7 @@ extern "C" bool tailnet_service_activate(tailnet_service_lease_t lease, bool rel
   uint32_t previous = state.load();
   while (lease.epoch && (previous & ~(kEpochStep - 1)) == lease.epoch && (previous & kJobMask) &&
          !(previous & kReading)) {
-    if (state.compare_exchange_weak(previous, previous | kReady | (released ? kReleased : 0))) {
+    if (state.compare_exchange_weak(previous, (previous & ~kWarmup) | kReady | (released ? kReleased : 0))) {
       tailnet_service_changed();
       return true;
     }

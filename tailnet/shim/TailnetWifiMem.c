@@ -220,8 +220,9 @@ esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
 
 esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
   // Wi-Fi and Tailnet share F10's active owner. A prepared/display-waiting
-  // lease or foreground reader never allocates driver buffers.
-  if (!tailnet_service_permitted()) {
+  // lease or foreground reader never allocates driver buffers, except through
+  // the prepared owner's named control warm-up (small tier; never joins).
+  if (!tailnet_service_permitted() && !tailnet_service_warming()) {
     tailnet_log_emit("E tailnet: WiFi init refused without active service lease\n");
     return ESP_ERR_INVALID_STATE;
   }
