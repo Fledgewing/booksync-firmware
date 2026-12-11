@@ -691,7 +691,9 @@ def boot_work_quiet(log):
     return not starts or (bool(ends) and ends[-1] > starts[-1])
 
 
-REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed")
+REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed", "full-refresh-request-not-admitted")
+# Blind navigation retries (see request_full_refresh); never a refresh retry.
+REQUEST_ATTEMPTS = 3
 
 
 def psram_floor_reasons(device, evidence):
@@ -734,17 +736,42 @@ def request_full_refresh(session):
     # spot is the clock, and Home returns from it. The X4 Pro has no Back key
     # (up/down/power/home only), so it touches the Back target, as the signed
     # list-timing route does (emu012_routes_timing.py).
-    session.command("do", *([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
-                            if touch else ["press:back", "wait:2", "press:back", "wait:3"]))
-    session.command(
-        "do", *nav["settings"], "wait:3",
-        *(["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"]),
-    )
+    home = ([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
+            if touch else ["press:back", "wait:2", "press:back", "wait:3"])
+    row = ["touch:180,230"] if touch else ["press:right"] * 3 + ["press:confirm"]
+    # Signed states cannot capture screens, so the route is blind: whether the
+    # notice is up yet when the Backs land is a race (build r12 showed it late,
+    # after Home, in one run). The menu and its Sync row log when they take the
+    # input; a step that did not land is retried from Home, and a row that took
+    # the input but started no job is a firmware failure of its own.
+    # The console filter keeps these literals without their tag (sanitize).
+    opened = re.compile(r"^\[\d+\] \[INF\] Home settings open\s*$", re.MULTILINE)
+    chosen = re.compile(r"^\[\d+\] \[INF\] Home settings sync row\s*$", re.MULTILINE)
+
+    def landed(pattern, count, seconds):
+        for _ in range(seconds):
+            if len(pattern.findall(session.log())) > count:
+                return True
+            session.command("do", "wait:1")
+        return False
+
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        menus, rows = len(opened.findall(session.log())), len(chosen.findall(session.log()))
+        session.command("do", *home)
+        session.command("do", *nav["settings"])
+        if not landed(opened, menus, 10):
+            continue
+        session.command("do", "wait:3", *row)
+        if landed(chosen, rows, 10):
+            break
+    else:
+        raise ValueError("full-refresh-request-not-observed")
     for _ in range(24):  # 120 guest seconds
         if len(selected.findall(session.log())) > before:
-            return {"fullRefreshRequested": True, "route": "settings-sync", "priorJobs": before}
+            return {"fullRefreshRequested": True, "route": "settings-sync", "priorJobs": before,
+                    "attempts": attempt}
         session.command("do", "wait:5")
-    raise ValueError("full-refresh-request-not-observed")
+    raise ValueError("full-refresh-request-not-admitted")
 
 
 def sdk_heap_evidence(log, min_internal, min_block):
