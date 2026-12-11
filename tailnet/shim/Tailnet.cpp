@@ -166,6 +166,7 @@ bool loadEnabled();
 bool workerWanted(Request r) {
   if (!tailnet_service_permitted()) return false;
   if (r == REQ_LOGOUT) return true;
+  if (!tailnet_service_tunnel_wanted()) return false;
 #if CONFIG_ML_LITE
   return s_link_up.load() && s_permit.load() && loadEnabled();
 #else
@@ -433,6 +434,15 @@ void matchServerRegion() {
 #endif
   const uint16_t theirs = tailnet_ml_peer_region(s_ml, serverIp());
   const uint16_t ours = tailnet_ml_home_region(s_ml);
+  // Device logs need to show whether both ends share a relay: with no second
+  // relay connection, packets for a server on another region are never
+  // delivered. Words only; once per state (no peer identifiers).
+  static int reported = -1;
+  const int seen = !theirs ? 0 : theirs == ours ? 1 : 2;
+  if (seen != reported) {
+    reported = seen;
+    TLOGI("Server relay region: %s", seen == 0 ? "unknown" : seen == 1 ? "same as ours" : "different from ours");
+  }
   if (!theirs || !ours || theirs == ours) return;
   s_relay_matched = true;
   TLOGW("Relay region %u -> %u to match the server; restarting MicroLink", ours, theirs);
@@ -545,7 +555,7 @@ bool startKeptOrCatalog(int catalog) {
 #endif
 
 void startMl() {
-  if (s_running || !tailnet_service_permitted()) return;
+  if (s_running || !tailnet_service_tunnel_wanted()) return;
 #if CONFIG_ML_LITE
   const int catalog = s_catalog_mode.exchange(TAILNET_CATALOG_NONE);
   if (catalog != TAILNET_CATALOG_NONE || s_unparked.load()) {
@@ -584,9 +594,9 @@ void startMl() {
 void reconcile() {
 #if CONFIG_ML_LITE
   const bool want =
-      tailnet_service_permitted() && s_wifi_up && loadEnabled() && s_permit.load() && !s_low_memory.load();
+      tailnet_service_tunnel_wanted() && s_wifi_up && loadEnabled() && s_permit.load() && !s_low_memory.load();
 #else
-  const bool want = tailnet_service_permitted() && s_wifi_up && loadEnabled();
+  const bool want = tailnet_service_tunnel_wanted() && s_wifi_up && loadEnabled();
 #endif
   if (want && !s_running) startMl();
   if (!want && s_running) stopMl();
@@ -596,7 +606,7 @@ void reconcile() {
   // posts a recheck), a late cached-relay failure must not start a control session.
   if (s_ml && s_unparked.load()) microlink_cached_start_peer(s_ml, serverIp(), false);
 #endif
-  if (!s_wifi_up || !tailnet_service_permitted()) {
+  if (!s_wifi_up || !tailnet_service_tunnel_wanted()) {
     // Lazy workers on every profile exit only after their stopped context is
     // retired. Retaining the S3 context keeps stop_and_wait waiting forever.
     if (s_ml && !s_running) {
@@ -1297,7 +1307,8 @@ extern "C" bool tailnet_wait_ready(uint32_t timeout_ms) {
   }
   // The one-shot control session closes once its map is in: its task stack
   // and Noise/H2 buffers come back then, and the request's heap check needs them.
-  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && left() > 0) vTaskDelay(pdMS_TO_TICKS(50));
+  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && left() > 0)
+    vTaskDelay(pdMS_TO_TICKS(50));
   if (s_ml && microlink_control_busy(s_ml)) TLOGW("Control session still running");
   const uint32_t ip = serverIp();
   bool up = false;

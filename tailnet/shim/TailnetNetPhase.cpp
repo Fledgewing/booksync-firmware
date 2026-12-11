@@ -51,6 +51,9 @@ extern "C" bool tailnet_service_permitted(void) {
   const uint32_t current = state.load();
   return !(current & kReading) && (current & kJobMask) && (current & kReady);
 }
+extern "C" bool tailnet_service_tunnel_wanted(void) {
+  return tailnet_service_permitted() && tailnet_service_job() != TAILNET_JOB_CLOCK;
+}
 extern "C" bool tailnet_service_idle(void) { return !(state.load() & (kReading | kJobMask)); }
 extern "C" bool tailnet_display_park(void) {
   const uint32_t current = state.load();

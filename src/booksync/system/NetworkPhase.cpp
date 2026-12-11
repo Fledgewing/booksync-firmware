@@ -140,6 +140,13 @@ bool networkTunnelConnecting() {
   return tailnet_session_connecting();
 #endif
 }
+uint32_t networkTunnelUnreachable() {
+#ifdef SIMULATOR
+  return 0;
+#else
+  return tailnet_unreachable_count();
+#endif
+}
 bool networkDisplayReady() { return networkAdmission().displayReady(); }
 void networkAdmissionTick() {
   pollNetworkWorker();

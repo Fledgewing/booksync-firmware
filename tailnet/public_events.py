@@ -18,6 +18,9 @@ EVENTS = {
         "DERP region %d write failed; closing it": 18,
         "DERP region %d idle; closing it": 19,
         "DERP region %d unreachable; using home region %d for now": 20,
+        # The relay says the destination is not connected to it: the server's
+        # node is on another relay region (or offline). Key bytes discarded.
+        "DERP PeerGone: %02x%02x%02x%02x (len=%d)": 24,
     },
     "ml_wg_mgr.c": {"Direct path to %s expired, reverting to DERP": 6},
     "wireguardif.c": {
@@ -30,6 +33,47 @@ EVENTS = {
         "Handshake response dropped: MAC check failed": 23,
     },
 }
+
+
+# Pinned ml_derp_queue_send evicts the OLDEST queued packet when the relay
+# transmit queue is full, but it queues WireGuard handshakes at the FRONT, so
+# a burst of DISCO pings evicts exactly the handshake that bringUpTunnel is
+# waiting on (X4 Pro 0.12: txDrops 14 of 31 in the first 5 s, no handshake).
+# Full queue: a handshake replaces the oldest packet and goes to the front; any
+# other packet is the one dropped. Handshakes are never evicted by data.
+QUEUE_FULL = """    /* Queue full - backpressure: drop oldest, retry up to 3 times */
+    for (int i = 0; i < 3; i++) {
+        ml_derp_tx_item_t dropped;
+        if (xQueueReceive(ml->derp_tx_queue, &dropped, 0) == pdTRUE) {
+            free(dropped.data);  /* Drop oldest */
+            ml_derp_rate.tx_drops++;
+        }
+        if (xQueueSend(ml->derp_tx_queue, &item, 0) == pdTRUE) {
+            derp_wake(ml);
+            return ESP_OK;
+        }
+    }
+"""
+KEEP_HANDSHAKES = """    /* Queue full (tailnet/public_events.py): only a handshake displaces a
+     * queued packet; anything else is dropped itself. */
+    for (int i = 0; is_wg_handshake && i < 3; i++) {
+        ml_derp_tx_item_t dropped;
+        if (xQueueReceive(ml->derp_tx_queue, &dropped, 0) == pdTRUE) {
+            free(dropped.data);
+            ml_derp_rate.tx_drops++;
+        }
+        if (xQueueSendToFront(ml->derp_tx_queue, &item, 0) == pdTRUE) {
+            derp_wake(ml);
+            return ESP_OK;
+        }
+    }
+"""
+
+
+def keep_handshakes(text: str) -> str:
+    if text.count(QUEUE_FULL) != 1:
+        raise RuntimeError("MicroLink DERP queue policy anchor changed")
+    return text.replace(QUEUE_FULL, KEEP_HANDSHAKES, 1)
 
 
 def prepare(source: Path, output: Path) -> Path:
@@ -46,6 +90,7 @@ def prepare(source: Path, output: Path) -> Path:
         if count != 1:
             raise RuntimeError("MicroLink public rate anchor changed")
         text = "extern void tailnet_public_rate(unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned);\n" + text
+        text = keep_handshakes(text)
     for literal, event in EVENTS[source.name].items():
         # Discard the entire argument list, including private peer names. No
         # varargs are evaluated or forwarded to the fixed numeric sink.

@@ -28,6 +28,9 @@ tailnet_service_lease_t tailnet_service_prepare(tailnet_service_job_t job);
 bool tailnet_service_activate(tailnet_service_lease_t lease, bool display_released);
 void tailnet_service_deactivate(tailnet_service_lease_t lease);
 bool tailnet_service_permitted(void);
+// Permitted and the job talks to the library server. Clock sync only needs
+// NTP: a tunnel started for it took the Pro's internal heap to 2 KB.
+bool tailnet_service_tunnel_wanted(void);
 // Cancel blocking waits while retaining the lease and transport hold until clients drain.
 void tailnet_service_cancel_waits(tailnet_service_lease_t lease);
 bool tailnet_service_wait_permitted(void);
