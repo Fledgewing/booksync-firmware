@@ -1091,10 +1091,10 @@ def ensure_home(session, output):
 def loaded_tour(session, output):
     if not session.capture or session.args.device != "x4pro":
         raise ValueError("synthetic Pro capture required")
+    nav = json.loads((ROOT / "tools/emu012-data/x4pro.json").read_text())
     for _ in range(8):
         text, _ = capture_text(session, "loaded-home-navigation")
         if re.search(r"(?m)^Home\s*$", text):
-            nav = json.loads((ROOT / "tools/emu012-data/x4pro.json").read_text())
             session.command("do", *nav["settings"], "wait:3", *nav["back"], "wait:3")
             break
         session.command("do", "touch:45,30")
@@ -1103,10 +1103,10 @@ def loaded_tour(session, output):
         text, _ = capture_text(session, "loaded-library-navigation")
         if re.search(r"(?m)^Library\s*$", text):
             break
-        session.command("do", "touch:90%,97%")
+        session.command("do", "swipe:left:250", "wait-quiet:1")
     else:
         raise ValueError("library page unavailable")
-    session.command("do", "touch:160,390")
+    session.command("do", *nav["library"])
     screen(session, output, "loaded-library", r"Authors.*Series.*On card")
     session.command("do", "touch:120,560")
     screen(session, output, "loaded-browse", r"All books.*Collections")
@@ -1193,7 +1193,8 @@ def tour_or_stress(session, output, steps):
                     r.shutil.copyfile(shot, output / "library-page.png")
                     found_library = True
                     break
-                session.command("do", "touch:90%,97%")
+                # Home's footer is just "Home"; touch users turn Home pages by swiping.
+                session.command("do", "swipe:left:250", "wait-quiet:1")
             if not found_library:
                 raise ValueError("library page unavailable")
             session.command("do", *nav["library"])
