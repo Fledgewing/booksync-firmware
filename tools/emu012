@@ -113,7 +113,7 @@ def sanitize(line, redactor):
         return line.strip()
     # telemetry sanitizes the already sanitized console a second time.
     if re.fullmatch(
-        r"(?:\[\d+\] )?\[IMPORT\] (?:(?:BookOrbit|native sync|catalog|Wi-Fi) (?:absent|source unresolved|restored|imported|already imported|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|unavailable)|service (?:selected|local mode retained)|activation (?:restored|unavailable|storage or memory unavailable))",
+        r"(?:\[\d+\] )?\[IMPORT\] (?:(?:BookOrbit|native sync|catalog|Wi-Fi) (?:absent|source unresolved|restored|imported|already imported|saved snapshot|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|unavailable)|service (?:selected|local mode retained)|activation (?:restored|unavailable|storage or memory unavailable))",
         line.strip(),
     ):
         return line.strip()
@@ -302,7 +302,7 @@ def sanitize(line, redactor):
         if line.rstrip().endswith("] " + literal):
             return prefix + ("[ERR] " if "[ERR]" in line else "[INF] ") + literal
     match = re.search(
-        r"\[BSA\] (BookOrbit|native sync|catalog|Wi-Fi) import: (absent|source unresolved|restored|imported|already imported|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|ready|unavailable|invalid|complete)\s*$",
+        r"\[BSA\] (BookOrbit|native sync|catalog|Wi-Fi) import: (absent|source unresolved|restored|imported|already imported|saved snapshot|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|ready|unavailable|invalid|complete)\s*$",
         line,
     )
     if match:
@@ -412,7 +412,7 @@ def startup_command(command, args):
                 step = "wait:" + step.split(":", 1)[1]
             bounded.append(step)
         return bounded
-    if args.device == "x3" and "1025-bookorbit.1" not in args.binary.name:
+    if args.device == "x3" and "-bookorbit.1" not in args.binary.name:  # 0.11 release builds (1025, 1142)
         return ["wait:5" if x == "ready" else x for x in command]
     return command
 
@@ -1601,6 +1601,26 @@ def seed_tour_book(args):
     )
 
 
+# Friends upgrade from the stable 0.11.4 X4 firmware (build 1142), never an
+# older pre-release: its saved login, Wi-Fi and library are the real start.
+OLD_FIRMWARE = {
+    "x4pro": "dl/xteink-1142/pro/firmware-x4-pro-v2.0.0.1142-bookorbit.1.bin",
+    "x3": "dl/xteink-1142/default/firmware-x3-x4-v2.0.0.1142-bookorbit.1.bin",
+}
+
+
+def signed_in_after_upgrade(log, outcome):
+    """The retained BookOrbit login is active: imported (first boot) or read
+    from its frozen copy (later boots), restored into the account, and no
+    activation failure retained the sources instead."""
+    return (
+        "[IMPORT] BookOrbit " + outcome in log
+        and "[IMPORT] activation restored" in log
+        and "[IMPORT] service selected" in log
+        and "Upgrade activation unavailable" not in log
+    )
+
+
 def signed_snapshot(device):
     """Each model's own signed-in copy. A device's network identity, routing
     cache and board records belong to that model; another model's snapshot
@@ -1708,11 +1728,7 @@ def run_all(ns, output, states):
                     )
                     args.offline_tour = True
                     del args.test_port
-            old = BASE / (
-                "dl/run47418582403/pro/firmware-x4-pro-v2.0.0.1025-bookorbit.1.bin"
-                if device == "x4pro"
-                else "dl/run47418582403/default/firmware-x3-x4-v2.0.0.1025-bookorbit.1.bin"
-            )
+            old = BASE / OLD_FIRMWARE[device]
             if (
                 device == "x3"
                 and ns.x3_baseline == "e2e"
@@ -1743,12 +1759,18 @@ def run_all(ns, output, states):
                 result = drive(args, binary, scenario, ["wait:5"], True)
                 result["wifiAdaptation"] = adaptation
                 log = (output / scenario / "firmware.log").read_text()
-                result["retainedLoginImported"] = (
-                    "[IMPORT] BookOrbit imported" in log
-                    and "[IMPORT] service selected" in log
-                )
+                result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
                 result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
                 result["oldBootOk"] = old_result["ok"]
+                # A real reader restarts. The second app boot reads only the
+                # frozen copy; it must stay signed in (a device came up signed
+                # out on its next boot while one boot passed).
+                reboot = drive(args, binary, scenario + "-reboot", ["wait:5"])
+                reboot_log = (output / (scenario + "-reboot") / "firmware.log").read_text()
+                result["signedInAfterReboot"] = signed_in_after_upgrade(reboot_log, "saved snapshot")
+                if not result["signedInAfterReboot"]:
+                    result["reasons"].append("signed-out-after-reboot")
+                result["reasons"].extend("reboot:" + reason for reason in reboot.get("reasons", []))
                 events = {
                     event
                     for row in result.get("diagnostics", {}).get("networkEvents", [])
@@ -1758,7 +1780,7 @@ def run_all(ns, output, states):
                     result["reasons"].append("retained-connectivity-not-proven")
                 if device == "x3" and proxy:
                     result["baseline"] = (
-                        "synthetic-0.11-build-1025-10020-books-no-tailnet"
+                        "synthetic-0.11.4-build-1142-10020-books-no-tailnet"
                     )
                     with proxy.state.lock:
                         guest_success = any(

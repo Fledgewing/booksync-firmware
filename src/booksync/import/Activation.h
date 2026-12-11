@@ -43,5 +43,10 @@ class Activation final {
   static bool validRecord(FsFile&, void*);
   static bool retire(LoginKind, void*);
   bool removed(CredentialFamily family, size_t index) const;
+  // An unreadable frozen snapshot is re-staged from its retained 0.11 source;
+  // a removed/retired or unparseable family is dropped to unresolved.
+  enum class Repair : uint8_t { Restaged, Dropped, Failed };
+  bool retiredFamily(unsigned family) const;
+  Repair repairSnapshot(Credentials& credentials, unsigned family);
 };
 }  // namespace booksync::legacy
