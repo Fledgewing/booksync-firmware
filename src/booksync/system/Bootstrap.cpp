@@ -202,6 +202,8 @@ class HomeSettingsActivity final : public Activity {
         showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::ResetConfirm);
         break;
       case Destination::Sync:
+        // Emulator proof that the row, not just the menu, took the input.
+        LOG_INF("BSS", "Home settings sync row");
         setNetworkReading(!installNetworkMemory());
         if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
           syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
@@ -239,6 +241,7 @@ class HomeSettingsActivity final : public Activity {
 #endif
     // X3 replaces Home, whose exit retires network admission. This menu is
     // also a non-reading foreground and must admit its Library sync intent.
+    LOG_INF("BSS", "Home settings open");
     hasRestartReport = homeLibrary().recoveryView().reports != 0;
     wasReading = networkAdmission().isReading();
     setNetworkReading(!installNetworkMemory());

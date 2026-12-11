@@ -136,7 +136,12 @@ do not label that initial capture as Home in a review or handoff.
   full-refresh scenario published, boot it again and wait for any boot-time job
   to settle. Then request a Full refresh from Settings > Sync, as a reader does,
   and monitor it to the same terminal, stall, reset and heap gates as the first
-  pass. A new worker admission after the input proves the request; a `Delta
+  pass. Signed states cannot capture screens, so the route is blind; Home's
+  Settings menu logs `Home settings open` and its Sync row `Home settings sync
+  row` when each takes the input, and a step that did not land is retried from
+  Home (at most three times; `full-refresh-request-not-observed`). A row that
+  took the input but started no job fails as `full-refresh-request-not-admitted`.
+  A new worker admission after the input proves the request; a `Delta
   committed` line after it fails the case (`repeat-was-not-full-refresh`). The
   time limit counts from the requested job's start. 0.11 build 1142 passed every
   single-refresh check and then paused for memory on a real X4 Pro's second Full

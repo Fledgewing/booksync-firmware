@@ -414,8 +414,10 @@ class AdapterTests(unittest.TestCase):
 
                 def command(_verb, *steps):
                     sent.extend(steps)
+                    if any(x in ("touch:390,70", "press:down") for x in steps):
+                        log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
                     if any(x in ("touch:180,230", "press:confirm") for x in steps):
-                        log[0] += "[950] [ADMISSION] sync selected: x\n"
+                        log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n[950] [ADMISSION] sync selected: x\n"
                     return ""
 
                 session = SimpleNamespace(args=SimpleNamespace(device=device), command=command,
@@ -429,6 +431,60 @@ class AdapterTests(unittest.TestCase):
                 back = "touch:45,30" if device == "x4pro" else "press:back"
                 first_settings = sent.index("touch:390,70" if device == "x4pro" else "press:right")
                 self.assertEqual(sent[:first_settings].count(back), 2)
+
+    def _blind_request(self, lose):
+        """Drive request_full_refresh on X4 Pro; lose(steps, log) may drop a tap."""
+        from types import SimpleNamespace
+
+        sent, log = [], ["[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"]
+
+        def command(_verb, *steps):
+            sent.extend(steps)
+            if lose(steps, sent):
+                return ""
+            if "touch:390,70" in steps:
+                log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
+            if "touch:180,230" in steps:
+                log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n"
+                if lose(("job",), sent) is not True:
+                    log[0] += "[960] [ADMISSION] sync selected: x\n"
+            return ""
+
+        session = SimpleNamespace(args=SimpleNamespace(device="x4pro"), command=command, log=lambda: log[0])
+        return m.request_full_refresh(session), sent
+
+    def test_repeat_request_retries_a_blind_step_that_did_not_land(self):
+        # Build r12: the menu opened (Home logged its tap) but the Sync row tap
+        # left no trace and the case failed as not observed. Signed states
+        # cannot capture screens; the route now proves each step from the log.
+        lost = []
+
+        def lose(steps, sent):
+            if "touch:180,230" in steps and not lost:
+                lost.append(steps)
+                return True
+            return False
+
+        result, sent = self._blind_request(lose)
+        self.assertEqual(result["attempts"], 2)
+        self.assertEqual(sent.count("touch:180,230"), 2)
+        # The retry starts from Home again, never taps the row blind.
+        self.assertEqual(sent.count("press:home"), 2)
+
+    def test_repeat_request_fails_when_menu_never_opens(self):
+        with self.assertRaisesRegex(ValueError, "^full-refresh-request-not-observed$"):
+            self._blind_request(lambda steps, _sent: "touch:390,70" in steps)
+
+    def test_repeat_request_row_without_a_job_is_its_own_failure(self):
+        # The row took the input, so a missing job is firmware, not navigation.
+        with self.assertRaisesRegex(ValueError, "^full-refresh-request-not-admitted$"):
+            self._blind_request(lambda steps, _sent: steps == ("job",))
+        self.assertIn("full-refresh-request-not-admitted", m.REQUEST_FAILURES)
+
+    def test_repeat_request_markers_pass_the_privacy_filter(self):
+        # The markers are exact Bootstrap.cpp literals, the only INF prose kept.
+        self.assertIn("Home settings open", m.LITERALS)
+        self.assertIn("Home settings sync row", m.LITERALS)
 
     def test_repeat_full_refresh_needs_a_passing_first_pass(self):
         import json
