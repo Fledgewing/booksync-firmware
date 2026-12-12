@@ -5509,7 +5509,9 @@ class ShellActivity final : public Activity {
       return;
     }
 #ifdef SIMULATOR
-    BookSyncPresentation::auditFrame(noticeFrame());
+    // Home keeps the full-screen frame (its own status row sits above the
+    // top gap that notices and other screens use).
+    BookSyncPresentation::auditFrame(BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()));
 #endif
     if (deviceHome()) {
       paintDeviceHome();

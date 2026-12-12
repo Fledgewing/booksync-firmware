@@ -16,10 +16,10 @@ constexpr int kMarginPixels = 18;    // left/right content margin
 constexpr int kRowPixels = 62;       // list rows and settings rows
 constexpr int kActionGap = 14;       // between stacked/side-by-side buttons
 constexpr int kBackLinkPixels = 92;  // surface "‹ Back" tap width (matches the capsule)
-// Smallest text drawn on list/library surfaces and Home widgets. Below this
-// the thin pixel faces lose contrast on e-ink; captions use at least this.
+// Smallest text drawn on list/library surfaces. Below this the thin pixel
+// faces lose contrast on e-ink; captions use at least this. Home widgets keep
+// their approved mockup sizes.
 constexpr int kMinTextPixels = 16;
-constexpr int kMinWidgetPixels = 13;
 enum class Type : uint8_t {
   Title,
   Body,
