@@ -316,7 +316,8 @@ class CatalogActivity final : public Activity {
            bool black = true, bool measure = false, bool reinforce = false, bool monochromeMask = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
     // Library captions and counts never drop below the shared e-ink floor.
-    if (face == UI_10_FONT_ID) size = std::max(size, BookSyncPresentation::kMinTextPixels);
+    const bool raised = face == UI_10_FONT_ID && size < BookSyncPresentation::kMinTextPixels;
+    if (raised) size = BookSyncPresentation::kMinTextPixels;
     monochromeMask = monochromeMask || renderer.grayPlanesAreAbsolute();
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // Catalog/list body uses the native UI_10 face on every profile.
@@ -368,8 +369,11 @@ class CatalogActivity final : public Activity {
       // all its ink fits. Place that ink inside the slot rather than dropping
       // titles or letting ascenders escape the declared hit/layout rectangle.
       if (bottomOffset - topOffset > r.y + r.height - y) break;
-      const int baseline =
-          std::clamp(y + (line * 10 + pixels * 7 + 10) / 20, y - topOffset, r.y + r.height - bottomOffset);
+      // A raised caption fills its compact slot; keep one pixel for the
+      // scaled glyph ink, which can round one pixel below the font metrics.
+      const int lowest = y - topOffset;
+      const int highest = std::max(lowest, r.y + r.height - bottomOffset - int(raised));
+      const int baseline = std::clamp(y + (line * 10 + pixels * 7 + 10) / 20, lowest, highest);
 #ifdef SIMULATOR
       // Audit the actual scaled glyphs/custom markers, not the fallback
       // font's logical ellipsis box (the marker is painted as three squares).

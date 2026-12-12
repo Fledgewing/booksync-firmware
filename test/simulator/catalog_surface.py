@@ -149,7 +149,8 @@ if profile == 'simulator-X3':
     # the specimen's 44/(7*10) density by the unchanged 0.8 floor.
     _, dimensions, _, pixels = (out / 'authors.pgm').read_bytes().split(b'\n', 3)
     width, height = map(int, dimensions.split())
-    points = [(x, y) for y in range(484, 495) for x in range(489, 498) if pixels[y * width + x] < 128]
+    # The link sits below the shared 16 px top gap at the 16 px caption floor.
+    points = [(x, y) for y in range(500, 516) for x in range(484, 496) if pixels[y * width + x] < 128]
     assert points
     density = len(points) / ((max(x for x, y in points) - min(x for x, y in points) + 1) *
                              (max(y for x, y in points) - min(y for x, y in points) + 1))
