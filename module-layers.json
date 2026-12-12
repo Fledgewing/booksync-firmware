@@ -4725,11 +4725,12 @@
         "HalDisplay.h",
         "HalGPIO.h",
         "HalSpiBus.h",
+        "LentRange.h",
         "Logging.h",
         "Memory.h",
         "XteinkDetect.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Memory provides a temporary internal foreground reservation during single-frame placement; separate heap regions are valid.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Memory provides a temporary internal foreground reservation during single-frame placement; separate heap regions are valid. LentRange records the freed framebuffer extent and reports any live block left inside it when the framebuffer returns.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalDisplay.h": {
@@ -4927,9 +4928,10 @@
         "esp_random.h",
         "lwip/sockets.h",
         "mbedtls/sha256.h",
+        "memory",
         "openssl/rand.h"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic. C3 also takes libstdc++'s first shared_ptr count lock there, a process-wide mutex allocated once and never freed.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalSystem.cpp": {
@@ -19902,6 +19904,25 @@
       ],
       "rationale": "Disposable generation-scoped primary author/series directories. Serialized worker-only SD access uses bounded external merge runs and checked provenance/checksums; no transport or UI policy. Cold C3 workspace projects metadata without retaining inventory hints.",
       "role": "storage"
+    },
+    "lib/hal/LentRange.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Hardware abstraction wrapper: records the framebuffer extent lent to the heap during a network session and, under the heap lock, verifies on return that it is one free block, logging each survivor otherwise. Diagnostic only; no allocation policy.",
+      "role": "hal-wrapper"
+    },
+    "lib/hal/LentRange.cpp": {
+      "includes": [
+        "LentRange.h",
+        "Logging.h",
+        "cstring",
+        "esp_heap_caps.h",
+        "sdkconfig.h"
+      ],
+      "rationale": "Hardware abstraction wrapper: records the framebuffer extent lent to the heap during a network session and, under the heap lock, verifies on return that it is one free block, logging each survivor otherwise. Diagnostic only; no allocation policy.",
+      "role": "hal-wrapper"
     }
   },
   "generators": {
