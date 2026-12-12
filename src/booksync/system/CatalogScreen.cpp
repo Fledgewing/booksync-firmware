@@ -813,7 +813,8 @@ class CatalogActivity final : public Activity {
     renderer.drawLine(bounds.x, bounds.y + f.unit(82), bounds.x + bounds.width, bounds.y + f.unit(82));
     kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(96), bounds.width - f.unit(32), f.unit(34)},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
-    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(20)},
+    // Captions use the native UI face on surfaces; its line needs the taller box.
+    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(24)},
               tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
     int top = bounds.y + f.unit(160);
