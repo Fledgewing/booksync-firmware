@@ -27,6 +27,7 @@ add_test(NAME SecureNetResourceFailure COMMAND ${Python3_EXECUTABLE}
 add_test(NAME TailnetTunnelWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tunnel_wait_test.py)
 
 add_test(NAME TailnetPublicEvents COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/public_events_test.py)
+add_test(NAME TailnetRelayQueueKeepsHandshakes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/derp_handshake_queue_test.py)
 
 add_test(NAME TailnetPathRoam COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/path_roam_test.py)
 add_test(NAME TailnetRecovery COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/recovery_test.py)

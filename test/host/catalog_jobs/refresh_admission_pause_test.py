@@ -41,6 +41,8 @@ std::atomic<bool> canceled{true};
 SyncStatus status=SyncStatus::Idle;
 SyncWorkResult result=SyncWorkResult::Unavailable;
 void run(void*){}
+unsigned factResets=0;
+void resetAttemptFacts(){++factResets;}  // Each accepted attempt starts with clean failure facts.
 unsigned launched=0;
 bool startNetworkWorker(void(*)(void*),void*){++launched;return true;}
 void parkLibraryForRefresh(){}  // Covered by refresh_library_park_test.py.
@@ -59,14 +61,14 @@ BODY
 int main(){
   SyncContext state;
   assert(start(nullptr,state)); // Accepted terminal pause, not a retryable deferral.
-  assert(result==SyncWorkResult::Memory && active && !canceled && !launched);
+  assert(result==SyncWorkResult::Memory && active && !canceled && !launched && factResets==1);
   assert(request.owner==state.owner && status==SyncStatus::Running);
   active=false; acquiring=true; // Acquisition keeps its existing owner contract.
   assert(!start(nullptr,state) && !launched);
   acquiring=false; admission.answer=AdmissionResult::Busy;
   assert(!start(nullptr,state) && !launched);
   admission.answer=AdmissionResult::Admitted;
-  assert(start(nullptr,state) && launched==1);
+  assert(start(nullptr,state) && launched==1 && factResets==2);
   active=false;tls.reset();catalog.reset();attemptPrepared=false;
   admission.answer=AdmissionResult::Memory;visibleRefresh=true;presented=true;launchFrame=true;
   assert(!start(nullptr,state)&&!presented&&!launchFrame); // A new visible refresh cannot reuse its old complete frame.

@@ -14980,6 +14980,14 @@
       "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
       "role": "system"
     },
+    "src/booksync/system/SyncIssueMap.h": {
+      "includes": [
+        "booksync/interface/SyncWidget.h",
+        "booksync/services/SyncWork.h"
+      ],
+      "rationale": "Pure mapping from a sync attempt's result and observed facts (canceled, Wi-Fi failed, tunnel unreachable) to the user-visible SyncIssue; no I/O, state, UI or transport execution.",
+      "role": "system"
+    },
     "src/booksync/system/SyncRuntime.cpp": {
       "includes": [
         "SyncRuntime.h"
@@ -19504,6 +19512,7 @@
     "tailnet/shim/TailnetResolver.cpp": {
       "includes": [
         "Tailnet.h",
+        "TailnetNetPhase.h",
         "atomic",
         "errno.h",
         "esp_log.h",

@@ -119,6 +119,16 @@ do not label that initial capture as Home in a review or handoff.
   positive retained-network evidence and a complete post-upgrade refresh.
   Provision the known emulator AP on the copy before booting 1025. Imported bytes
   alone are not a pass.
+* **Upgrade then sync (`upgrade-sync`):** synthetic loopback account only,
+  never the user's server. Seed a signed-in 0.11 build 1142 card, replace its
+  saved Wi-Fi with an AP the emulator never offers, boot 1142, upgrade to 0.12
+  and let the retained sign-in start a sync. The sync must end with the
+  specific visible issue (`[BSS] Sync failed: saved Wi-Fi could not be joined`,
+  shown as "Couldn't connect to Wi-Fi"); a silent settlement fails as
+  `sync-failure-not-visible`. A real X4 Pro after the 0.11 -> 0.12 upgrade
+  settled three syncs with result=2, no request and no message. This does not
+  exercise a real tailnet relay: the relay-queue handshake drop is covered by
+  `test/host/tailnet/derp_handshake_queue_test.py`.
 * **Full refresh:** a different signed-in copy receives the known synthetic open
   emulator AP credential **before** 0.12 import. The original 0.11 snapshot has
   a last-connected open AP but no saved credential for it, as documented by the

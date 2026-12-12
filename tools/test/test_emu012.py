@@ -1228,6 +1228,23 @@ class AdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "matching progress ELF required"):
                     m.run_all(SimpleNamespace(binary=binary, device="x4pro"), Path(d), Path(d))
 
+    def test_upgrade_sync_requires_a_visible_failure(self):
+        # X4 Pro 0.12 after the 0.11 upgrade: the first sync joined no Wi-Fi,
+        # made no request and settled without telling the reader anything.
+        old = {"ok": True}
+        base = "[IMPORT] BookOrbit imported\n[IMPORT] activation restored\n[IMPORT] service selected\n"
+        silent = m.qualify_upgrade_sync({"reasons": []}, base, old)
+        self.assertFalse(silent["ok"])
+        self.assertIn("sync-failure-not-visible", silent["reasons"])
+        line = "[24700] [ERR] " + m.VISIBLE_SYNC_FAILURE + "\n"
+        shown = m.qualify_upgrade_sync({"reasons": ["error-line"]}, base + line, old)
+        self.assertTrue(shown["ok"])
+        other = m.qualify_upgrade_sync({"reasons": ["error-line"]}, base + line + "[9] [ERR] [X] other\n", old)
+        self.assertEqual(other["reasons"], ["error-line"])
+        self.assertFalse(m.qualify_upgrade_sync({"reasons": []}, m.VISIBLE_SYNC_FAILURE, old)["ok"])
+        # The scenario never lets the firmware reach the user's server.
+        self.assertNotIn("upgrade-sync", ("upgrade", "full-refresh", "full-refresh-repeat"))
+
     def test_numeric_settled_marker_is_idempotent(self):
         safe = m.sanitize(
             "[99] [INF] [BSS] Library sync settled: result=3 catalog=0", parser

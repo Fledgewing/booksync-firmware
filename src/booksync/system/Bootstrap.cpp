@@ -1555,17 +1555,20 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = value->issue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
-                 : value->issue == SyncIssue::Unreachable    ? tr(STR_SYNC_CANNOT_REACH_SERVER)
-                 : value->issue == SyncIssue::Memory         ? tr(STR_CATALOG_LOW_MEMORY)
-                 : value->issue == SyncIssue::Quarantined    ? tr(STR_REFRESH_QUARANTINED)
-                 : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
-                 : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
-                 : state == TimeCardState::Off               ? stateText(WidgetState::Off)
-                 : state == TimeCardState::Unsupported       ? stateText(WidgetState::Unsupported)
-                 : state == TimeCardState::Empty             ? tr(STR_HOME_SYNC_EMPTY)
-                 : state == TimeCardState::NotSaved          ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                             : tr(STR_HOME_WIDGET_DATA_ERROR);
+          text = value->issue == SyncIssue::ConnectingTunnel    ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                 : value->issue == SyncIssue::Unreachable       ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+                 : value->issue == SyncIssue::TunnelUnreachable ? tr(STR_SYNC_TAILNET_UNREACHABLE)
+                 : value->issue == SyncIssue::WifiFailed        ? tr(STR_SYNC_WIFI_FAILED)
+                 : value->issue == SyncIssue::Interrupted       ? tr(STR_SYNC_INTERRUPTED)
+                 : value->issue == SyncIssue::Memory            ? tr(STR_CATALOG_LOW_MEMORY)
+                 : value->issue == SyncIssue::Quarantined       ? tr(STR_REFRESH_QUARANTINED)
+                 : value->issue == SyncIssue::ServerBusy        ? tr(STR_SYNC_SERVER_NOT_READY)
+                 : value->issue == SyncIssue::SignInRequired    ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off                  ? stateText(WidgetState::Off)
+                 : state == TimeCardState::Unsupported          ? stateText(WidgetState::Unsupported)
+                 : state == TimeCardState::Empty                ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved             ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                                : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
       if (mark.line == widgets::SyncLine::Stale) {

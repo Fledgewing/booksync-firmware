@@ -8,6 +8,8 @@ Admission& networkAdmission();
 void setNetworkReading(bool reading);
 bool networkDisplayReady();
 bool networkTunnelConnecting();
+// Monotonic count of Tailscale server connections that got no WireGuard session.
+uint32_t networkTunnelUnreachable();
 void networkAdmissionTick();
 // Main-loop activity owners share one phase across nested Wi-Fi/keyboard flows.
 // The last owner releases only after its derived activity has closed clients.

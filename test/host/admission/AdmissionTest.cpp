@@ -192,3 +192,18 @@ TEST(Admission, ForegroundC3RetainsFramebufferWithoutParkProofAndStillRevokesOnR
   EXPECT_EQ(f.restores, 0);
   EXPECT_EQ(a.begin(TAILNET_JOB_PAIRING, false), AdmissionResult::Reading);
 }
+// X4 Pro 0.12 log: a clock sync (NTP only) started MicroLink and took internal
+// heap to 2224 bytes; the next Connections scan then failed.
+TEST(Admission, ClockJobNeverWantsTheTunnel) {
+  Fake f;
+  Admission a(f.ports(), false);
+  a.setReading(false);
+  ASSERT_EQ(a.begin(TAILNET_JOB_CLOCK), AdmissionResult::Admitted);
+  EXPECT_TRUE(tailnet_service_permitted());
+  EXPECT_FALSE(tailnet_service_tunnel_wanted());
+  EXPECT_TRUE(a.finish());
+  ASSERT_EQ(a.begin(TAILNET_JOB_CATALOG), AdmissionResult::Admitted);
+  EXPECT_TRUE(tailnet_service_tunnel_wanted());
+  EXPECT_TRUE(a.finish());
+  EXPECT_FALSE(tailnet_service_tunnel_wanted());
+}

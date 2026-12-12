@@ -24,6 +24,7 @@ std::atomic<bool> s_permit{true}, s_low_memory{false}, s_unparked{false};
 int context, starts=0,stops=0,destroyed=0,unparked=0;
 void* s_ml=nullptr;
 bool tailnet_service_permitted(){return permit;}
+bool tailnet_service_tunnel_wanted(){return permit;}
 bool loadEnabled(){return enabled;}
 void startMl(){++starts;s_running=true;s_ml=&context;}
 void stopMl(){++stops;if(canStop)s_running=false;}

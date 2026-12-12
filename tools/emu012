@@ -1658,6 +1658,49 @@ def signed_snapshot(device):
     return BASE / "emu/snapshots" / device / "signed-in"
 
 
+# A synthetic AP the emulator never offers (not a real network name).
+MISSING_AP = "BookSyncEmuMissingAP"
+VISIBLE_SYNC_FAILURE = "Sync failed: saved Wi-Fi could not be joined"
+VISIBLE_SYNC_FAILURE_LINE = re.compile(
+    r"(?:\[\d+\] )?\[ERR\] (?:\[BSS\] )?" + re.escape(VISIBLE_SYNC_FAILURE)
+)
+
+
+def replace_saved_wifi_with_missing_ap(args):
+    """The 0.11 -> 0.12 upgrade on a real X4 Pro kept the sign-in but not a
+    joinable Wi-Fi; its first sync ended with no request and no message."""
+    import tempfile
+
+    image = str(args.state / args.device / "sd.img") + "@@1048576"
+    with tempfile.TemporaryDirectory(prefix="emulator-wifi-", dir=args.state) as temporary:
+        path = Path(temporary) / "wifi.json"
+        path.write_text(json.dumps({
+            "lastConnectedSsid": MISSING_AP,
+            "credentials": [{"ssid": MISSING_AP, "password_obf": ""}],
+        }))
+        quiet(["mcopy", "-o", "-i", image, str(path), "::/.crosspoint/wifi.json"])
+
+
+def qualify_upgrade_sync(result, log, old_result):
+    """After the upgrade the retained sign-in starts a sync; the saved Wi-Fi
+    cannot be joined. The sync must end with the specific visible issue, never
+    a silent settlement (0.12 base: requests=0 and no message)."""
+    result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
+    lines = log.splitlines()
+    result["visibleSyncFailure"] = any(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in lines)
+    result["oldBootOk"] = old_result["ok"]
+    # The expected failure is an error line by design; any other one still fails.
+    errors = [x for x in lines if "[ERR]" in x and "[GYR] SDK IMU not found" not in x]
+    if errors and all(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in errors):
+        result["reasons"] = [x for x in result["reasons"] if x != "error-line"]
+    if not result["retainedLoginImported"]:
+        result["reasons"].append("retained-import-not-proven")
+    if not result["visibleSyncFailure"]:
+        result["reasons"].append("sync-failure-not-visible")
+    result["ok"] = not result["reasons"] and old_result["ok"]
+    return result
+
+
 def write_result(output, name, value):
     folder = output / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -1691,6 +1734,7 @@ def run_all(ns, output, states):
         scenario
         for scenario in (
             "upgrade",
+            "upgrade-sync",
             "full-refresh",
             "full-refresh-repeat",
             "screens",
@@ -1713,269 +1757,289 @@ def run_all(ns, output, states):
         proxy = None
         identity_lease = None
         try:
-            if scenario in ("upgrade", "full-refresh") and signed and not signed_snapshot(device).is_dir():
-                raise r.LoopFailure("matching-signed-in-baseline-unavailable")
-            if scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed:
-                if SUPERVISOR is not None:
-                    SUPERVISOR.wait_available()
-                host_diag.wait_signed_identity(BASE)
-            capture = scenario == "screens" or scenario.startswith("settings-")
-            if scenario == "full-refresh-repeat":
-                first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
-                if not first or not first["ok"]:
-                    raise r.LoopFailure("first-full-refresh-required")
-                clone(states / "full-refresh" / device, state / device)
-            elif scenario in ("upgrade", "full-refresh"):
-                if signed:
-                    clone(signed_snapshot(device), state / device)
-                else:
-                    fresh(state, device)
-                    capture = True
-            else:
+            if scenario == "upgrade-sync":
+                # Synthetic loopback account (never the user's server): sign in
+                # on 0.11 build 1142, lose the joinable Wi-Fi, upgrade, sync.
                 fresh(state, device)
-            args = arguments(state, device, output, binary, capture, ns.timeout)
-            args.trace = ns.trace
-            args.signed_identity = scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed
-            if args.signed_identity:
-                identity_lease = host_diag.acquire_identity(r, args, BASE)
-            args.fixture_ports = ports
-            if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
-                proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
-                         else start_test_proxy(scenario == "settings-failed-sign-in"))
-                args.test_port = proxy.server_address[1]
-                seed(args, scenario == "settings-failed-sign-in")
-                if scenario == "screens":
-                    seed_tour_book(args)
-                    # The layout tour uses local saved data; a separate fresh
-                    # connected fixture supplies the truthful progress screen.
-                    quiet(
-                        [
-                            "mdel",
-                            "-i",
-                            str(args.state / device / "sd.img") + "@@1048576",
-                            "::/.crosspoint/bookorbit.json",
-                        ]
-                    )
-                    args.offline_tour = True
-                    del args.test_port
-            old = BASE / OLD_FIRMWARE[device]
-            if (
-                device == "x3"
-                and ns.x3_baseline == "e2e"
-                and scenario in ("upgrade", "full-refresh")
-            ):
+                args = arguments(state, device, output, binary, True, ns.timeout)
+                args.trace = ns.trace
+                args.signed_identity = False
+                args.fixture_ports = ports
                 proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
                 args.test_port = proxy.server_address[1]
-                seed(args, books=0 if ports else 10020)
-                if scenario == "full-refresh":
-                    e2e_port = args.test_port
-            if device == "x3" and not signed and scenario == "full-refresh-repeat":
-                proxy = start_test_proxy(False, ports, listen_port=e2e_port)
-                args.test_port = proxy.server_address[1]
-            if scenario in ("upgrade", "full-refresh"):
-                adaptation = r.provision_emulator_wifi(args)
-            if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
-                args.partitions = old.with_suffix(".parttable")
-                old_result = drive(
-                    args, old, scenario + "-old", ["wait:15", "heap:old"]
-                )
-                if old_result.get("identityInterruptions"):
-                    # A later app boot cannot repair an interrupted baseline.
-                    # Retain its receipts and stop before launching more work
-                    # with the shared identity.
-                    raise InterruptedBaseline(old_result)
+                seed(args)
+                replace_saved_wifi_with_missing_ap(args)
+                args.partitions = (BASE / OLD_FIRMWARE[device]).with_suffix(".parttable")
+                old_result = drive(args, BASE / OLD_FIRMWARE[device], scenario + "-old", ["wait:15"])
                 args.partitions = binary.parent / "partitions.bin"
-            if scenario == "upgrade":
-                result = drive(args, binary, scenario, ["wait:5"], True)
-                result["wifiAdaptation"] = adaptation
+                result = drive(args, binary, scenario, ["wait:90"])
                 log = (output / scenario / "firmware.log").read_text()
-                result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
-                result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
-                result["oldBootOk"] = old_result["ok"]
-                # A real reader restarts. The second app boot reads only the
-                # frozen copy; it must stay signed in (a device came up signed
-                # out on its next boot while one boot passed).
-                reboot = drive(args, binary, scenario + "-reboot", ["wait:5"])
-                reboot_log = (output / (scenario + "-reboot") / "firmware.log").read_text()
-                result["signedInAfterReboot"] = signed_in_after_upgrade(reboot_log, "saved snapshot")
-                if not result["signedInAfterReboot"]:
-                    result["reasons"].append("signed-out-after-reboot")
-                result["reasons"].extend("reboot:" + reason for reason in reboot.get("reasons", []))
-                events = {
-                    event
-                    for row in result.get("diagnostics", {}).get("networkEvents", [])
-                    for event in row["events"]
-                }
-                if signed and "wireguard-ready" not in events:
-                    result["reasons"].append("retained-connectivity-not-proven")
-                if device == "x3" and proxy:
-                    result["baseline"] = (
-                        "synthetic-0.11.4-build-1142-10020-books-no-tailnet"
-                    )
-                    with proxy.state.lock:
-                        guest_success = any(
-                            row.get("status") == 200 for row in proxy.state.entries
-                        )
-                    if not guest_success:
-                        result["reasons"].append(
-                            "synthetic-baseline-server-not-reached"
-                        )
-                if (
-                    not result["retainedLoginImported"]
-                    or not result["retainedWifiImported"]
-                ):
-                    result["reasons"].append("retained-import-not-proven")
-                result["ok"] = not result["reasons"] and old_result["ok"]
-            elif scenario == "full-refresh":
-                result = drive(
-                    args,
-                    binary,
-                    scenario,
-                    ["wait:5"],
-                    True,
-                )
-                result["wifiAdaptation"] = adaptation
-                events = {
-                    event
-                    for row in result.get("diagnostics", {}).get("networkEvents", [])
-                    for event in row["events"]
-                }
-                if signed and (
-                    "wireguard-ready" not in events
-                    or not events
-                    & {
-                        "wifi-associated",
-                        "wifi-joined",
-                        "wifi-ip-ready",
-                    }
-                ):
-                    result["reasons"].append("retained-network-not-ready")
-                result["ok"] = not result["reasons"]
-            elif scenario == "full-refresh-repeat":
-                result = drive(args, binary, scenario, ["full-refresh-request"], True)
-                start = result["evidence"].get("terminal", {}).get("jobStartedGuestSeconds")
-                log = (output / scenario / "firmware.log").read_text()
-                if start is not None and any(
-                    int(stamp) >= start * 1000
-                    for stamp in re.findall(r"^\[(\d+)\] \[BSC\] Delta committed", log, re.MULTILINE)
-                ):
-                    result["reasons"].append("repeat-was-not-full-refresh")
-                events = {
-                    event
-                    for row in result.get("diagnostics", {}).get("networkEvents", [])
-                    for event in row["events"]
-                }
-                if ("wireguard-ready" not in events and signed) or not events & {
-                    "wifi-associated", "wifi-joined", "wifi-ip-ready"}:
-                    result["reasons"].append("retained-network-not-ready")
-                result["firstPass"] = {key: first.get(key) for key in (
-                    "internalMin", "internalLargest", "psramMin", "psramLargest")}
-                result["ok"] = not result["reasons"]
-            elif scenario == "screens":
-                steps = ["tour"]
-                result = drive(args, binary, scenario, steps)
-                progress_state = states / "screens-progress"
-                fresh(progress_state, device)
-                progress_args = arguments(
-                    progress_state, device, output, binary, True, ns.timeout
-                )
-                progress_args.fixture_ports = ports
-                progress_args.test_port = proxy.server_address[1]
-                seed(progress_args)
-                progress_result = drive(
-                    progress_args, binary, "screens-progress", ["progress-shot"]
-                )
-                progress_capture = output / "screens-progress/refresh-progress.png"
-                if progress_capture.exists():
-                    r.shutil.copyfile(
-                        progress_capture, output / scenario / "refresh-progress.png"
-                    )
-                result["progressFixture"] = {
-                    key: progress_result.get(key)
-                    for key in (
-                        "ok",
-                        "reasons",
-                        "internalMin",
-                        "internalLargest",
-                        "psramMin",
-                        "elapsedHostSeconds",
-                    )
-                }
-                result["reasons"] += [
-                    "progress-fixture-" + reason
-                    for reason in progress_result["reasons"]
-                ]
-                result["elapsedHostSeconds"] += progress_result["elapsedHostSeconds"]
-                for key in ("internalMin", "internalLargest"):
-                    values = [
-                        value
-                        for value in (result.get(key), progress_result.get(key))
-                        if value is not None
-                    ]
-                    result[key] = min(values) if len(values) == 2 else None
-                result["screenChecks"] = ocr_checks(output / scenario, device)
-                if not result["evidence"].get("screensVerified"):
-                    result["reasons"].append("screen-transitions-incomplete")
-                if not all(v["ok"] for v in result["screenChecks"].values()):
-                    result["reasons"].append("screen-expectations-failed")
-                result["ok"] = not result["reasons"]
+                qualify_upgrade_sync(result, log, old_result)
+                write_result(output, scenario, result)
             else:
-                cycles = 6 if scenario == "settings-failed-sign-in" else 7
-                result = drive(args, binary, scenario, ["stress", str(cycles)])
-                # Count completed heap walks and verify the actual screens.
-                timeline = json.loads((output / scenario / "timeline.json").read_text())
-                walks = sum(
-                    x.get("step") == "heap"
-                    and x.get("name", "").startswith("cycle")
-                    and x.get("ok", False)
-                    for x in timeline
-                )
-                result["cycles"] = walks
-                if walks != cycles:
-                    result["reasons"].append("stress-cycles-incomplete")
-                events = {
-                    event
-                    for row in result.get("diagnostics", {}).get("networkEvents", [])
-                    for event in row["events"]
-                }
-                connected = bool(
-                    events & {"wifi-joined", "wifi-associated", "wifi-ip-ready"}
-                )
-                if proxy:
-                    with proxy.state.lock:
-                        statuses = [row.get("status") for row in proxy.state.entries]
-                    result["syntheticHttp"] = {
-                        "guestRequests": proxy.guest_requests,
-                        "responses": len(statuses),
-                        "success": statuses.count(200),
-                        "unauthorized": proxy.guest_401,
-                    }
-                    if getattr(proxy, "fixture_shape", None) is not None:
-                        result["syntheticFixture"] = proxy.fixture_shape
-                    connected |= bool(statuses)
-                if scenario == "settings-wifi" and not result.get(
-                    "syntheticHttp", {}
-                ).get("success"):
-                    result["reasons"].append("stress-server-response-missing")
-                if scenario == "settings-failed-sign-in" and not result.get(
-                    "syntheticHttp", {}
-                ).get("unauthorized"):
-                    result["reasons"].append("synthetic-auth-response-missing")
-                if scenario == "settings-failed-sign-in" and not re.search(
-                    r"\[SYNC\] result=3\b",
-                    (output / scenario / "firmware.log").read_text(),
+                if scenario in ("upgrade", "full-refresh") and signed and not signed_snapshot(device).is_dir():
+                    raise r.LoopFailure("matching-signed-in-baseline-unavailable")
+                if scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed:
+                    if SUPERVISOR is not None:
+                        SUPERVISOR.wait_available()
+                    host_diag.wait_signed_identity(BASE)
+                capture = scenario == "screens" or scenario.startswith("settings-")
+                if scenario == "full-refresh-repeat":
+                    first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
+                    if not first or not first["ok"]:
+                        raise r.LoopFailure("first-full-refresh-required")
+                    clone(states / "full-refresh" / device, state / device)
+                elif scenario in ("upgrade", "full-refresh"):
+                    if signed:
+                        clone(signed_snapshot(device), state / device)
+                    else:
+                        fresh(state, device)
+                        capture = True
+                else:
+                    fresh(state, device)
+                args = arguments(state, device, output, binary, capture, ns.timeout)
+                args.trace = ns.trace
+                args.signed_identity = scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed
+                if args.signed_identity:
+                    identity_lease = host_diag.acquire_identity(r, args, BASE)
+                args.fixture_ports = ports
+                if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
+                    proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
+                             else start_test_proxy(scenario == "settings-failed-sign-in"))
+                    args.test_port = proxy.server_address[1]
+                    seed(args, scenario == "settings-failed-sign-in")
+                    if scenario == "screens":
+                        seed_tour_book(args)
+                        # The layout tour uses local saved data; a separate fresh
+                        # connected fixture supplies the truthful progress screen.
+                        quiet(
+                            [
+                                "mdel",
+                                "-i",
+                                str(args.state / device / "sd.img") + "@@1048576",
+                                "::/.crosspoint/bookorbit.json",
+                            ]
+                        )
+                        args.offline_tour = True
+                        del args.test_port
+                old = BASE / OLD_FIRMWARE[device]
+                if (
+                    device == "x3"
+                    and ns.x3_baseline == "e2e"
+                    and scenario in ("upgrade", "full-refresh")
                 ):
-                    result["reasons"].append("stress-auth-rejection-not-proven")
-                if not result["evidence"].get("screensVerified"):
-                    result["reasons"].append("stress-screens-not-verified")
-                if scenario == "settings-failed-sign-in":
-                    qualify_rejected_sign_in(
-                        result, (output / scenario / "firmware.log").read_text()
+                    proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
+                    args.test_port = proxy.server_address[1]
+                    seed(args, books=0 if ports else 10020)
+                    if scenario == "full-refresh":
+                        e2e_port = args.test_port
+                if device == "x3" and not signed and scenario == "full-refresh-repeat":
+                    proxy = start_test_proxy(False, ports, listen_port=e2e_port)
+                    args.test_port = proxy.server_address[1]
+                if scenario in ("upgrade", "full-refresh"):
+                    adaptation = r.provision_emulator_wifi(args)
+                if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
+                    args.partitions = old.with_suffix(".parttable")
+                    old_result = drive(
+                        args, old, scenario + "-old", ["wait:15", "heap:old"]
                     )
-                result["ok"] = not result["reasons"]
-            if proxy and getattr(proxy, "fixture_shape", None) is not None:
-                result["syntheticFixture"] = proxy.fixture_shape
-            write_result(output, scenario, result)
+                    if old_result.get("identityInterruptions"):
+                        # A later app boot cannot repair an interrupted baseline.
+                        # Retain its receipts and stop before launching more work
+                        # with the shared identity.
+                        raise InterruptedBaseline(old_result)
+                    args.partitions = binary.parent / "partitions.bin"
+                if scenario == "upgrade":
+                    result = drive(args, binary, scenario, ["wait:5"], True)
+                    result["wifiAdaptation"] = adaptation
+                    log = (output / scenario / "firmware.log").read_text()
+                    result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
+                    result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
+                    result["oldBootOk"] = old_result["ok"]
+                    # A real reader restarts. The second app boot reads only the
+                    # frozen copy; it must stay signed in (a device came up signed
+                    # out on its next boot while one boot passed).
+                    reboot = drive(args, binary, scenario + "-reboot", ["wait:5"])
+                    reboot_log = (output / (scenario + "-reboot") / "firmware.log").read_text()
+                    result["signedInAfterReboot"] = signed_in_after_upgrade(reboot_log, "saved snapshot")
+                    if not result["signedInAfterReboot"]:
+                        result["reasons"].append("signed-out-after-reboot")
+                    result["reasons"].extend("reboot:" + reason for reason in reboot.get("reasons", []))
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if signed and "wireguard-ready" not in events:
+                        result["reasons"].append("retained-connectivity-not-proven")
+                    if device == "x3" and proxy:
+                        result["baseline"] = (
+                            "synthetic-0.11.4-build-1142-10020-books-no-tailnet"
+                        )
+                        with proxy.state.lock:
+                            guest_success = any(
+                                row.get("status") == 200 for row in proxy.state.entries
+                            )
+                        if not guest_success:
+                            result["reasons"].append(
+                                "synthetic-baseline-server-not-reached"
+                            )
+                    if (
+                        not result["retainedLoginImported"]
+                        or not result["retainedWifiImported"]
+                    ):
+                        result["reasons"].append("retained-import-not-proven")
+                    result["ok"] = not result["reasons"] and old_result["ok"]
+                elif scenario == "full-refresh":
+                    result = drive(
+                        args,
+                        binary,
+                        scenario,
+                        ["wait:5"],
+                        True,
+                    )
+                    result["wifiAdaptation"] = adaptation
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if signed and (
+                        "wireguard-ready" not in events
+                        or not events
+                        & {
+                            "wifi-associated",
+                            "wifi-joined",
+                            "wifi-ip-ready",
+                        }
+                    ):
+                        result["reasons"].append("retained-network-not-ready")
+                    result["ok"] = not result["reasons"]
+                elif scenario == "full-refresh-repeat":
+                    result = drive(args, binary, scenario, ["full-refresh-request"], True)
+                    start = result["evidence"].get("terminal", {}).get("jobStartedGuestSeconds")
+                    log = (output / scenario / "firmware.log").read_text()
+                    if start is not None and any(
+                        int(stamp) >= start * 1000
+                        for stamp in re.findall(r"^\[(\d+)\] \[BSC\] Delta committed", log, re.MULTILINE)
+                    ):
+                        result["reasons"].append("repeat-was-not-full-refresh")
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if ("wireguard-ready" not in events and signed) or not events & {
+                        "wifi-associated", "wifi-joined", "wifi-ip-ready"}:
+                        result["reasons"].append("retained-network-not-ready")
+                    result["firstPass"] = {key: first.get(key) for key in (
+                        "internalMin", "internalLargest", "psramMin", "psramLargest")}
+                    result["ok"] = not result["reasons"]
+                elif scenario == "screens":
+                    steps = ["tour"]
+                    result = drive(args, binary, scenario, steps)
+                    progress_state = states / "screens-progress"
+                    fresh(progress_state, device)
+                    progress_args = arguments(
+                        progress_state, device, output, binary, True, ns.timeout
+                    )
+                    progress_args.fixture_ports = ports
+                    progress_args.test_port = proxy.server_address[1]
+                    seed(progress_args)
+                    progress_result = drive(
+                        progress_args, binary, "screens-progress", ["progress-shot"]
+                    )
+                    progress_capture = output / "screens-progress/refresh-progress.png"
+                    if progress_capture.exists():
+                        r.shutil.copyfile(
+                            progress_capture, output / scenario / "refresh-progress.png"
+                        )
+                    result["progressFixture"] = {
+                        key: progress_result.get(key)
+                        for key in (
+                            "ok",
+                            "reasons",
+                            "internalMin",
+                            "internalLargest",
+                            "psramMin",
+                            "elapsedHostSeconds",
+                        )
+                    }
+                    result["reasons"] += [
+                        "progress-fixture-" + reason
+                        for reason in progress_result["reasons"]
+                    ]
+                    result["elapsedHostSeconds"] += progress_result["elapsedHostSeconds"]
+                    for key in ("internalMin", "internalLargest"):
+                        values = [
+                            value
+                            for value in (result.get(key), progress_result.get(key))
+                            if value is not None
+                        ]
+                        result[key] = min(values) if len(values) == 2 else None
+                    result["screenChecks"] = ocr_checks(output / scenario, device)
+                    if not result["evidence"].get("screensVerified"):
+                        result["reasons"].append("screen-transitions-incomplete")
+                    if not all(v["ok"] for v in result["screenChecks"].values()):
+                        result["reasons"].append("screen-expectations-failed")
+                    result["ok"] = not result["reasons"]
+                else:
+                    cycles = 6 if scenario == "settings-failed-sign-in" else 7
+                    result = drive(args, binary, scenario, ["stress", str(cycles)])
+                    # Count completed heap walks and verify the actual screens.
+                    timeline = json.loads((output / scenario / "timeline.json").read_text())
+                    walks = sum(
+                        x.get("step") == "heap"
+                        and x.get("name", "").startswith("cycle")
+                        and x.get("ok", False)
+                        for x in timeline
+                    )
+                    result["cycles"] = walks
+                    if walks != cycles:
+                        result["reasons"].append("stress-cycles-incomplete")
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    connected = bool(
+                        events & {"wifi-joined", "wifi-associated", "wifi-ip-ready"}
+                    )
+                    if proxy:
+                        with proxy.state.lock:
+                            statuses = [row.get("status") for row in proxy.state.entries]
+                        result["syntheticHttp"] = {
+                            "guestRequests": proxy.guest_requests,
+                            "responses": len(statuses),
+                            "success": statuses.count(200),
+                            "unauthorized": proxy.guest_401,
+                        }
+                        if getattr(proxy, "fixture_shape", None) is not None:
+                            result["syntheticFixture"] = proxy.fixture_shape
+                        connected |= bool(statuses)
+                    if scenario == "settings-wifi" and not result.get(
+                        "syntheticHttp", {}
+                    ).get("success"):
+                        result["reasons"].append("stress-server-response-missing")
+                    if scenario == "settings-failed-sign-in" and not result.get(
+                        "syntheticHttp", {}
+                    ).get("unauthorized"):
+                        result["reasons"].append("synthetic-auth-response-missing")
+                    if scenario == "settings-failed-sign-in" and not re.search(
+                        r"\[SYNC\] result=3\b",
+                        (output / scenario / "firmware.log").read_text(),
+                    ):
+                        result["reasons"].append("stress-auth-rejection-not-proven")
+                    if not result["evidence"].get("screensVerified"):
+                        result["reasons"].append("stress-screens-not-verified")
+                    if scenario == "settings-failed-sign-in":
+                        qualify_rejected_sign_in(
+                            result, (output / scenario / "firmware.log").read_text()
+                        )
+                    result["ok"] = not result["reasons"]
+                if proxy and getattr(proxy, "fixture_shape", None) is not None:
+                    result["syntheticFixture"] = proxy.fixture_shape
+                write_result(output, scenario, result)
         except InterruptedBaseline as error:
             result = dict(error.result)
             result.update(scenario=scenario, oldBootOk=False, ok=False)
@@ -2130,6 +2194,7 @@ def main():
         choices=(
             "screens",
             "upgrade",
+            "upgrade-sync",
             "full-refresh",
             "full-refresh-repeat",
             "settings-no-wifi",

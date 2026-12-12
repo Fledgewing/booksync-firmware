@@ -19,6 +19,7 @@
 #include "RefreshScreen.h"
 #include "SavedChangesRuntime.h"
 #include "SavedWifi.h"
+#include "SyncIssueMap.h"
 #include "SyncRuntime.h"
 #include "Upgrade.h"
 #include "Worker.h"
@@ -46,6 +47,9 @@ storage::NativeServiceChoice choice{
     {"/.booksync/service.choice", "/.booksync/service.choice.tmp", "/.booksync/service.choice.bak"}};
 uint8_t selected = 0;
 std::atomic<bool> canceled{false};
+// Why an attempt ended without data, so it never fails silently (SyncIssueMap.h).
+std::atomic<bool> userCanceled{false}, wifiFailed{false}, withdrawn{false};
+uint32_t tunnelFailuresAtStart = 0;
 Admission::Token tls, catalog;
 SyncWorkRequest request;
 SyncPublication publication;
@@ -102,17 +106,23 @@ Acquisition acquisition;
 AcquisitionRequest acquisitionRequest;
 DownloadStatus acquisitionResult;
 SyncIssue issue() {
-  return result == SyncWorkResult::SignInRequired ? SyncIssue::SignInRequired
-         : result == SyncWorkResult::Unreachable  ? SyncIssue::Unreachable
-         : result == SyncWorkResult::ServerBusy   ? SyncIssue::ServerBusy
-         : result == SyncWorkResult::Memory       ? SyncIssue::Memory
-         : result == SyncWorkResult::Quarantined  ? SyncIssue::Quarantined
-                                                  : SyncIssue::NoIssue;
+  SyncAttemptFacts facts;
+  facts.userCanceled = userCanceled.load();
+  facts.wifiFailed = wifiFailed.load();
+  facts.withdrawn = withdrawn.load();
+  facts.tunnelUnreachable = networkTunnelUnreachable() != tunnelFailuresAtStart;
+  const auto value = syncIssueFor(result, facts);
+  if (value == SyncIssue::TunnelUnreachable) LOG_ERR("BSS", "Sync failed: server not reachable over Tailscale");
+  if (value == SyncIssue::WifiFailed) LOG_ERR("BSS", "Sync failed: saved Wi-Fi could not be joined");
+  if (value == SyncIssue::Interrupted) LOG_ERR("BSS", "Sync stopped early: result=%u", unsigned(result));
+  return value;
 }
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
 bool connect() {
   const bool connected = connectSavedWifi(permit);
   if (connected) LOG_INF("BSS", "WiFi connected");
+  // A refusal after a cancel is the cancel, not a Wi-Fi failure.
+  if (!connected && permit()) wifiFailed.store(true);
   return connected;
 }
 void run(void*) {
@@ -120,8 +130,12 @@ void run(void*) {
   publication = {};
   if (acquiring) {
     acquisitionResult = adapter->acquire(*account, request, acquisitionRequest, acquisition.observer());
-  } else if (permit())
+  } else if (permit()) {
     result = adapter->synchronize(*account, request, publication);
+    // Only the main loop withdraws the permit (reader, Settings, memory, cancel);
+    // the worker's own teardown never does, so this is the foreground's stop.
+    if (!permit()) withdrawn.store(true);
+  }
 }
 uint64_t wallClock() {
   if (trustedtime::clockStatus() == trustedtime::ClockSource::Unknown) return 0;
@@ -140,6 +154,12 @@ SyncContext context() {
   state.reading = networkAdmission().isReading() || activityManager.requiresExclusiveStorageLoop();
   state.wifi = HalSyncNetwork::connected();
   return state;
+}
+void resetAttemptFacts() {
+  userCanceled.store(false);
+  wifiFailed.store(false);
+  withdrawn.store(false);
+  tunnelFailuresAtStart = networkTunnelUnreachable();
 }
 bool start(void*, const SyncContext& state) {
   if (!acquiring && !attemptPrepared) {
@@ -179,6 +199,7 @@ bool start(void*, const SyncContext& state) {
     publication = {};
     result = SyncWorkResult::Memory;
     canceled.store(false);
+    resetAttemptFacts();
     active = true;
     status = SyncStatus::Running;
     return true;
@@ -187,6 +208,7 @@ bool start(void*, const SyncContext& state) {
   tls = networkAdmission().acquire(Resource::Tls);
   catalog = networkAdmission().acquire(Resource::Catalog);
   canceled.store(false);
+  resetAttemptFacts();
   request = {state.owner, device.data(), permit,    HalSyncNetwork::entropy, nullptr,
              wallClock,   connect,       &progress, refreshMillis,           startOver};
   if (tls && catalog && startNetworkWorker(run, nullptr)) {
@@ -517,6 +539,7 @@ void libraryRefreshStartOver() {
   if (account) runtime.request(account->snapshot().ticket);
 }
 void libraryRefreshCancel() {
+  userCanceled = true;
   runtime.cancelRequest();
   canceled = true;
   visibleRefresh = false;

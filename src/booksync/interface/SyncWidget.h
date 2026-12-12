@@ -16,11 +16,15 @@ enum class SyncIssue : uint8_t {
   ServerBusy,
   Memory,
   Quarantined,
-  ConnectingTunnel
+  ConnectingTunnel,
+  WifiFailed,         // The saved Wi-Fi could not be joined.
+  TunnelUnreachable,  // Tailscale was up but the server never answered over it.
+  Interrupted         // The attempt stopped early without the user asking.
 };
 constexpr bool syncRetryAvailable(SyncIssue issue) {
   return issue == SyncIssue::Unreachable || issue == SyncIssue::ServerBusy || issue == SyncIssue::Memory ||
-         issue == SyncIssue::Quarantined;
+         issue == SyncIssue::Quarantined || issue == SyncIssue::WifiFailed || issue == SyncIssue::TunnelUnreachable ||
+         issue == SyncIssue::Interrupted;
 }
 struct SyncWidget {
   TimeCardStatus status{sizeof(SyncWidget)};
