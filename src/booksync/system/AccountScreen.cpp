@@ -21,7 +21,7 @@ Rect choiceTargets[4];
 class ServiceChoiceActivity final : public Activity {
   ServiceChoice choice;
   Library& library;
-  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame presentation() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int titleTop() const {
     const auto f = presentation();
     return f.content().y + f.unit(26);

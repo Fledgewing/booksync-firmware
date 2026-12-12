@@ -33,7 +33,7 @@ class AccountFormActivity final : public Activity {
   bool shifted = false, symbols = false, expandedKeys = false;
   uint8_t control = 0;
   mutable char failureText_[64]{};
-  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame presentation() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Frame paragraphFrame() const {
     auto f = presentation();
     // Keep the approved paragraph measure on wider panels. Fields and controls
@@ -55,8 +55,11 @@ class AccountFormActivity final : public Activity {
   Rect keyboardBounds() const {
     const auto f = presentation();
     const int height = f.unit(expandedKeys ? 172 : 118);
+    // Button devices open the grid below the actions, but never into the
+    // footer now that content starts below the shared top gap.
+    const int footerTop = f.footer().y - height - f.unit(12);
     const int top =
-        f.touch ? f.footer().y - height - f.unit(12) : actionTop() + f.unit(2 * (f.textDevice ? 44 : 50) + 14 + 18);
+        f.touch ? footerTop : std::min(footerTop, actionTop() + f.unit(2 * (f.textDevice ? 44 : 50) + 14 + 18));
     return Rect{f.content().x, top, f.content().width, height};
   }
   Rect fieldBounds(uint8_t index) const {

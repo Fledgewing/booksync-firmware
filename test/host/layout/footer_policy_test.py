@@ -16,15 +16,16 @@ code=r'''
 #include <string>
 #include <vector>
 struct Rect { int x,y,width,height; };
-struct Frame { bool touch=false; Rect footer() const { return {0,0,480,50}; } int unit(int n) const { return n; } };
+struct Frame { bool touch=false, surface=false; Rect footer() const { return {0,0,480,50}; } int unit(int n) const { return n; } };
 struct GfxRenderer { void drawLine(int,int,int,int) const {} };
-enum class Type { Caption };
+enum class Type { Caption, CoverCaption };
 enum Key { STR_BACK, STR_SELECT, STR_HOME_PREV, STR_HOME_NEXT, STR_BOOKSYNC_FOOTER_HINT, STR_BOOKSYNC_FOOTER_BRAND };
 const char* tr(Key key) { static const char* labels[]={"Back","Select","Previous","Next","Tap a choice","BookSync"}; return labels[key]; }
 std::vector<std::string> painted;
-void text(const GfxRenderer&,const Frame&,Rect,const char* label,Type,bool centered=false) { if(*label) { assert(centered); painted.emplace_back(label); } }
+Type paintedType=Type::Caption;
+void text(const GfxRenderer&,const Frame&,Rect,const char* label,Type type,bool centered=false) { if(*label) { assert(centered); painted.emplace_back(label); paintedType=type; } }
 int roleFont(Type,const Frame&) { return 1; } int weight(Type) { return 1; }
-int textWidth(const GfxRenderer&,int,const char*,int,int) { return 50; }
+int textWidth(const GfxRenderer&,int,const char* label,int,int) { return 10*int(std::strlen(label)); }
 '''+production+r'''
 int main() {
  GfxRenderer renderer; Frame frame;
@@ -33,6 +34,14 @@ int main() {
   bool found=!painted.empty() && painted.front().find(label)!=std::string::npos;
   assert(found == !CROSSINK_APP_CAP_TOUCH);
  }
+ // A hint too wide for the native caption keeps every word on surfaces by
+ // using the compact caption face; it is never cut to an ellipsis.
+ frame.surface=true; painted.clear();
+ footer(renderer,frame,"","Back · Select · Previous · Next","BookSync · Series");
+ if(!CROSSINK_APP_CAP_TOUCH) assert(painted.size()==1 && painted[0]=="Back · Select · Previous · Next · BookSync · Series" && paintedType==Type::CoverCaption);
+ painted.clear(); footer(renderer,frame,"","Select",nullptr);
+ if(!CROSSINK_APP_CAP_TOUCH) assert(paintedType==Type::Caption);
+ frame.surface=false;
  painted.clear();footer(renderer,frame,"","Tap a choice",nullptr);
  assert(painted.empty() == bool(CROSSINK_APP_CAP_TOUCH));
  // The current native kit combines bezel hints. Touch pagination controls

@@ -143,7 +143,9 @@ class BookDetailActivity final : public Activity {
   CoverBitmap cover_{};
   CoverReference reference_{};
 #endif
-  P::Frame frame() const { return P::frame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS); }
+  P::Frame frame() const {
+    return P::screenFrame(renderer, CROSSINK_APP_CAP_TOUCH, CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS);
+  }
   const char* label(uint8_t i) const {
     const auto b = surface_->detailButton(i);
     if (b.action == DetailControl::Remove && surface_->scene() != DetailScene::Remove)

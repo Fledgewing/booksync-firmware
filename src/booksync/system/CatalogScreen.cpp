@@ -261,7 +261,9 @@ class CatalogActivity final : public Activity {
     const auto horizontal = [&](int value) {
       return catalogPixels(value) + extra * std::clamp(value - 16, 0, 448) / 448;
     };
-    return Rect{horizontal(x), catalogPixels(y), horizontal(x + width) - horizontal(x), catalogPixels(height)};
+    // Logical y is measured from the shared top gap, like every native screen.
+    return Rect{horizontal(x), presentation().area.y + catalogPixels(y), horizontal(x + width) - horizontal(x),
+                catalogPixels(height)};
   }
   bool catalogSymbol(uint32_t cp) const { return cp == 0x22ef || cp == 0x25cf || cp == 0x25d0 || cp == 0x25cb; }
   int catalogSymbolWidth(uint32_t cp, int pixels) const {
@@ -280,7 +282,7 @@ class CatalogActivity final : public Activity {
     return advance;
   }
   BookSyncPresentation::Frame presentation() const {
-    auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textOnly_);
+    auto f = BookSyncPresentation::screenFrame(renderer, mappedInput.hasTouch(), textOnly_);
     f.surface = true;
     f.footerPixels = 48;
     f.navigationFooter = catalog_ && (catalog_->catalogHasMore() || catalog_->catalogOffset());
@@ -310,9 +312,27 @@ class CatalogActivity final : public Activity {
     renderer.drawRoundedRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3,
                              catalogPixels(radius), true);
   }
+  // Dialogs centre on the whole panel: cancel the top gap catalogRect adds.
+  int catalogDialogTop(int height) const { return (800 - height) / 2 - BookSyncPresentation::kScreenTopGap; }
+  mutable bool countingFloorLines_ = false;
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
            bool black = true, bool measure = false, bool reinforce = false, bool monochromeMask = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
+    // Library captions and counts never drop below the shared e-ink floor,
+    // unless the larger face would wrap onto more lines than the slot was
+    // laid out for (compact two-line row metadata keeps its approved size).
+    constexpr int floorSize = BookSyncPresentation::kMinTextPixels;
+    bool raised = face == UI_10_FONT_ID && size < floorSize && !countingFloorLines_;
+    if (raised) {
+      const auto lineFor = [&](int s) { return (catalogPixels(s) * 13 + 9) / 10; };
+      const Rect open{r.x, r.y, r.width, 4 * r.height + 4 * lineFor(floorSize)};
+      countingFloorLines_ = true;
+      const int before = text(open, label, size, bold, align, face, black, true) / lineFor(size);
+      const int after = text(open, label, floorSize, bold, align, face, black, true) / lineFor(floorSize);
+      countingFloorLines_ = false;
+      raised = after <= before;
+    }
+    if (raised) size = floorSize;
     monochromeMask = monochromeMask || renderer.grayPlanesAreAbsolute();
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // Catalog/list body uses the native UI_10 face on every profile.
@@ -364,8 +384,12 @@ class CatalogActivity final : public Activity {
       // all its ink fits. Place that ink inside the slot rather than dropping
       // titles or letting ascenders escape the declared hit/layout rectangle.
       if (bottomOffset - topOffset > r.y + r.height - y) break;
-      const int baseline =
-          std::clamp(y + (line * 10 + pixels * 7 + 10) / 20, y - topOffset, r.y + r.height - bottomOffset);
+      // A raised caption fills its compact slot; keep one pixel for the
+      // scaled glyph ink, which can round one pixel below the font metrics.
+      // Same order as before: below the top bound, then capped at the bottom.
+      const int lowest = y - topOffset, highest = r.y + r.height - bottomOffset - int(raised);
+      const int natural = y + (line * 10 + pixels * 7 + 10) / 20;
+      const int baseline = natural < lowest ? lowest : std::min(natural, highest);
 #ifdef SIMULATOR
       // Audit the actual scaled glyphs/custom markers, not the fallback
       // font's logical ellipsis box (the marker is painted as three squares).
@@ -514,10 +538,13 @@ class CatalogActivity final : public Activity {
 #endif
     char back[64];
     std::snprintf(back, sizeof(back), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    // Same baseline at logical y=35: the 15px link and 23px title have
-    // different ascenders, rather than independently centering their ink.
-    text(Rect{h.x + f.unit(12), h.y + f.unit(20), f.unit(56), f.unit(26)}, back, 15);
-    text(Rect{h.x + f.unit(74), h.y + f.unit(12), h.width - f.unit(86), f.unit(38)}, title, 23, true);
+    // The bold native-size link shares the title row; the title starts after
+    // the measured link so translated Back labels never overlap it.
+    const auto link = f.backLink();
+    const int linkWidth = std::min(link.width, renderer.getTextWidth(UI_10_FONT_ID, back, EpdFontFamily::BOLD));
+    text(Rect{link.x, h.y + f.unit(12), link.width, f.unit(38)}, back, 19, true);
+    const int titleX = link.x + linkWidth + f.unit(BookSyncPresentation::kActionGap);
+    text(Rect{titleX, h.y + f.unit(12), h.x + h.width - f.unit(12) - titleX, f.unit(38)}, title, 23, true);
     renderer.drawLine(h.x, h.y + f.unit(54), h.x + h.width - 1, h.y + f.unit(54));
   }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
@@ -806,13 +833,14 @@ class CatalogActivity final : public Activity {
     renderer.drawLine(bounds.x, bounds.y + f.unit(82), bounds.x + bounds.width, bounds.y + f.unit(82));
     kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(96), bounds.width - f.unit(32), f.unit(34)},
               tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
-    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(20)},
+    // Captions use the native UI face on surfaces; its line needs the taller box.
+    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(24)},
               tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
     int top = bounds.y + f.unit(160);
-    if (!result.count && !result.membershipComplete)
+    if (!result.count)
       kit::text(renderer, f, Rect{bounds.x + f.unit(16), top, bounds.width - f.unit(32), f.unit(48)},
-                tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
+                result.membershipComplete ? tr(STR_CATALOG_EMPTY) : tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
     const int cardWidth = bounds.width - f.unit(32), inner = cardWidth - f.unit(24), gap = f.unit(10);
     const int coverWidth = (inner - 3 * gap) / 4, coverHeight = coverWidth * 3 / 2;
     for (uint8_t group = 0; group < result.count && group < 2; ++group) {
@@ -944,22 +972,23 @@ class CatalogActivity final : public Activity {
     }
     const bool groups = panel == Panel::Groups, sources = panel == Panel::Sources;
     if (!sources) {
+      const char* filterLabel = groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER);
       auto filter = catalogRect(16, 70, groups ? 73 : 59, 46);
       filter.y = std::max(filter.y, headerBottom() + 2);
-      BookSyncPresentation::pill(renderer, presentation(), filter,
-                                 groups ? tr(STR_CATALOG_FILTER_ACTIVE) : tr(STR_CATALOG_FILTER),
-                                 catalogFocused(count));
+      filter.width = BookSyncPresentation::pillWidth(renderer, presentation(), filterLabel, filter.width);
+      BookSyncPresentation::pill(renderer, presentation(), filter, filterLabel, catalogFocused(count));
 #ifdef SIMULATOR
       recordCatalogControl(filter, catalogFocused(count) && !mappedInput.hasTouch());
 #endif
       hit(filter, count, 5);
       if (groups) {
+        const char* chipLabel = catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
+                                                                                : tr(STR_CATALOG_BY_SERIES_REMOVE);
         auto chip = catalogRect(99, 70, 103, 46);
         chip.y = filter.y;
-        BookSyncPresentation::pill(renderer, presentation(), chip,
-                                   catalog_->catalogRoot() == CatalogRoot::Authors ? tr(STR_CATALOG_BY_AUTHOR_REMOVE)
-                                                                                   : tr(STR_CATALOG_BY_SERIES_REMOVE),
-                                   catalogFocused(count * 2 + 3));
+        chip.x = std::max(chip.x, filter.x + filter.width + catalogPixels(10));
+        chip.width = BookSyncPresentation::pillWidth(renderer, presentation(), chipLabel, chip.width);
+        BookSyncPresentation::pill(renderer, presentation(), chip, chipLabel, catalogFocused(count * 2 + 3));
 #ifdef SIMULATOR
         recordCatalogControl(chip, catalogFocused(count * 2 + 3) && !mappedInput.hasTouch());
 #endif
@@ -1180,7 +1209,7 @@ class CatalogActivity final : public Activity {
     const auto& job = catalog_->catalogTransferValue();
     const bool choices = dialog == Dialog::Choices, offline = dialog == Dialog::Offline;
     const int height = catalogDialogHeight();
-    const int top = (800 - height) / 2;
+    const int top = catalogDialogTop(height);
     BookSyncPresentation::dimBackdrop(renderer, safe());
     const auto modal = catalogRect(24, top, 432, height);
     // CSS uses a 5px offset #999 shadow. Reuse the cover kit's ordered 1-bit
@@ -1704,7 +1733,7 @@ class CatalogActivity final : public Activity {
         renderer.setRenderMode(GfxRenderer::BW);
         paintFrame();
         const int height = catalogDialogHeight();
-        const auto modal = catalogRect(24, (800 - height) / 2, 432, height);
+        const auto modal = catalogRect(24, catalogDialogTop(height), 432, height);
         const int offset = catalogPixels(5);
         BookSyncPresentation::encodePlane(renderer, safe(), modal, mode == GfxRenderer::GRAYSCALE_MSB,
                                           Rect{modal.x + offset, modal.y + offset, modal.width, modal.height});

@@ -100,8 +100,9 @@ class ReminderSettingsActivity final : public Activity {
     return r;
   }
   Region safe() const {
+    // The legacy layout shares the BookSync top gap so Back clears the bezel.
     const auto r = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    return {r.x, r.y, r.width, r.height};
+    return {r.x, r.y + kit::kScreenTopGap, r.width, r.height - kit::kScreenTopGap};
   }
   Region row(unsigned i) const {
     if (compactSurface()) {
@@ -804,7 +805,7 @@ class ReminderSettingsActivity final : public Activity {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
-    renderer.drawText(UI_10_FONT_ID, r.x + 12, r.y + 8, tr(STR_BACK));
+    renderer.drawText(UI_10_FONT_ID, r.x + 12, r.y + 8, tr(STR_BACK), true, EpdFontFamily::BOLD);
     const auto& d = model.draft().draftMutation.fields;
     const bool interval = d.kind == ReminderKind::Interval;
     StrId title = StrId::STR_REMINDERS;

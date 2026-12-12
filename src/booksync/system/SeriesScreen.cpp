@@ -1492,16 +1492,19 @@ void drawSeriesHeaderStatus(GfxRenderer& renderer, int x, int y, int width, cons
   kit::Frame frame{Rect{x, y, width, 16}, false, false};
   frame.surface = true;
   char label[12];
+  // The 16 px status strip keeps the compact cover-caption face; surface
+  // captions elsewhere now use the native UI face, which would not fit here.
   if (status.timeKnown) {
     std::snprintf(label, sizeof(label), tr(STR_HOME_CLOCK_TIME_FORMAT), unsigned(status.hour), unsigned(status.minute));
-    kit::text(renderer, frame, Rect{x + frame.unit(14), y, frame.unit(60), frame.unit(16)}, label, kit::Type::Caption);
+    kit::text(renderer, frame, Rect{x + frame.unit(14), y, frame.unit(60), frame.unit(16)}, label,
+              kit::Type::CoverCaption);
   }
   if (status.batteryKnown) {
     std::snprintf(label, sizeof(label), tr(STR_SERIES_PERCENT_FORMAT), unsigned(status.percent));
     const int gx = x + width - frame.unit(22), gy = y + frame.unit(7);
-    const int labelWidth = renderer.getTextWidth(kit::widgetFont(kit::Type::Caption), label);
+    const int labelWidth = renderer.getTextWidth(kit::widgetFont(kit::Type::CoverCaption), label);
     kit::text(renderer, frame, Rect{gx - frame.unit(4) - labelWidth, y, labelWidth, frame.unit(16)}, label,
-              kit::Type::Caption);
+              kit::Type::CoverCaption);
     for (int row = 0; row < frame.unit(5); ++row)
       renderer.drawLine(gx + 2 - row / 2, gy + row, gx + frame.unit(8) - row / 2, gy + row);
   }
