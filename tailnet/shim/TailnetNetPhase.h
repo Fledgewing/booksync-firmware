@@ -31,6 +31,13 @@ bool tailnet_service_permitted(void);
 // Permitted and the job talks to the library server. Clock sync only needs
 // NTP: a tunnel started for it took the Pro's internal heap to 2 KB.
 bool tailnet_service_tunnel_wanted(void);
+// Named radio warm-up for a prepared, not yet activated owner: the driver's
+// once-per-boot control objects are created before C3 lends its framebuffer.
+// It never makes the service permitted; activation, release or reading ends it.
+// Returns the prepared lease it marked, or a zero epoch.
+tailnet_service_lease_t tailnet_service_begin_warmup(void);
+void tailnet_service_end_warmup(tailnet_service_lease_t lease);
+bool tailnet_service_warming(void);
 // Cancel blocking waits while retaining the lease and transport hold until clients drain.
 void tailnet_service_cancel_waits(tailnet_service_lease_t lease);
 bool tailnet_service_wait_permitted(void);

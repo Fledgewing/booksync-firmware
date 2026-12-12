@@ -11,10 +11,11 @@ code=r'''
 #define ARDUINO_ARCH_ESP32 1
 #define FREEINK_FB_PSRAM 0
 bool control=true, socketOk=true, hashOk=true, dma=false;
-unsigned radio=0, sockets=0, closes=0, freed=0;
+bool startOk=true, stopOk=true;
+unsigned radio=0, sockets=0, closes=0, freed=0, starts=0, stops=0;
 struct Control {bool begin(){return control;}} Network;
-struct Wifi {int status(){return 0;} bool mode(int){++radio;return true;} void begin(const char*,const char*){}} WiFi;
-constexpr int WL_CONNECTED=1,WIFI_STA=1,AF_INET=2,SOCK_STREAM=1,IPPROTO_TCP=6;
+constexpr int WL_CONNECTED=1,WIFI_OFF=0,WIFI_STA=1,AF_INET=2,SOCK_STREAM=1,IPPROTO_TCP=6;
+struct Wifi {int status(){return 0;} bool mode(int m){++radio;if(m==WIFI_STA){++starts;return startOk;}++stops;return stopOk;} void begin(const char*,const char*){}} WiFi;
 unsigned millis(){return 0;} void delay(unsigned){}
 void esp_fill_random(void*,size_t){}
 int lwip_socket(int,int,int){++sockets;return socketOk?3:-1;}
@@ -39,6 +40,12 @@ int main(){
  control=false;assert(!HalSyncNetwork::prepareControl());assert(sockets==1);
  control=true;socketOk=false;assert(!HalSyncNetwork::prepareControl());assert(closes==1&&freed==1);
  socketOk=true;hashOk=false;assert(!HalSyncNetwork::prepareControl());assert(closes==2&&freed==2&&radio==0);
+ // Radio controls: start then stop without joining; a refused start still
+ // stops and retries next session; a failed stop fails; once warm, no radio.
+ startOk=false;assert(HalSyncNetwork::warmRadioControls());assert(starts==1&&stops==1);
+ startOk=true;stopOk=false;assert(!HalSyncNetwork::warmRadioControls());assert(starts==2&&stops==2);
+ stopOk=true;assert(HalSyncNetwork::warmRadioControls());assert(starts==3&&stops==3);
+ assert(HalSyncNetwork::warmRadioControls());assert(starts==3&&stops==3&&radio==6);
 }
 '''
 with tempfile.TemporaryDirectory(prefix='network-control-warmup-') as temporary:
@@ -50,4 +57,21 @@ with tempfile.TemporaryDirectory(prefix='network-control-warmup-') as temporary:
     (path/'test.cpp').write_text(code)
     subprocess.run(['c++','-std=c++20','-I'+str(path),'-I'+str(root/'lib/hal'),str(path/'test.cpp'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
-print('Physical warm-up: DMA-capable bounded input, no radio, socket/hash failure cleanup PASS')
+network=(root/'src/booksync/system/NetworkPhase.cpp').read_text()
+park=network[network.index('bool park('):network.index('bool restore(')]
+# Driver controls outlive Wi-Fi OFF: create them before the framebuffer is lent,
+# through the lease's named warm-up path, and close that path straight after.
+assert park.index('tailnet_service_begin_warmup()') < park.index('HalSyncNetwork::warmRadioControls()') \
+    < park.index('tailnet_service_end_warmup(warmup)') < park.index('display.releaseNetworkBuffers()')
+# Permanent locks created on first use must not be created inside the lent
+# extent: control prep takes libstdc++'s shared_ptr count lock once, and the
+# sync TLS arena lock lives in static storage rather than a lazy std::mutex.
+control=(root/'lib/hal/HalSyncNetwork.h').read_text()
+prepare=control[control.index('inline bool prepareControl()'):control.index('inline bool warmRadioControls()')]
+assert 'std::make_shared' in prepare and 'const auto copy = shared;' in prepare
+assert park.index('HalSyncNetwork::prepareControl()') < park.index('display.releaseNetworkBuffers()')
+memory=(root/'src/booksync/system/Memory.cpp').read_text()
+assert 'xSemaphoreCreateMutexStatic' in memory and 'std::mutex arenaMutex' not in memory
+assert 'lock_guard<std::mutex> lock(arenaMutex)' not in memory
+print('Physical warm-up: DMA-capable bounded input, no radio in control prep, socket/hash failure cleanup, '
+      'one gated radio warm-up before the framebuffer loan PASS')

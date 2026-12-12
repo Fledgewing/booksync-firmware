@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #ifdef SIMULATOR
 #include <openssl/rand.h>
 #else
@@ -40,10 +41,36 @@ inline bool prepareControl() {
   hashed = hashed && mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
   hashed = hashed && mbedtls_sha256_finish(&state, digest) == 0;
   mbedtls_sha256_free(&state);
+  // Without native atomics, libstdc++ guards every shared_ptr count with one
+  // process-wide mutex that it allocates on first use and never frees. Take
+  // that first use here, not on a session's first shared_ptr copy.
+  {
+    const auto shared = std::make_shared<int>(0);
+    const auto copy = shared;
+    (void)copy;
+  }
   return closed && hashed;
 #else
   return true;
 #endif
+#endif
+}
+// C3 only: create the radio driver's once-per-boot control objects (newlib,
+// supplicant, event and PHY-calibration handles) by starting and stopping the
+// station without joining. They outlive Wi-Fi OFF, so the caller runs this
+// before lending a large buffer and holds a path that permits driver init.
+// Later calls do nothing. True only when the station is off again.
+inline bool warmRadioControls() {
+#if defined(SIMULATOR) || !defined(ARDUINO_ARCH_ESP32) || FREEINK_FB_PSRAM
+  return true;
+#else
+  static bool warmed = false;
+  if (warmed) return true;
+  const bool started = WiFi.mode(WIFI_STA);
+  // Stop even after a refused start: never leave a partial driver behind.
+  const bool stopped = WiFi.mode(WIFI_OFF);
+  warmed = started && stopped;
+  return stopped;
 #endif
 }
 inline bool connected() {

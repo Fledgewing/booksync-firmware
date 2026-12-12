@@ -54,6 +54,8 @@ constexpr int WL_CONNECTED=1,WIFI_STA=1;
 unsigned millis(){return 0;}void delay(unsigned){}
 void esp_fill_random(void*,size_t){}
 #include "HalSyncNetwork.h"
+// Return check: must run while the frame is still out and before the reserve.
+namespace LentRange {unsigned checks=0,forgets=0;bool verifyReturn(){assert(!frame&&!reserveHeld);++checks;return true;}void forget(){++forgets;}}
 struct RenderLock {};
 struct HalSpiBus {struct Lock {};};
 #define LOG_ERR(...) (++errors)
@@ -73,21 +75,29 @@ struct Renderer {bool bound=true;void detachFrameBufferBinding(){bound=false;}bo
 struct Activities {void parkNetworkCaches(){home=false;}void restoreNetworkCaches(){home=true;}void requestUpdate(){}} activityManager;
 void parkLocalLibrary(){library=false;}
 void restoreLocalLibrary(){library=memorySnapshot().internalLargest>=Admission::minimumLargest;}
+// The prepared lease's named warm-up window: opened once per park, always closed.
+struct tailnet_service_lease_t {uint32_t epoch;};
+unsigned warmups=0;bool warmupOpen=false;
+tailnet_service_lease_t tailnet_service_begin_warmup(){++warmups;warmupOpen=true;return {256};}
+void tailnet_service_end_warmup(tailnet_service_lease_t lease){assert(lease.epoch==256&&warmupOpen);warmupOpen=false;}
 '''
 code += method(hal, "bool HalDisplay::restoreNetworkBuffers(") + "\n"
 code += method(source, "bool park(void*)") + "\n" + method(source, "bool restore(void*)")
 code += r'''
-void reset(){assert(!reserveHeld);frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=errors=frameAllocations=0;identityWarm=denyReserve=false;blocks={100000,60000,20000,13000};}
+void reset(){assert(!reserveHeld);LentRange::checks=LentRange::forgets=0;frame=true;permanent=fragment=failControl=failRelease=false;home=library=true;renderer.bound=true;radioStarts=errors=frameAllocations=warmups=0;warmupOpen=false;identityWarm=denyReserve=false;blocks={100000,60000,20000,13000};}
 int main(){
  reset();assert(park(nullptr));assert(!frame&&!home&&!library&&!renderer.bound&&identityWarm);
+ assert(warmups==1&&!warmupOpen);
  assert(HalSyncNetwork::prepareControl());
  assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound);assert(radioStarts==0&&frameAllocations==1&&!reserveHeld);
- reset();failControl=true;assert(!park(nullptr));assert(frame&&home&&library);
+ assert(LentRange::checks==1&&LentRange::forgets==1);
+ reset();failControl=true;assert(!park(nullptr));assert(frame&&home&&library&&warmups==0);
  reset();failRelease=true;assert(!park(nullptr));assert(frame&&home&&library);
  // One 63,348-byte extent cannot supply both frame and foreground floor.
  reset();assert(park(nullptr));blocks={63348,13000,13000,13000};
  assert(!restore(nullptr));assert(!frame&&!home&&!library&&!renderer.bound&&!reserveHeld&&errors==0);
- blocks[0]=70516;assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound&&!reserveHeld);
+ assert(LentRange::forgets==0);
+ blocks[0]=70516;assert(restore(nullptr));assert(LentRange::forgets==1);assert(frame&&home&&library&&renderer.bound&&!reserveHeld);
  // Separate extents suffice: never wait for one frame+reserve-sized block.
  reset();assert(park(nullptr));blocks={59380,22000,13000,13000};
  assert(restore(nullptr));assert(frame&&home&&library&&renderer.bound&&!reserveHeld&&errors==0);

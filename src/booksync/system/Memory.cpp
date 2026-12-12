@@ -9,6 +9,7 @@
 #include <cstring>
 #if defined(ARDUINO_ARCH_ESP32) && defined(FREEINK_NET_WOLFSSL) && !defined(SIMULATOR)
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <wolfssl/wolfcrypt/memory.h>
 #include <wolfssl/wolfcrypt/settings.h>
@@ -70,7 +71,24 @@ DataBuffer allocateData(size_t bytes) {
 }
 #if BOOKSYNC_TLS_ALLOCATOR
 namespace {
-std::mutex arenaMutex;
+// A global std::mutex creates its FreeRTOS semaphore on the heap at its first
+// lock (ESP-IDF pthread_mutex_init_if_static). On C3 that first lock is
+// reserveSyncTls(), after the framebuffer is lent, so the ~100-byte lock pair
+// outlived Wi-Fi OFF inside the lent extent and split the returning
+// framebuffer's block. Static storage keeps the arena lock off the heap.
+class ArenaMutex {
+ public:
+  ArenaMutex() : handle(xSemaphoreCreateMutexStatic(&storage)) {}
+  ArenaMutex(const ArenaMutex&) = delete;
+  ArenaMutex& operator=(const ArenaMutex&) = delete;
+  void lock() { xSemaphoreTake(handle, portMAX_DELAY); }
+  void unlock() { xSemaphoreGive(handle); }
+
+ private:
+  StaticSemaphore_t storage{};
+  SemaphoreHandle_t handle;
+};
+ArenaMutex arenaMutex;
 memory::FixedArena tlsArena;
 DataBuffer tlsBacking;
 TaskHandle_t tlsOwner = nullptr;
@@ -78,7 +96,7 @@ bool earlyTls = false;
 void* tlsAllocate(size_t bytes) {
   if (!bytes) return nullptr;
   {
-    std::lock_guard<std::mutex> lock(arenaMutex);
+    std::lock_guard<ArenaMutex> lock(arenaMutex);
     if (tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle()) {
       if (void* result = tlsArena.allocate(bytes)) return result;
 #if !FREEINK_FB_PSRAM
@@ -94,7 +112,7 @@ void* tlsAllocate(size_t bytes) {
   // spill never touches internal RAM; tlsFree releases it by ownership.
   bool spill = false;
   {
-    std::lock_guard<std::mutex> lock(arenaMutex);
+    std::lock_guard<ArenaMutex> lock(arenaMutex);
     spill = tlsOwner && tlsOwner == xTaskGetCurrentTaskHandle();
   }
   if (spill) {
@@ -131,7 +149,7 @@ void* tlsAllocate(size_t bytes) {
 }
 void tlsFree(void* pointer) {
   {
-    std::lock_guard<std::mutex> lock(arenaMutex);
+    std::lock_guard<ArenaMutex> lock(arenaMutex);
     if (tlsArena.owns(pointer)) {
       tlsArena.release(pointer);
       return;  // Pointer ownership permits deferred cleanup from another task.
@@ -149,7 +167,7 @@ void* tlsReallocate(void* pointer, size_t bytes) {
   if (pointer) {
     size_t oldSize;
     {
-      std::lock_guard<std::mutex> lock(arenaMutex);
+      std::lock_guard<ArenaMutex> lock(arenaMutex);
       oldSize = tlsArena.owns(pointer) ? tlsArena.size(pointer) : heap_caps_get_allocated_size(pointer);
     }
     std::memcpy(replacement.get(), pointer, bytes < oldSize ? bytes : oldSize);
@@ -175,7 +193,7 @@ bool installNetworkMemory() {
 bool reserveSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
   if (!installNetworkMemory()) return false;
-  std::lock_guard<std::mutex> lock(arenaMutex);
+  std::lock_guard<ArenaMutex> lock(arenaMutex);
   if (tlsBacking && earlyTls && !tlsArena.inUse()) {
     earlyTls = false;
     tlsOwner = xTaskGetCurrentTaskHandle();
@@ -213,7 +231,7 @@ bool reserveSyncTlsEarly() {
 #else
   if (!reserveSyncTls()) return false;
 #if BOOKSYNC_TLS_ALLOCATOR
-  std::lock_guard<std::mutex> lock(arenaMutex);
+  std::lock_guard<ArenaMutex> lock(arenaMutex);
   tlsOwner = nullptr;
   earlyTls = true;
 #endif
@@ -222,7 +240,7 @@ bool reserveSyncTlsEarly() {
 }
 bool releaseSyncTls() {
 #if BOOKSYNC_TLS_ALLOCATOR
-  std::lock_guard<std::mutex> lock(arenaMutex);
+  std::lock_guard<ArenaMutex> lock(arenaMutex);
   tlsOwner = nullptr;
   earlyTls = false;
   if (tlsArena.inUse()) {

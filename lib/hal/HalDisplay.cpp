@@ -5,6 +5,7 @@
 #include <XteinkDetect.h>
 
 #include "HalSpiBus.h"
+#include "LentRange.h"
 
 namespace {
 // Some SDK revisions omit the optional Quick Resume baseline restore API.
@@ -308,6 +309,10 @@ bool HalDisplay::releaseNetworkBuffers() {
     return false;
   }
   einkDisplay.waitRefreshComplete();
+#if !FREEINK_FB_PSRAM
+  // Remember the extent so its return can prove nothing outlived the session.
+  LentRange::lend(einkDisplay.getFrameBuffer(), einkDisplay.getBufferSize());
+#endif
   einkDisplay.releaseBuffers();
   return einkDisplay.getFrameBuffer() == nullptr;
 #else
@@ -319,6 +324,11 @@ bool HalDisplay::restoreNetworkBuffers(size_t reserveInternalBytes, bool* deferr
 #ifndef SIMULATOR
   HalSpiBus::Lock spiLock;
 #if !FREEINK_FB_PSRAM
+  // Every network-session owner has freed or was created before the lend:
+  // the freed framebuffer extent must still be one free block. Checked before
+  // the temporary reserve below can take part of it. A survivor is logged by
+  // address and size; the frame is still restored.
+  if (!einkDisplay.getFrameBuffer()) (void)LentRange::verifyReturn();
   HeapByteBuffer reserve;
   if (!einkDisplay.getFrameBuffer() && reserveInternalBytes) {
     // A heap reservation proves two separate extents can coexist. Requiring
@@ -342,7 +352,9 @@ bool HalDisplay::restoreNetworkBuffers(size_t reserveInternalBytes, bool* deferr
 #else
   (void)reserveInternalBytes;
 #endif
-  return einkDisplay.reallocBuffers();
+  const bool restored = einkDisplay.reallocBuffers();
+  if (restored) LentRange::forget();
+  return restored;
 #else
   (void)reserveInternalBytes;
   clearScreen();
