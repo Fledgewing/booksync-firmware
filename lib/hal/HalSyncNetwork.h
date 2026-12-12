@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #ifdef SIMULATOR
 #include <openssl/rand.h>
 #else
@@ -40,6 +41,14 @@ inline bool prepareControl() {
   hashed = hashed && mbedtls_sha256_update(&state, block, sizeof(block)) == 0;
   hashed = hashed && mbedtls_sha256_finish(&state, digest) == 0;
   mbedtls_sha256_free(&state);
+  // Without native atomics, libstdc++ guards every shared_ptr count with one
+  // process-wide mutex that it allocates on first use and never frees. Take
+  // that first use here, not on a session's first shared_ptr copy.
+  {
+    const auto shared = std::make_shared<int>(0);
+    const auto copy = shared;
+    (void)copy;
+  }
   return closed && hashed;
 #else
   return true;

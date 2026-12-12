@@ -63,5 +63,15 @@ park=network[network.index('bool park('):network.index('bool restore(')]
 # through the lease's named warm-up path, and close that path straight after.
 assert park.index('tailnet_service_begin_warmup()') < park.index('HalSyncNetwork::warmRadioControls()') \
     < park.index('tailnet_service_end_warmup(warmup)') < park.index('display.releaseNetworkBuffers()')
+# Permanent locks created on first use must not be created inside the lent
+# extent: control prep takes libstdc++'s shared_ptr count lock once, and the
+# sync TLS arena lock lives in static storage rather than a lazy std::mutex.
+control=(root/'lib/hal/HalSyncNetwork.h').read_text()
+prepare=control[control.index('inline bool prepareControl()'):control.index('inline bool warmRadioControls()')]
+assert 'std::make_shared' in prepare and 'const auto copy = shared;' in prepare
+assert park.index('HalSyncNetwork::prepareControl()') < park.index('display.releaseNetworkBuffers()')
+memory=(root/'src/booksync/system/Memory.cpp').read_text()
+assert 'xSemaphoreCreateMutexStatic' in memory and 'std::mutex arenaMutex' not in memory
+assert 'lock_guard<std::mutex> lock(arenaMutex)' not in memory
 print('Physical warm-up: DMA-capable bounded input, no radio in control prep, socket/hash failure cleanup, '
       'one gated radio warm-up before the framebuffer loan PASS')
