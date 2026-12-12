@@ -581,7 +581,11 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   char hint[128];
   std::snprintf(hint, sizeof(hint), "%s · %s", leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT),
                 trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND));
-  text(r, f, Rect{b.x + 12, b.y, b.width - 24, b.height}, hint, Type::Caption, true);
+  const Rect line{b.x + 12, b.y, b.width - 24, b.height};
+  // A long button hint keeps every word: it falls back to the compact
+  // caption face rather than losing its tail to an ellipsis.
+  const bool fits = textWidth(r, roleFont(Type::Caption, f), hint, weight(Type::Caption), 0) <= line.width;
+  text(r, f, line, hint, fits || !f.surface ? Type::Caption : Type::CoverCaption, true);
 }
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {
   TouchActionButtons::Layout layout;

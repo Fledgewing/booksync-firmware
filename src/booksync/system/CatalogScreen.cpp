@@ -312,12 +312,27 @@ class CatalogActivity final : public Activity {
     renderer.drawRoundedRect(r.x - inset, r.y - inset, r.width + inset * 2, r.height + inset * 2, textOnly_ ? 2 : 3,
                              catalogPixels(radius), true);
   }
+  // Dialogs centre on the whole panel: cancel the top gap catalogRect adds.
+  int catalogDialogTop(int height) const { return (800 - height) / 2 - BookSyncPresentation::kScreenTopGap; }
+  mutable bool countingFloorLines_ = false;
   int text(Rect r, const char* label, int size = 18, bool bold = false, int align = 0, int face = UI_10_FONT_ID,
            bool black = true, bool measure = false, bool reinforce = false, bool monochromeMask = false) const {
     if (!label || !*label || r.width <= 0 || r.height <= 0) return 0;
-    // Library captions and counts never drop below the shared e-ink floor.
-    const bool raised = face == UI_10_FONT_ID && size < BookSyncPresentation::kMinTextPixels;
-    if (raised) size = BookSyncPresentation::kMinTextPixels;
+    // Library captions and counts never drop below the shared e-ink floor,
+    // unless the larger face would wrap onto more lines than the slot was
+    // laid out for (compact two-line row metadata keeps its approved size).
+    constexpr int floorSize = BookSyncPresentation::kMinTextPixels;
+    bool raised = face == UI_10_FONT_ID && size < floorSize && !countingFloorLines_;
+    if (raised) {
+      const auto lineFor = [&](int s) { return (catalogPixels(s) * 13 + 9) / 10; };
+      const Rect open{r.x, r.y, r.width, 4 * r.height + 4 * lineFor(floorSize)};
+      countingFloorLines_ = true;
+      const int before = text(open, label, size, bold, align, face, black, true) / lineFor(size);
+      const int after = text(open, label, floorSize, bold, align, face, black, true) / lineFor(floorSize);
+      countingFloorLines_ = false;
+      raised = after <= before;
+    }
+    if (raised) size = floorSize;
     monochromeMask = monochromeMask || renderer.grayPlanesAreAbsolute();
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     // Catalog/list body uses the native UI_10 face on every profile.
@@ -1194,7 +1209,7 @@ class CatalogActivity final : public Activity {
     const auto& job = catalog_->catalogTransferValue();
     const bool choices = dialog == Dialog::Choices, offline = dialog == Dialog::Offline;
     const int height = catalogDialogHeight();
-    const int top = (800 - height) / 2;
+    const int top = catalogDialogTop(height);
     BookSyncPresentation::dimBackdrop(renderer, safe());
     const auto modal = catalogRect(24, top, 432, height);
     // CSS uses a 5px offset #999 shadow. Reuse the cover kit's ordered 1-bit
@@ -1718,7 +1733,7 @@ class CatalogActivity final : public Activity {
         renderer.setRenderMode(GfxRenderer::BW);
         paintFrame();
         const int height = catalogDialogHeight();
-        const auto modal = catalogRect(24, (800 - height) / 2, 432, height);
+        const auto modal = catalogRect(24, catalogDialogTop(height), 432, height);
         const int offset = catalogPixels(5);
         BookSyncPresentation::encodePlane(renderer, safe(), modal, mode == GfxRenderer::GRAYSCALE_MSB,
                                           Rect{modal.x + offset, modal.y + offset, modal.width, modal.height});
