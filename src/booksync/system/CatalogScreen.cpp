@@ -371,9 +371,10 @@ class CatalogActivity final : public Activity {
       if (bottomOffset - topOffset > r.y + r.height - y) break;
       // A raised caption fills its compact slot; keep one pixel for the
       // scaled glyph ink, which can round one pixel below the font metrics.
-      const int lowest = y - topOffset;
-      const int highest = std::max(lowest, r.y + r.height - bottomOffset - int(raised));
-      const int baseline = std::clamp(y + (line * 10 + pixels * 7 + 10) / 20, lowest, highest);
+      // Same order as before: below the top bound, then capped at the bottom.
+      const int lowest = y - topOffset, highest = r.y + r.height - bottomOffset - int(raised);
+      const int natural = y + (line * 10 + pixels * 7 + 10) / 20;
+      const int baseline = natural < lowest ? lowest : std::min(natural, highest);
 #ifdef SIMULATOR
       // Audit the actual scaled glyphs/custom markers, not the fallback
       // font's logical ellipsis box (the marker is painted as three squares).
