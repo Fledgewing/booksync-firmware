@@ -18,6 +18,8 @@
 
 - Sync over Tailscale on the X4 Pro no longer drops the WireGuard handshake when the relay queue fills at start-up (the cause of "Host is unreachable" after upgrading from 0.11). A failed sync now says why: "Couldn't reach your server over Tailscale", "Couldn't connect to Wi-Fi" or "Sync stopped before it finished", instead of ending silently. Setting the clock no longer starts Tailscale, which had left too little memory for the next Wi-Fi scan.
 
+- Upgrading from 0.11.4 (build 1166) keeps saved Wi-Fi: a saved network whose password is not plain text, or a saved network 0.11 could no longer read, no longer makes 0.12 drop every saved network. Readers already on an earlier 0.12 build recover their Wi-Fi on the next boot, and the 0.11 files are never changed.
+
 - On the X4 Pro, a library refresh whose secure connection needs more than its reserved 64 KiB now borrows spare PSRAM instead of stopping with a memory error. The X3 keeps its strict reserve.
 
 - Preserve the cached server route and NVS spare pages when adapting a Pro snapshot for X3 emulator qualification, without changing the retained identity.

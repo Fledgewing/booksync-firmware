@@ -1631,12 +1631,64 @@ def seed_tour_book(args):
     )
 
 
-# Friends upgrade from the stable 0.11.4 X4 firmware (build 1142), never an
-# older pre-release: its saved login, Wi-Fi and library are the real start.
+# Friends upgrade from the last 0.11.4 X4 firmware (build 1166, Orbify
+# test/011-all), never an older pre-release: its saved login, Wi-Fi and
+# library are the real start. 1166 writes validated octet Wi-Fi passwords
+# (Orbify 0091) and retains unreadable profiles (0092); 1142 wrote neither.
 OLD_FIRMWARE = {
-    "x4pro": "dl/xteink-1142/pro/firmware-x4-pro-v2.0.0.1142-bookorbit.1.bin",
-    "x3": "dl/xteink-1142/default/firmware-x3-x4-v2.0.0.1142-bookorbit.1.bin",
+    "x4pro": "dl/xteink-1166/pro/firmware-x4-pro-v2.0.0.1166-bookorbit.1.bin",
+    "x3": "dl/xteink-1166/default/firmware-x3-x4-v2.0.0.1166-bookorbit.1.bin",
 }
+
+# Saved networks exactly as build 1166's own WifiCredentialStore wrote them,
+# keyed to eink-qemu's default station MAC (test/fixtures/upgrade-011/
+# generate.py): a validated CPV1 octet password (Orbify 0091), a retained
+# unreadable profile (0092, not seeded; see saved_011_rows) and the open
+# emulated AP. 1166 loads its Wi-Fi
+# store only on demand, so a 15 s old boot never rewrites a seeded file
+# itself. Names and values are synthetic.
+SAVED_011_WIFI = "test/fixtures/upgrade-011/emulator/.crosspoint/wifi.json"
+
+
+def wifi_image(args):
+    return str(args.state / args.device / "sd.img") + "@@1048576"
+
+
+def saved_011_rows():
+    """The 1166-written rows, without the profile 0.11 itself could not read:
+    0.12 truthfully logs that one as unreadable, which this gate fails as a
+    credential read error. Host tests cover keeping it (CredentialsTest,
+    ActivationTest Saved1166*)."""
+    rows = json.loads((ROOT / SAVED_011_WIFI).read_text())["credentials"]
+    return [row for row in rows if row["password_obf"] != "not-base64!"]
+
+
+def seed_011_saved_networks(args):
+    """Prepend the 1166-written rows to the copy's saved networks; the open
+    emulated AP stays the last connected network. Disposable copies only."""
+    r.require_disposable_state(args)
+    image = wifi_image(args)
+    settings = json.loads(quiet(["mtype", "-i", image, "::/.crosspoint/wifi.json"]))
+    names = {row.get("ssid") for row in settings["credentials"]}
+    settings["credentials"] = [
+        row for row in saved_011_rows() if row["ssid"] not in names
+    ] + settings["credentials"]
+    folder = args.state / "wifi-011"
+    folder.mkdir(exist_ok=True, mode=0o700)
+    path = folder / "wifi.json"
+    path.write_text(json.dumps(settings, separators=(",", ":")))
+    quiet(["mcopy", "-o", "-i", image, path, "::/.crosspoint/wifi.json"])
+    path.unlink()
+
+
+def written_by_011(args):
+    """After the old boot the 1166-written rows are still on the card exactly,
+    so 0.12 imports what 0.11 saved. Compares values, never reports them."""
+    rows = json.loads(
+        quiet(["mtype", "-i", wifi_image(args), "::/.crosspoint/wifi.json"])
+    ).get("credentials", [])
+    saved = [row for row in saved_011_rows() if row["ssid"] != "PICSimLabWifi"]
+    return all(row in rows for row in saved) and all("password" not in row for row in rows)
 
 
 def signed_in_after_upgrade(log, outcome):
@@ -1759,7 +1811,7 @@ def run_all(ns, output, states):
         try:
             if scenario == "upgrade-sync":
                 # Synthetic loopback account (never the user's server): sign in
-                # on 0.11 build 1142, lose the joinable Wi-Fi, upgrade, sync.
+                # on 0.11 build 1166, lose the joinable Wi-Fi, upgrade, sync.
                 fresh(state, device)
                 args = arguments(state, device, output, binary, True, ns.timeout)
                 args.trace = ns.trace
@@ -1838,6 +1890,8 @@ def run_all(ns, output, states):
                     args.test_port = proxy.server_address[1]
                 if scenario in ("upgrade", "full-refresh"):
                     adaptation = r.provision_emulator_wifi(args)
+                if scenario == "upgrade":
+                    seed_011_saved_networks(args)
                 if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
                     args.partitions = old.with_suffix(".parttable")
                     old_result = drive(
@@ -1848,6 +1902,8 @@ def run_all(ns, output, states):
                         # Retain its receipts and stop before launching more work
                         # with the shared identity.
                         raise InterruptedBaseline(old_result)
+                    if scenario == "upgrade":
+                        adaptation["savedNetworksWrittenBy011"] = written_by_011(args)
                     args.partitions = binary.parent / "partitions.bin"
                 if scenario == "upgrade":
                     result = drive(args, binary, scenario, ["wait:5"], True)
@@ -1855,6 +1911,8 @@ def run_all(ns, output, states):
                     log = (output / scenario / "firmware.log").read_text()
                     result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
                     result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
+                    if not adaptation.get("savedNetworksWrittenBy011"):
+                        result["reasons"].append("011-saved-networks-not-seeded")
                     result["oldBootOk"] = old_result["ok"]
                     # A real reader restarts. The second app boot reads only the
                     # frozen copy; it must stay signed in (a device came up signed
@@ -1872,9 +1930,12 @@ def run_all(ns, output, states):
                     }
                     if signed and "wireguard-ready" not in events:
                         result["reasons"].append("retained-connectivity-not-proven")
+                    # The saved 0.11 network itself must join, on every model.
+                    if not events & {"wifi-associated", "wifi-joined", "wifi-ip-ready"}:
+                        result["reasons"].append("retained-wifi-not-connected")
                     if device == "x3" and proxy:
                         result["baseline"] = (
-                            "synthetic-0.11.4-build-1142-10020-books-no-tailnet"
+                            "synthetic-0.11.4-build-1166-10020-books-no-tailnet"
                         )
                         with proxy.state.lock:
                             guest_success = any(
