@@ -148,6 +148,30 @@ def run_op(session, output, op, results):
                 return 'seen'
             session.command('do', 'wait:5')
         return 'absent'
+    if kind == 'library-page':
+        # Synthetic copies keep different Home pager positions: page by OCR.
+        go_home(session)
+        nav = json.loads((ROOT / 'tools/emu012-data' / (session.args.device + '.json')).read_text())
+        for _ in range(20):
+            text, _ = m.capture_text(session, 'switch-library-page')
+            if re.search(r'(?m)^Library\s*$', text):
+                return 'library-page'
+            session.command('do', *nav['library_page'])
+        return 'error: library-page-unavailable'
+    if kind == 'expect':
+        # Assert the screen before timing the next step; optionally clear the
+        # one-time welcome card that precedes the catalog on fresh copies.
+        for _ in range(op.get('tries', 4)):
+            text, shot = m.capture_text(session, op['name'])
+            if re.search(op['re'], text, re.I | re.S):
+                shutil.copyfile(shot, output / (op['name'] + '.png'))
+                return 'match'
+            if op.get('welcome') and re.search(r'A familiar place for your books|Use saved books', text, re.I):
+                session.command('do', *op['welcome'])
+                continue
+            session.command('do', 'wait:2')
+        shutil.copyfile(shot, output / (op['name'] + '.png'))
+        return 'error: unexpected screen'
     if kind == 'heap':
         return session.command('do', 'heap:' + op['name'])[-1000:]
     raise ValueError('unknown-op')
