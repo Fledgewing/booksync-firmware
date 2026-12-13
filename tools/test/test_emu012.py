@@ -202,6 +202,18 @@ class AdapterTests(unittest.TestCase):
                           self.assertRaisesRegex(ValueError, "^owned synthetic state required$")):
                         m.synthetic_copy_port(state, "x4pro")
 
+    def test_ensure_home_accepts_home_parked_behind_a_running_sync(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        commands = []
+        session = SimpleNamespace(args=SimpleNamespace(device="x4pro"), log=lambda: "",
+                                  command=lambda *a: commands.append(a) or "")
+        home = "16:03 80%\nSyncing library...\nCards return when sync ends\nHome  Library  Settings"
+        with patch.object(m, "capture_text", return_value=(home, Path("unused"))), \
+                patch.object(m.r.shutil, "copyfile"):
+            m.ensure_home(session, Path("unused"))
+        self.assertEqual(commands, [("do", "heap:screen-home")])
+
     def test_loaded_tour_never_taps_a_row_while_its_list_is_loading(self):
         from types import SimpleNamespace
         from unittest.mock import patch

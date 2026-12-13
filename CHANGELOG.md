@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- Going from the Library back to Home after a Full refresh no longer takes 15 to 30 seconds on the X3, X4 and X4 Pro. After a new catalog landed, Home counted which saved books are on the card by reopening the catalog index and data files for every book, tens of thousands of card operations on the screen's own loop. It now keeps those files open for each short batch of books and closes them before handling the next button press.
+
 - Screens no longer freeze for about six seconds when a sync starts (at boot, every 15 minutes, or from Sync now). Opening the reading history used to check every one of its 782 possible file slots on the SD card, about 4,000 card lookups, while Home and every screen change waited for the card. It now reads the folder once and checks only the slots that exist. The battery history does the same.
 
 - On the X4 Pro, Settings, its pages and the Home gesture return to the Home already on screen instead of rebuilding it, and library lists with placeholder covers use the fast black-and-white refresh instead of a slow grey one that also forced a full-screen flash on the next screen.

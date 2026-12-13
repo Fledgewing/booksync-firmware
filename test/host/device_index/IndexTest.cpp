@@ -1816,6 +1816,74 @@ TEST_F(IndexTest, LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwne
   publishAccountView({});
 }
 
+// The linked ("On card") count walks every saved row on the UI loop after a
+// catalog lands. Re-opening the index and pack for each row held Home/Library
+// for ~200 ms per 16 rows on device (20+ s for a full catalog after Full
+// refresh). One slice must reuse one reader, not open files per row.
+TEST_F(IndexTest, LibraryLinkedCountReusesOneReaderPerSlice) {
+  leaveLocalLibrary();
+  constexpr DeliveryTicket owner{9, 7};
+  constexpr ScopeView scope{"linked-server", "linked-account"};
+  constexpr unsigned Rows = 96;
+  ProjectionStore store(owner.owner, owner.epoch, scope);
+  ASSERT_TRUE(store.begin());
+  for (unsigned i = 0; i < Rows; ++i) {
+    CatalogRow catalog;
+    std::snprintf(catalog.alias.data(), catalog.alias.size(), "%u", 100 + i);
+    std::snprintf(catalog.title.data(), catalog.title.size(), "Synthetic row %u", i);
+    IndexRecord remote;
+    remote.title = catalog.title;
+    if (i % 3 == 0) {
+      // Every third row is linked; only every sixth file is still on the card.
+      std::snprintf(remote.path.data(), remote.path.size(), "/linked/%u.epub", i);
+      remote.source.book.bytes[0] = uint8_t(i + 1);
+      remote.source.edition.bytes[0] = 2;
+      remote.source.revision.bytes[0] = 3;
+      if (i % 6 == 0) card.files[remote.path.data()] = "book";
+    }
+    ASSERT_TRUE(store.append(catalog, remote));
+  }
+  ASSERT_TRUE(store.commit());
+  AccountView account;
+  account.ticket = owner;
+  account.service = account.selectedService = 1;
+  account.available = account.syncReady = true;
+  publishAccountView(account);
+  publishSyncCatalog(scope, owner, true);
+  auto& library = offlineLibrary();
+  card.recordEvents = false;
+  const auto settle = [&] {
+    unsigned calls = 0;
+    while ((library.catalogSummary().linked.availability != Availability::Ready ||
+            library.catalogPreparation().preparingCatalog) &&
+           calls < 4 * Rows) {
+      workLocalLibrary();
+      ++calls;
+    }
+    return calls;
+  };
+  // The first entry builds and persists the author/series directory (S3/host).
+  // A re-entry restores it, which cannot prove which files are still on the
+  // card, so the Library walks the saved rows itself: the post-refresh path.
+  enterLocalLibrary();
+  settle();
+  leaveLocalLibrary();
+  enterLocalLibrary();
+  const auto opens = card.opens;
+  const unsigned calls = settle();
+  const auto opened = card.opens - opens;
+  card.recordEvents = true;
+  const auto summary = library.catalogSummary();
+  ASSERT_EQ(summary.linked.availability, Availability::Ready);
+  EXPECT_EQ(summary.linked.value, Rows / 6);
+  // Base: two opens (index + pack) for every row. Now: at most one index and
+  // one pack reader per slice, plus the Library's own per-call work.
+  EXPECT_LT(opened, Rows) << "calls=" << calls;
+  EXPECT_LE(opened, 3u * calls) << "calls=" << calls;
+  leaveLocalLibrary();
+  publishAccountView({});
+}
+
 TEST_F(IndexTest, LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens) {
   leaveLocalLibrary();
   publishAccountView({});

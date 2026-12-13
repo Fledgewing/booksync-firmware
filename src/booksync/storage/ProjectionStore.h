@@ -20,6 +20,7 @@ class ProjectionStore {
   ProjectionStore& operator=(const ProjectionStore&) = delete;
   // Opt-in worker read lease; no UI owner retains an SD handle.
   bool retainReads(bool enabled = true);
+  bool readsRetained() const { return retainReads_; }
   bool recover();
   bool matches(DeliveryTicket ticket) const;
   bool accepts(ScopeView scope) const;
