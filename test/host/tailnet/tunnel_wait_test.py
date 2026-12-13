@@ -21,8 +21,7 @@ void vTaskDelay(uint32_t ms) { now+=ms; if(now>=cancelAt) permitted=false; }
 bool tailnet_service_wait_permitted() { return permitted; }
 bool tailnet_ml_tunnel_up(void*,uint32_t) { return now>=handshakeAt; }
 void tailnet_ml_request_handshake(void*,uint32_t) { ++requests; }
-uint32_t tailnet_ml_peer_quiet_ms(void*,uint32_t) { return 0; }
-void tailnet_ml_reprove_session(void*,uint32_t) { assert(false); }
+uint32_t tailnet_ml_peer_quiet_ms(void*,uint32_t,bool reprove) { assert(!reprove); return 0; }
 uint32_t sessionLeft() { return tailnet::remaining(0,now); }
 '''+source[a:b]+r'''
 int main() {

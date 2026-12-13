@@ -104,21 +104,17 @@ static void tailnet_peer_reprove(struct wireguard_peer *peer) {
     }
 }
 
-uint32_t wireguardif_peer_quiet_ms(struct netif *netif, u8_t peer_index) {
+/* Milliseconds since the peer last proved our session (see above); with
+ * `reprove`, also ask it to prove the session again. One entry point keeps
+ * the C3 image small. */
+uint32_t wireguardif_peer_quiet_ms(struct netif *netif, u8_t peer_index, bool reprove) {
     struct wireguard_peer *peer;
     if (!netif || !netif->state || wireguardif_lookup_peer(netif, peer_index, &peer) != ERR_OK) return UINT32_MAX;
     wg_state_lock();
     uint32_t quiet = tailnet_peer_quiet(peer, wireguard_sys_now());
+    if (reprove) tailnet_peer_reprove(peer);
     wg_state_unlock();
     return quiet;
-}
-
-void wireguardif_peer_reprove(struct netif *netif, u8_t peer_index) {
-    struct wireguard_peer *peer;
-    if (!netif || !netif->state || wireguardif_lookup_peer(netif, peer_index, &peer) != ERR_OK) return;
-    wg_state_lock();
-    tailnet_peer_reprove(peer);
-    wg_state_unlock();
 }
 """
     output.parent.mkdir(parents=True, exist_ok=True)

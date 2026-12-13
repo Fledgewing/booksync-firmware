@@ -41,10 +41,12 @@ void vTaskDelay(uint32_t ms) {
 }
 bool tailnet_service_wait_permitted() { return permitted; }
 bool tailnet_ml_tunnel_up(void*, uint32_t) { return true; }
-uint32_t tailnet_ml_peer_quiet_ms(void*, uint32_t) { return now - proofAt; }
-void tailnet_ml_reprove_session(void*, uint32_t) {
-  ++reproves;
-  if (answers && answerAt == UINT32_MAX) answerAt = now + rtt;
+uint32_t tailnet_ml_peer_quiet_ms(void*, uint32_t, bool reprove) {
+  if (reprove) {
+    ++reproves;
+    if (answers && answerAt == UINT32_MAX) answerAt = now + rtt;
+  }
+  return now - proofAt;
 }
 void tailnet_ml_request_handshake(void*, uint32_t) { ++requests; }  // wg_mgr: no-op while up
 uint32_t sessionLeft() { return tailnet::remaining(0, now); }

@@ -35,8 +35,7 @@ void tailnet_ml_relay_codes(const microlink_t* ml, uint32_t vpn_ip, char* home, 
 void tailnet_ml_set_forced_region(microlink_t* ml, uint16_t region);
 void tailnet_ml_request_handshake(microlink_t* ml, uint32_t vpn_ip);
 bool tailnet_ml_tunnel_up(microlink_t* ml, uint32_t vpn_ip);
-uint32_t tailnet_ml_peer_quiet_ms(const microlink_t* ml, uint32_t vpn_ip);
-void tailnet_ml_reprove_session(microlink_t* ml, uint32_t vpn_ip);
+uint32_t tailnet_ml_peer_quiet_ms(const microlink_t* ml, uint32_t vpn_ip, bool reprove);
 void tailnet_ml_path(const microlink_t* ml, uint32_t vpn_ip, char* out, size_t len);
 uint16_t tailnet_ml_home_region(const microlink_t* ml);
 uint16_t tailnet_ml_peer_region(const microlink_t* ml, uint32_t vpn_ip);
@@ -965,7 +964,7 @@ static void rememberServer(uint32_t ip) {
 // asks for a new handshake first and goes once the peer has answered.
 constexpr uint32_t PeerProofMs = 10000;
 static bool tunnelLive(uint32_t ip) {
-  return tailnet_ml_tunnel_up(s_ml, ip) && tailnet_ml_peer_quiet_ms(s_ml, ip) <= PeerProofMs;
+  return tailnet_ml_tunnel_up(s_ml, ip) && tailnet_ml_peer_quiet_ms(s_ml, ip, false) <= PeerProofMs;
 }
 
 // Bring up the WireGuard session to a peer before the caller's TCP SYN goes
@@ -984,7 +983,7 @@ static bool bringUpTunnel(uint32_t ip, uint32_t timeout_ms) {
     if (elapsed >= nextHandshake) {
       // wg_mgr ignores a handshake request for a peer whose session is up.
       if (tailnet_ml_tunnel_up(s_ml, ip))
-        tailnet_ml_reprove_session(s_ml, ip);
+        tailnet_ml_peer_quiet_ms(s_ml, ip, true);
       else
         tailnet_ml_request_handshake(s_ml, ip);
       nextHandshake = elapsed + 2500;
