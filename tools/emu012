@@ -1046,8 +1046,9 @@ def browse_preparation(log):
 
 # The card Home's tab bar reads "Home Library Settings" on one OCR line; its
 # first page carries Continue Reading (or the Reading streak / Also reading).
+# While a library sync runs, Home parks its cards behind one Syncing card.
 HOME_TABS = r"(?m)^\W*Home\s+Library\s+Settings\W*$"
-HOME_CONTENT = r"Continue Reading|Also reading|Reading streak"
+HOME_CONTENT = r"Continue Reading|Also reading|Reading streak|Cards return when sync ends"
 
 
 # Recovery pages (upgrade news, first run) lead with their title directly under
