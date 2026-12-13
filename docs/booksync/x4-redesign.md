@@ -95,6 +95,10 @@ On X3 the tab bar is an indicator:
 
 Focus is drawn as a 4 px card outline, or as an inverted row or tile.
 
+On X3 the hub's On card tile opens a separate compact book list. The hub
+releases its full-size query blocks while that list is open, which keeps the
+C3 above its internal heap floor. The X4 Pro browses On card inside the hub.
+
 ## Other screens
 
 Settings, its subpages, Library lists, Book details, and Sync now / Full

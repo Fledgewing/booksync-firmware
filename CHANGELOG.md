@@ -24,6 +24,8 @@
 
 - On the X4 Pro, Settings, its pages and the Home gesture return to the Home already on screen instead of rebuilding it, and library lists with placeholder covers use the fast black-and-white refresh instead of a slow grey one that also forced a full-screen flash on the next screen.
 
+- On the X3, opening On card from the Library hub no longer runs the reader short of memory. The books on the card open as their own list, and the hub frees its memory until you go back.
+
 - On the X4 Pro, joining saved Wi-Fi for a sync now sets the clock. Home's time, This week, Streak and Today no longer stay empty after a successful sync.
 
 - On the X3, a sync no longer leaves small Wi-Fi and TLS objects inside the screen memory it borrows, which could leave too little contiguous memory when the sync finished. The device now checks that the borrowed block comes back whole and logs an error if it does not.
