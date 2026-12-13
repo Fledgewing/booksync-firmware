@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- Opening the Library right after a sync on the X3 no longer fails to show the Discover and Recently added shelves and leave the reader short of memory with a large catalog. The hub kept a full 24-book page, a full search result and a second search request just to show eight books; it now keeps only those eight books, and if the Recently added search cannot get its memory the hub still shows Discover and says Recently added is unavailable.
+
 - Going from the Library back to Home after a Full refresh no longer takes 15 to 30 seconds on the X3, X4 and X4 Pro. After a new catalog landed, Home counted which saved books are on the card by reopening the catalog index and data files for every book, tens of thousands of card operations on the screen's own loop. It now keeps those files open for each short batch of books and closes them before handling the next button press.
 
 - Screens no longer freeze for about six seconds when a sync starts (at boot, every 15 minutes, or from Sync now). Opening the reading history used to check every one of its 782 possible file slots on the SD card, about 4,000 card lookups, while Home and every screen change waited for the card. It now reads the folder once and checks only the slots that exist. The battery history does the same.

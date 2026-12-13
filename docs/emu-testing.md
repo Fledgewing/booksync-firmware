@@ -169,6 +169,23 @@ do not label that initial capture as Home in a review or handoff.
   real signed copy (each model its own) and on the
   synthetic X3 baseline (`--x3-baseline e2e`), where the repeat's loopback
   server listens on the port the first pass saved and no tailnet is required.
+* **Library after the boot sync (`library-after-sync`):** clone the state the
+  passing full-refresh scenario published (a reader with the full saved
+  catalog), boot it, wait for the boot sync and any directory preparation to
+  settle, return Home and open the Library hub (X3: the Up button). The hub's
+  Discover and Recently added shelves read the saved catalog; on the X3 the
+  Recently added shelf scans every saved row. Proof is numeric: a new
+  `[BSLIST] Scene` line (the route is retried from Home at most three times;
+  `library-not-entered`), then `[BSC] Library shelves discover=N/S recent=N/S`
+  (`library-shelves-not-settled` after ten guest minutes), then a heap walk.
+  Both shelves must be Ready (`S`=1) and non-empty (`library-shelves-not-ready`),
+  and a `Cannot allocate` line for the shelf or scan workspace fails the case
+  (`library-shelf-allocation-failed`); the shared floors apply. Base 8108d6bbb
+  failed this on the X3 with 10,020 books: the hub took one ~19 KiB block for a
+  full window, result page and request beside its scan workspace, could not
+  get it, and the heap fell to 9,812 free / 11,252 largest. `--only
+  library-after-sync` runs the first full refresh too. Like the repeat it runs
+  on the signed copies and on the synthetic X3 baseline's saved port.
 * **PSRAM floor (X4 Pro):** every X4 Pro drive also records `psramMin`, the
   lowest sum of SPIRAM `infoMinFree` across complete heap walks, and fails below
   1536 KiB (`psram-floor`), the floor Orbify's emu-loop uses: 1 MiB catalog floor

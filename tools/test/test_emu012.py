@@ -418,6 +418,128 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(summary["scenarios"][1]["reasons"], [])
             self.assertEqual(ports, [0, 41000])
 
+    def test_library_after_sync_opens_the_hub_on_the_first_pass_catalog(self):
+        import json
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        good = "[100] [BSC] Delta committed: books=1\n"
+        failed = good + m.sanitize("[200] [ERR] [BSC] Cannot allocate saved catalog shelf workspace", parser) + "\n"
+        for log, evidence, reasons in (
+            (good, {"libraryEntered": True, "discover": 4, "discoverState": 1, "recent": 4, "recentState": 1}, []),
+            # Base 8108d6bbb on X3 after a 10,020-book sync: the hub could not
+            # take its shelf workspace and the heap fell below the floors.
+            (failed, {"libraryEntered": True, "discover": 4, "discoverState": 1, "recent": 4, "recentState": 1},
+             ["library-shelf-allocation-failed"]),
+            (good, {"libraryEntered": True, "discover": 4, "discoverState": 1, "recent": 0, "recentState": 3},
+             ["library-shelves-not-ready"]),
+        ):
+            with self.subTest(reasons=reasons), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                binary = root / "firmware.bin"
+                binary.write_bytes(b"test")
+                output = root / "captures"
+                output.mkdir()
+                ns = SimpleNamespace(binary=binary, device="x3", only="library-after-sync",
+                                     x3_baseline="e2e", timeout=30, trace=False)
+                ports, steps, copies = [], [], []
+
+                def proxy(_wrong, _ports=None, listen_port=0):
+                    ports.append(listen_port)
+                    return SimpleNamespace(server_address=("127.0.0.1", listen_port or 41000),
+                                           state=SimpleNamespace(lock=threading.Lock(), entries=[]),
+                                           guest_requests=0, guest_401=0,
+                                           shutdown=lambda: None, server_close=lambda: None)
+
+                def drive(_args, _binary, scenario, command, *_rest):
+                    steps.append((scenario, command))
+                    folder = output / scenario
+                    folder.mkdir(exist_ok=True)
+                    (folder / "firmware.log").write_text(log if scenario == "library-after-sync" else good)
+                    return {"ok": True, "reasons": [], "identityInterruptions": [], "scenario": scenario,
+                            "internalMin": 50000, "internalLargest": 30000, "psramMin": None,
+                            "psramLargest": None,
+                            "evidence": evidence if scenario == "library-after-sync" else {},
+                            "diagnostics": {"networkEvents": [{"events": ["wifi-joined"]}]}}
+
+                def clone(source, target):
+                    copies.append((source, target))
+                    target.mkdir(parents=True)
+
+                with (
+                    patch.object(m, "BASE", root),
+                    patch.object(m, "SUPERVISOR", None),
+                    patch.object(m, "fresh", side_effect=lambda state, device: (state / device).mkdir(parents=True)),
+                    patch.object(m, "clone", side_effect=clone),
+                    patch.object(m, "arguments", side_effect=lambda state, device, *_a: SimpleNamespace(state=state, device=device)),
+                    patch.object(m, "start_test_proxy", side_effect=proxy),
+                    patch.object(m, "seed"),
+                    patch.object(m.r, "provision_emulator_wifi", return_value={}),
+                    patch.object(m, "seed_011_saved_networks"),
+                    patch.object(m, "written_by_011", return_value=True),
+                    patch.object(m, "drive", side_effect=drive),
+                ):
+                    m.run_all(ns, output, root / "states")
+                summary = json.loads((output / "summary.json").read_text())
+                self.assertEqual([x["scenario"] for x in summary["scenarios"]],
+                                 ["full-refresh", "library-after-sync"])
+                self.assertIn(("library-after-sync", ["library-after-sync"]), steps)
+                self.assertEqual(copies[-1], (root / "states/full-refresh/x3",
+                                              root / "states/library-after-sync/x3"))
+                self.assertEqual(ports, [0, 41000])
+                hub = summary["scenarios"][1]
+                self.assertEqual(hub["reasons"], reasons)
+                self.assertEqual(hub["ok"], not reasons)
+
+    def test_library_after_sync_waits_for_boot_work_then_proves_scene_and_shelves(self):
+        from types import SimpleNamespace
+
+        for device, library, forbidden in (("x3", "press:up", "touch:"), ("x4pro", "touch:240,768", "press:back")):
+            with self.subTest(device=device):
+                sent = []
+                log = ["[100] [ADMISSION] sync selected: x\n"]
+
+                def command(_verb, *steps):
+                    sent.extend(steps)
+                    if "wait:30" in steps:  # The boot sync settles while we wait.
+                        log[0] += "[900] [SYNC] result=0 catalog=1\n"
+                    if library in steps:
+                        log[0] += m.sanitize("[940] [INF] [BSLIST] Scene panel=1 root=0", parser) + "\n"
+                    elif any(x.startswith("wait:") for x in steps) and "Scene panel" in log[0] \
+                            and "Library shelves" not in log[0]:
+                        log[0] += m.sanitize("[990] [INF] [BSC] Library shelves discover=4/1 recent=4/1", parser) + "\n"
+                    return ""
+
+                session = SimpleNamespace(args=SimpleNamespace(device=device), command=command, log=lambda: log[0])
+                evidence = m.open_library_after_sync(session)
+                self.assertEqual(evidence, {"libraryEntered": True, "attempts": 1, "discover": 4, "discoverState": 1,
+                                            "recent": 4, "recentState": 1})
+                self.assertLess(sent.index("wait:30"), sent.index(library))
+                self.assertFalse([x for x in sent if x.startswith(forbidden)])
+                self.assertIn("heap:library-hub", sent)
+
+    def test_library_after_sync_fails_without_a_scene_or_settled_shelves(self):
+        from types import SimpleNamespace
+
+        log = ["[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"]
+        session = SimpleNamespace(args=SimpleNamespace(device="x3"), command=lambda *_a: "", log=lambda: log[0])
+        with self.assertRaisesRegex(ValueError, "^library-not-entered$"):
+            m.open_library_after_sync(session)
+        log[0] += "[940] [INF] [BSLIST] Scene panel=1 root=0\n"
+        scenes = []
+
+        def command(_verb, *steps):
+            if "press:up" in steps:
+                scenes.append(1)
+                log[0] += "[950] [INF] [BSLIST] Scene panel=1 root=0\n"
+            return ""
+
+        session.command = command
+        with self.assertRaisesRegex(ValueError, "^library-shelves-not-settled$"):
+            m.open_library_after_sync(session)
+        self.assertTrue(set(m.LIBRARY_FAILURES) <= {"library-not-entered", "library-shelves-not-settled"})
+
     def test_repeat_request_waits_for_boot_sync_and_directory_preparation(self):
         synced = "[100] [ADMISSION] sync selected: x\n[900] [SYNC] result=0 catalog=1\n"
         self.assertFalse(m.boot_work_quiet("[100] [ADMISSION] sync selected: x\n"))

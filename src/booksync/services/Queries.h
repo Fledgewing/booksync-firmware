@@ -101,7 +101,13 @@ class Queries {
   void invalidate() { finish(Availability::Unavailable); }
   bool busy() const { return busy_; }
   uint16_t lastWork() const { return lastWork_; }
-  void copyResult(QueryResult& result) const {
+  // Reuse the worker's own request storage for the next request: fill it in
+  // place, then start(stagedRequest()). No multi-KiB stack or heap copy.
+  QueryRequest& stagedRequest() { return request_; }
+  // Any page with QueryResultInfo plus `entries` (QueryResult, CompactQueryResult).
+  // A settled selection larger than the page is reported Unavailable.
+  template <class Result>
+  void copyResult(Result& result) const {
     if (busy_) {
       result.clear();
       result.provenance = state_.provenance;
@@ -149,7 +155,7 @@ class Queries {
     bool statusCountsKnown = false, deviceCountsKnown = false;
     bool hasMore = false, membershipComplete = true;
     void clear() { *this = {}; }
-    void copyTo(QueryResult& result) const {
+    void copyTo(QueryResultInfo& result) const {
       result.provenance = provenance;
       result.publication = publication;
       result.requestId = requestId;

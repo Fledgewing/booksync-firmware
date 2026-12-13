@@ -80,6 +80,8 @@ def sanitize(line, redactor):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Scene panel=[0-5] root=[0-8]",line.strip()):
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSC\] Library shelves discover=\d+/[0-4] recent=\d+/[0-4]", line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Request panel=[0-5] root=[0-8] offset=\d+",line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
@@ -694,6 +696,10 @@ def boot_work_quiet(log):
 
 
 REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed", "full-refresh-request-not-admitted")
+# Scenarios that boot the state the first Full refresh published (a reader
+# with a saved full catalog): they clone it, its account and its server port.
+AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync")
+LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -715,31 +721,10 @@ def request_full_refresh(session):
     proof is a new numeric worker admission after the input.
     """
     selected = re.compile(r"^\[\d+\] \[ADMISSION\] sync selected:", re.MULTILINE)
-    settled = re.compile(r"^\[\d+\] \[SYNC\] result=\d+ catalog=\d+\s*$", re.MULTILINE)
-    session.command("do", "wait:30")
-    quiet_checks = 0
-    for _ in range(360):  # 30 guest minutes in 5-second steps
-        if boot_work_quiet(session.log()):
-            quiet_checks += 1
-            if quiet_checks == 3:  # stays quiet for 10 guest seconds
-                break
-        else:
-            quiet_checks = 0
-        session.command("do", "wait:5")
-    else:
-        raise ValueError("boot-work-not-settled")
+    wait_boot_work_quiet(session)
     before = len(selected.findall(session.log()))
-    touch = session.args.device == "x4pro"
     nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
-    # The first pass never answers the 0.12 upgrade screens, so two can still
-    # cover Home: the "A familiar place" News page (Recovery.cpp retires it on
-    # Back) and then the upgrade notice (UpgradeNotice::back). Each needs its own
-    # Back; one Back left the notice eating the Settings taps. On Home the same
-    # spot is the clock, and Home returns from it. The X4 Pro has no Back key
-    # (up/down/power/home only), so it touches the Back target, as the signed
-    # list-timing route does (emu012_routes_timing.py).
-    home = ([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
-            if touch else ["press:back", "wait:2", "press:back", "wait:3"])
+    home = home_route(session.args.device, nav)
     row = nav["refresh"]
     # Signed states cannot capture screens, so the route is blind: whether the
     # notice is up yet when the Backs land is a race (build r12 showed it late,
@@ -750,21 +735,14 @@ def request_full_refresh(session):
     opened = re.compile(r"^\[\d+\] \[INF\] Home settings open\s*$", re.MULTILINE)
     chosen = re.compile(r"^\[\d+\] \[INF\] Home settings sync row\s*$", re.MULTILINE)
 
-    def landed(pattern, count, seconds):
-        for _ in range(seconds):
-            if len(pattern.findall(session.log())) > count:
-                return True
-            session.command("do", "wait:1")
-        return False
-
     for attempt in range(1, REQUEST_ATTEMPTS + 1):
         menus, rows = len(opened.findall(session.log())), len(chosen.findall(session.log()))
         session.command("do", *home)
         session.command("do", *nav["settings"])
-        if not landed(opened, menus, 10):
+        if not landed(session, opened, menus, 10):
             continue
         session.command("do", "wait:3", *row)
-        if landed(chosen, rows, 10):
+        if landed(session, chosen, rows, 10):
             break
     else:
         raise ValueError("full-refresh-request-not-observed")
@@ -774,6 +752,96 @@ def request_full_refresh(session):
                     "attempts": attempt}
         session.command("do", "wait:5")
     raise ValueError("full-refresh-request-not-admitted")
+
+
+SHELVES = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSC\] Library shelves discover=(\d+)/([0-4]) recent=(\d+)/([0-4])\s*$",
+                     re.MULTILINE)
+SCENE = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSLIST\] Scene panel=\d+ root=\d+\s*$", re.MULTILINE)
+
+
+def open_library_after_sync(session):
+    """Home -> Library right after the boot sync, on a saved full catalog.
+
+    The hub's Discover and Recently added shelves read the saved catalog; on the
+    no-PSRAM X3 the Recently added shelf scans every saved row. Proof is numeric:
+    a new catalog scene, then the shelves' settle line. Floors and [ERR] lines
+    are judged by the shared telemetry.
+    """
+    wait_boot_work_quiet(session)
+    nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
+    home = home_route(session.args.device, nav)
+    shelves_before = len(SHELVES.findall(session.log()))
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        scenes = len(SCENE.findall(session.log()))
+        session.command("do", *home, *nav["library"])
+        if landed(session, SCENE, scenes, 10):
+            break
+    else:
+        raise ValueError("library-not-entered")
+    for _ in range(120):  # 10 guest minutes in 5-second steps
+        if len(SHELVES.findall(session.log())) > shelves_before:
+            break
+        session.command("do", "wait:5")
+    else:
+        raise ValueError("library-shelves-not-settled")
+    session.command("do", "wait:5", "heap:library-hub")
+    discover, discover_state, recent, recent_state = (int(x) for x in SHELVES.findall(session.log())[-1])
+    return {"libraryEntered": True, "attempts": attempt, "discover": discover, "discoverState": discover_state,
+            "recent": recent, "recentState": recent_state}
+
+
+def qualify_library_after_sync(result, log):
+    """Both shelves filled, with no shelf allocation failure."""
+    if re.search(r"\[ERR\] \[BSC\] Cannot allocate (?:saved catalog shelf|Recently added scan) workspace", log):
+        result["reasons"].append("library-shelf-allocation-failed")
+    evidence = result.get("evidence", {})
+    ready = 1  # Availability::Ready
+    if evidence.get("libraryEntered") and not (
+        evidence.get("discoverState") == ready and evidence.get("recentState") == ready
+        and evidence.get("discover", 0) > 0 and evidence.get("recent", 0) > 0
+    ):
+        result["reasons"].append("library-shelves-not-ready")
+    result["ok"] = not result["reasons"]
+
+
+def wait_boot_work_quiet(session):
+    """Let the boot sync and any directory preparation finish, then stay quiet."""
+    session.command("do", "wait:30")
+    quiet_checks = 0
+    for _ in range(360):  # 30 guest minutes in 5-second steps
+        if boot_work_quiet(session.log()):
+            quiet_checks += 1
+            if quiet_checks == 3:  # stays quiet for 10 guest seconds
+                return
+        else:
+            quiet_checks = 0
+        session.command("do", "wait:5")
+    raise ValueError("boot-work-not-settled")
+
+
+def landed(session, pattern, count, seconds):
+    """A logged input took effect within `seconds` guest seconds."""
+    for _ in range(seconds):
+        if len(pattern.findall(session.log())) > count:
+            return True
+        session.command("do", "wait:1")
+    return False
+
+
+def home_route(device, nav):
+    """From a state the first pass left, back to Home.
+
+    The first pass never answers the 0.12 upgrade screens, so two can still
+    cover Home: the "A familiar place" News page (Recovery.cpp retires it on
+    Back) and then the upgrade notice (UpgradeNotice::back). Each needs its own
+    Back; one Back left the notice eating the Settings taps. On Home the same
+    spot is the clock, and Home returns from it. The X4 Pro has no Back key
+    (up/down/power/home only), so it touches the Back target, as the signed
+    list-timing route does (emu012_routes_timing.py).
+    """
+    touch = device == "x4pro"
+    return ([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
+            if touch else ["press:back", "wait:2", "press:back", "wait:3"])
 
 
 def sdk_heap_evidence(log, min_internal, min_block):
@@ -845,6 +913,9 @@ def drive(args, binary, scenario, steps, monitor=False):
             elif steps == ["full-refresh-request"]:
                 requested = request_full_refresh(session)
                 response = ""
+            elif steps == ["library-after-sync"]:
+                evidence = open_library_after_sync(session)
+                response = ""
             else:
                 response = session.command("do", *steps)
             (output / "steps.jsonl").write_text(response)
@@ -864,7 +935,7 @@ def drive(args, binary, scenario, steps, monitor=False):
             evidence["adapterException"] = type(exc).__name__
             evidence["adapterLine"] = traceback.extract_tb(exc.__traceback__)[-1].lineno
             evidence["subprocessFailure"] = dict(LAST_FAILURE)
-            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES
+            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES + LIBRARY_FAILURES
                      else "emulator-step-failed")
         finally:
             session.stop()
@@ -1786,14 +1857,15 @@ def run_all(ns, output, states):
             "upgrade-sync",
             "full-refresh",
             "full-refresh-repeat",
+            "library-after-sync",
             "screens",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",
         )
         if (ns.only is None or scenario == ns.only
-            or (ns.only == "full-refresh-repeat" and scenario == "full-refresh"))
-        and (scenario != "full-refresh-repeat" or signed or ns.x3_baseline == "e2e")
+            or (ns.only in AFTER_FULL_REFRESH and scenario == "full-refresh"))
+        and (scenario not in AFTER_FULL_REFRESH or signed or ns.x3_baseline == "e2e")
     ]
     # The synthetic X3 repeat must reach the same loopback port its first pass
     # saved in the reader's account.
@@ -1828,12 +1900,12 @@ def run_all(ns, output, states):
             else:
                 if scenario in ("upgrade", "full-refresh") and signed and not signed_snapshot(device).is_dir():
                     raise r.LoopFailure("matching-signed-in-baseline-unavailable")
-                if scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed:
+                if scenario in ("upgrade", "full-refresh", *AFTER_FULL_REFRESH) and signed:
                     if SUPERVISOR is not None:
                         SUPERVISOR.wait_available()
                     host_diag.wait_signed_identity(BASE)
                 capture = scenario == "screens" or scenario.startswith("settings-")
-                if scenario == "full-refresh-repeat":
+                if scenario in AFTER_FULL_REFRESH:
                     first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
                     if not first or not first["ok"]:
                         raise r.LoopFailure("first-full-refresh-required")
@@ -1848,7 +1920,7 @@ def run_all(ns, output, states):
                     fresh(state, device)
                 args = arguments(state, device, output, binary, capture, ns.timeout)
                 args.trace = ns.trace
-                args.signed_identity = scenario in ("upgrade", "full-refresh", "full-refresh-repeat") and signed
+                args.signed_identity = scenario in ("upgrade", "full-refresh", *AFTER_FULL_REFRESH) and signed
                 if args.signed_identity:
                     identity_lease = host_diag.acquire_identity(r, args, BASE)
                 args.fixture_ports = ports
@@ -1882,7 +1954,7 @@ def run_all(ns, output, states):
                     seed(args, books=0 if ports else 10020)
                     if scenario == "full-refresh":
                         e2e_port = args.test_port
-                if device == "x3" and not signed and scenario == "full-refresh-repeat":
+                if device == "x3" and not signed and scenario in AFTER_FULL_REFRESH:
                     proxy = start_test_proxy(False, ports, listen_port=e2e_port)
                     args.test_port = proxy.server_address[1]
                 if scenario in ("upgrade", "full-refresh"):
@@ -1993,6 +2065,9 @@ def run_all(ns, output, states):
                     result["firstPass"] = {key: first.get(key) for key in (
                         "internalMin", "internalLargest", "psramMin", "psramLargest")}
                     result["ok"] = not result["reasons"]
+                elif scenario == "library-after-sync":
+                    result = drive(args, binary, scenario, ["library-after-sync"])
+                    qualify_library_after_sync(result, (output / scenario / "firmware.log").read_text())
                 elif scenario == "screens":
                     steps = ["tour"]
                     result = drive(args, binary, scenario, steps)
@@ -2255,6 +2330,7 @@ def main():
             "upgrade-sync",
             "full-refresh",
             "full-refresh-repeat",
+            "library-after-sync",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",

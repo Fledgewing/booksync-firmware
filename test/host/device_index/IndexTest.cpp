@@ -14,9 +14,11 @@ bool denyScanOwner = false;
 unsigned scanOwnerAllocations = 0;
 bool denyNextOwner = false;
 unsigned ownerAllocations = 0;
+size_t largestOwner = 0;
 }  // namespace
 void* operator new(size_t bytes, const std::nothrow_t&) noexcept {
   ++ownerAllocations;
+  if (bytes > largestOwner) largestOwner = bytes;
   if (denyNextOwner) {
     denyNextOwner = false;
     return nullptr;
@@ -1880,6 +1882,81 @@ TEST_F(IndexTest, LibraryLinkedCountReusesOneReaderPerSlice) {
   // one pack reader per slice, plus the Library's own per-call work.
   EXPECT_LT(opened, Rows) << "calls=" << calls;
   EXPECT_LE(opened, 3u * calls) << "calls=" << calls;
+  leaveLocalLibrary();
+  publishAccountView({});
+}
+
+// The Library hub's Discover and Recently added shelves on a saved catalog.
+// The X3 has no PSRAM: the hub once took one block holding a full 24-row
+// window, a full result page and a request, beside the scan workspace, and
+// failed ("Cannot allocate saved catalog shelf workspace") after a boot sync
+// left the internal heap split. The shelves keep only their eight rows, and
+// without a scan workspace the hub still shows Discover.
+TEST_F(IndexTest, LibraryHubShelvesUseSmallBlocksAndDegradeWithoutScanWorkspace) {
+  leaveLocalLibrary();
+  constexpr DeliveryTicket owner{9, 8};
+  constexpr ScopeView scope{"shelf-server", "shelf-account"};
+  constexpr unsigned Rows = 40;
+  ProjectionStore store(owner.owner, owner.epoch, scope);
+  ASSERT_TRUE(store.begin());
+  for (unsigned i = 0; i < Rows; ++i) {
+    CatalogRow catalog;
+    std::snprintf(catalog.alias.data(), catalog.alias.size(), "%u", 200 + i);
+    std::snprintf(catalog.title.data(), catalog.title.size(), "Shelf row %u", i);
+    IndexRecord remote;
+    remote.title = catalog.title;
+    ASSERT_TRUE(store.append(catalog, remote));
+  }
+  ASSERT_TRUE(store.commit());
+  AccountView account;
+  account.ticket = owner;
+  account.service = account.selectedService = 1;
+  account.available = account.syncReady = true;
+  publishAccountView(account);
+  publishSyncCatalog(scope, owner, true);
+  auto& library = offlineLibrary();
+  card.recordEvents = false;
+  WindowBatchRequest hub;
+  hub.count = 2;
+  hub.windows[0] = {0, 4, LibraryBytes, WindowSource::Random, WindowPresentation::Full};
+  hub.windows[1] = {0, 4, LibraryBytes, WindowSource::Recent, WindowPresentation::Full};
+  auto settle = [&](LibraryWindow& out) {
+    for (unsigned calls = 0; calls < 8 * Rows; ++calls) {
+      workLocalLibrary();
+      library.readWindow(out);
+      if (out.windowCount == 2) return;
+    }
+  };
+  enterLocalLibrary();
+  for (unsigned calls = 0; calls < 8 * Rows && library.catalogPreparation().preparingCatalog; ++calls)
+    workLocalLibrary();
+
+  largestOwner = 0;
+  ASSERT_TRUE(library.requestBatch(hub));
+  auto out = std::make_unique<LibraryWindow>();
+  settle(*out);
+  ASSERT_EQ(out->windowCount, 2);
+  EXPECT_EQ(out->windows[0].availability, Availability::Ready);
+  EXPECT_EQ(out->windows[0].count, 4);
+  EXPECT_EQ(out->windows[1].availability, Availability::Ready);
+  EXPECT_EQ(out->windows[1].first, 4);
+  EXPECT_EQ(out->windows[1].count, 4);
+  EXPECT_EQ(out->count, 8);
+  EXPECT_EQ(std::strncmp(out->rows[4].title.data(), "Shelf row ", 10), 0);
+  // No block as large as a full window plus a full result page.
+  EXPECT_LT(largestOwner, sizeof(LibraryWindow) + sizeof(QueryResult));
+
+  // The scan workspace is refused: Discover still shows, Recently added says so.
+  denyNextOwner = true;  // Re-entering the hub releases, then retakes, its blocks.
+  ASSERT_TRUE(library.requestBatch(hub));
+  denyNextOwner = false;
+  settle(*out);
+  ASSERT_EQ(out->windowCount, 2);
+  EXPECT_EQ(out->windows[0].availability, Availability::Ready);
+  EXPECT_EQ(out->windows[0].count, 4);
+  EXPECT_EQ(out->windows[1].availability, Availability::Unavailable);
+  EXPECT_EQ(out->windows[1].count, 0);
+  card.recordEvents = true;
   leaveLocalLibrary();
   publishAccountView({});
 }
