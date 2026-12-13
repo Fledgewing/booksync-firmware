@@ -502,8 +502,11 @@ void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
 namespace {
 SwitchClock::Panel panelClock() {
   SwitchClock::Panel panel;
+#ifndef SIMULATOR
+  // The simulator's display has no panel clock: no frame is timed there.
   panel.calls = HalDisplay::panelClock.calls.load(std::memory_order_relaxed);
   panel.ms = HalDisplay::panelClock.ms.load(std::memory_order_relaxed);
+#endif
 #if BOOKSYNC_REFRESH_PROFILE
   // Every storage kind (Read .. Sync); Http is the only kind after them.
   static_assert(unsigned(hal_transfer_metrics::Kind::Http) + 1 == unsigned(hal_transfer_metrics::Kind::Count));
