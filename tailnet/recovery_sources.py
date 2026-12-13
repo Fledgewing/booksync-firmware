@@ -70,6 +70,53 @@ def prepare(source: Path, output: Path) -> Path:
 \t\tif (peer->send_handshake) {""",
     )
     text = "extern void tailnet_public_event(unsigned);\n" + text
+    # A keypair that is valid by our clock may already be gone at the peer
+    # (its Reject-After-Time ran on its own clock, it restarted, ...). The
+    # peer then drops our data silently and only the 15 s unanswered-data
+    # timer above notices: as long as a TCP connect timeout. Expose when the
+    # peer last proved it holds a session with us, and a way to ask it again.
+    if "wireguardif_peer_quiet_ms" in text:
+        raise RuntimeError("MicroLink peer liveness helpers changed")
+    text += """
+/* Milliseconds since `peer` last proved it holds a session with us: an
+ * authenticated transport packet (keepalives included), or a handshake that
+ * made our current or next keypair (an initiation from it, or its response).
+ * UINT32_MAX if there is no such proof. Caller holds the state lock. */
+static uint32_t tailnet_peer_quiet(const struct wireguard_peer *peer, uint32_t now) {
+    uint32_t quiet = UINT32_MAX;
+    if (peer->last_rx) quiet = now - peer->last_rx;
+    if (peer->curr_keypair.valid && now - peer->curr_keypair.keypair_millis < quiet)
+        quiet = now - peer->curr_keypair.keypair_millis;
+    if (peer->next_keypair.valid && now - peer->next_keypair.keypair_millis < quiet)
+        quiet = now - peer->next_keypair.keypair_millis;
+    return quiet;
+}
+
+/* Ask the peer to prove the session again: a new handshake at the timer's
+ * next tick (normal REKEY_TIMEOUT spacing). Arm the unanswered-data timer as
+ * data would, so a silent direct path still falls back to the relay. Caller
+ * holds the state lock. */
+static void tailnet_peer_reprove(struct wireguard_peer *peer) {
+    peer->send_handshake = true;
+    if (!peer->curr_keypair.last_tx) {
+        uint32_t sent_at = wireguard_sys_now();
+        peer->curr_keypair.last_tx = sent_at ? sent_at : 1;
+    }
+}
+
+/* Milliseconds since the peer last proved our session (see above); with
+ * `reprove`, also ask it to prove the session again. One entry point keeps
+ * the C3 image small. */
+uint32_t wireguardif_peer_quiet_ms(struct netif *netif, u8_t peer_index, bool reprove) {
+    struct wireguard_peer *peer;
+    if (!netif || !netif->state || wireguardif_lookup_peer(netif, peer_index, &peer) != ERR_OK) return UINT32_MAX;
+    wg_state_lock();
+    uint32_t quiet = tailnet_peer_quiet(peer, wireguard_sys_now());
+    if (reprove) tailnet_peer_reprove(peer);
+    wg_state_unlock();
+    return quiet;
+}
+"""
     output.parent.mkdir(parents=True, exist_ok=True)
     if not output.exists() or output.read_text() != text:
         output.write_text(text)

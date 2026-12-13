@@ -36,6 +36,8 @@
 
 - On the X4 Pro, joining saved Wi-Fi for a sync now sets the clock. Home's time, This week, Streak and Today no longer stay empty after a successful sync.
 
+- A sync that starts after the Tailscale connection has been quiet for a while no longer fails with a connection timeout when the server has already dropped the old WireGuard session. The reader now makes the server confirm the session with a fresh handshake first, which takes a fraction of a second, instead of sending into a dead session for 15 seconds.
+
 - On the X3, a sync no longer leaves small Wi-Fi and TLS objects inside the screen memory it borrows, which could leave too little contiguous memory when the sync finished. The device now checks that the borrowed block comes back whole and logs an error if it does not.
 
 - Sync over Tailscale on the X4 Pro no longer drops the WireGuard handshake when the relay queue fills at start-up (the cause of "Host is unreachable" after upgrading from 0.11). A failed sync now says why: "Couldn't reach your server over Tailscale", "Couldn't connect to Wi-Fi" or "Sync stopped before it finished", instead of ending silently. Setting the clock no longer starts Tailscale, which had left too little memory for the next Wi-Fi scan.

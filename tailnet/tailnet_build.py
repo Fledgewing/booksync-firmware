@@ -130,9 +130,10 @@ def _process_project_deps_with_tailnet(env):
     import sys
     sys.path.insert(0, here)
     from retained_keys import strict_identity_source
+    from route_sources import no_routes_source
     source_path = os.path.join(ml_dir, "src", "microlink.c")
     with open(source_path, encoding="utf-8") as input_file:
-        strict = strict_identity_source(input_file.read())
+        strict = no_routes_source(strict_identity_source(input_file.read()))
     strict_path = os.path.join(build_dir, "microlink-retained.c")
     os.makedirs(build_dir, exist_ok=True)
     with open(strict_path, "w", encoding="utf-8") as output:

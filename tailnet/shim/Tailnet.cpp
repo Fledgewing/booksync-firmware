@@ -35,6 +35,7 @@ void tailnet_ml_relay_codes(const microlink_t* ml, uint32_t vpn_ip, char* home, 
 void tailnet_ml_set_forced_region(microlink_t* ml, uint16_t region);
 void tailnet_ml_request_handshake(microlink_t* ml, uint32_t vpn_ip);
 bool tailnet_ml_tunnel_up(microlink_t* ml, uint32_t vpn_ip);
+uint32_t tailnet_ml_peer_quiet_ms(const microlink_t* ml, uint32_t vpn_ip, bool reprove);
 void tailnet_ml_path(const microlink_t* ml, uint32_t vpn_ip, char* out, size_t len);
 uint16_t tailnet_ml_home_region(const microlink_t* ml);
 uint16_t tailnet_ml_peer_region(const microlink_t* ml, uint32_t vpn_ip);
@@ -953,26 +954,43 @@ static void rememberServer(uint32_t ip) {
   if (s_server_ip.exchange(ip) != ip) nvsSetU32(NVS_KEY_SERVER_IP, ip);
 }
 
+// A session that is up by our clock can already be gone at the peer: its
+// Reject-After-Time runs on its own clock (180 s), and it drops data on a
+// keypair it discarded without a word. A SYN sent then is lost until the
+// unanswered-data timer (KEEPALIVE_TIMEOUT + REKEY_TIMEOUT = 15 s) starts a
+// new handshake, by which time the TCP connect has timed out. So a new
+// connection trusts a session only if the peer proved it within WireGuard's
+// KEEPALIVE_TIMEOUT (it sent data, a keepalive or a handshake); otherwise it
+// asks for a new handshake first and goes once the peer has answered.
+constexpr uint32_t PeerProofMs = 10000;
+static bool tunnelLive(uint32_t ip) {
+  return tailnet_ml_tunnel_up(s_ml, ip) && tailnet_ml_peer_quiet_ms(s_ml, ip, false) <= PeerProofMs;
+}
+
 // Bring up the WireGuard session to a peer before the caller's TCP SYN goes
 // out (see tailnet_ml_request_handshake). Re-asks every 2.5 s: a request made
 // before the relay connection is up is dropped. A peer that never answers is
 // left to the caller's own timeout.
 static bool bringUpTunnel(uint32_t ip, uint32_t timeout_ms) {
   if (!s_ml || !tailnet_service_wait_permitted()) return false;
-  if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
+  if (tunnelLive(ip)) return true;
   const uint32_t start = pdTICKS_TO_MS(xTaskGetTickCount());
   uint32_t nextHandshake = 0;
   while (s_ml && tailnet_service_wait_permitted() && sessionLeft() &&
          tailnet::remaining(start, pdTICKS_TO_MS(xTaskGetTickCount()), timeout_ms)) {
-    if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
+    if (tunnelLive(ip)) return true;
     const uint32_t elapsed = pdTICKS_TO_MS(xTaskGetTickCount()) - start;
     if (elapsed >= nextHandshake) {
-      tailnet_ml_request_handshake(s_ml, ip);
+      // wg_mgr ignores a handshake request for a peer whose session is up.
+      if (tailnet_ml_tunnel_up(s_ml, ip))
+        tailnet_ml_peer_quiet_ms(s_ml, ip, true);
+      else
+        tailnet_ml_request_handshake(s_ml, ip);
       nextHandshake = elapsed + 2500;
     }
     vTaskDelay(pdMS_TO_TICKS(50));
   }
-  return s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip);
+  return s_ml && tailnet_service_wait_permitted() && tunnelLive(ip);
 }
 
 // One-shot control: ask the worker for a fresh map (a new control session)
@@ -1014,7 +1032,7 @@ static bool tunnelReady(bool ready) {
   return ready;
 }
 static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
-  if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return tunnelReady(true);
+  if (s_ml && tailnet_service_wait_permitted() && tunnelLive(ip)) return tunnelReady(true);
   if (!timeout_ms) return false;
   // A cached peer can have rotated keys or relay endpoints. Reserve time for
   // a fresh one-shot map instead of consuming the entire window on stale data.

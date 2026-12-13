@@ -25,6 +25,8 @@ add_test(NAME SecureNetResourceFailure COMMAND ${Python3_EXECUTABLE}
   ${REPO_ROOT}/freeink-sdk/libs/network/SecureNet/test/host/test_resource_failure.py)
 
 add_test(NAME TailnetTunnelWait COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tunnel_wait_test.py)
+add_test(NAME TailnetSessionProof COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/session_proof_test.py)
+add_test(NAME TailnetRouteSources COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/route_sources_test.py)
 
 add_test(NAME TailnetPublicEvents COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/public_events_test.py)
 add_test(NAME TailnetRelayQueueKeepsHandshakes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/derp_handshake_queue_test.py)

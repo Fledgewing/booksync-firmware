@@ -86,7 +86,7 @@ unsigned tick=0,refreshes=0; std::vector<unsigned> waits;
 std::atomic<uint32_t> s_tunnel_refreshed{0};
 std::atomic<bool> s_tunnel_ready{false};
 bool tailnet_service_wait_permitted(){return permitted;}
-bool tailnet_ml_tunnel_up(int*,uint32_t){return up;}
+bool tunnelLive(uint32_t){return up;}  // up and proven by the peer
 bool microlink_control_oneshot(){return oneshot;}
 bool microlink_control_cached(int*){return cached;}
 unsigned sessionLeft(){return tick<30000 ? 30000-tick:0;}
