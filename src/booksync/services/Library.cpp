@@ -864,6 +864,12 @@ class OfflineLibrary final : public Library {
       out.clear();
     }
   }
+  void readCompactQuery(CompactQueryResult& out) const override {
+    if (local && local->query)
+      local->query->worker.copyResult(out);
+    else
+      out.clear();
+  }
   void readBatteryWidget(BatteryWidgetValue& out) const override {
     if (local)
       out = local->batteryValue;

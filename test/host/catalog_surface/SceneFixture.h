@@ -265,6 +265,18 @@ class SceneLibrary final : public Library {
     ++reads;
     out = result;
   }
+  // The C3 hub's five-row page; like the service, a larger page is Unavailable.
+  void readCompactQuery(CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    static_cast<QueryResultInfo&>(out) = result;
+    if (result.count > out.entries.size()) {
+      out.clear();
+      out.availability = Availability::Unavailable;
+      return;
+    }
+    for (uint16_t i = 0; i < result.count; ++i) out.entries[i] = result.entries[i];
+  }
   bool requestCatalogSources(CatalogSourceRequest q) override {
     sources = {};
     sources.provenance = summary.provenance;

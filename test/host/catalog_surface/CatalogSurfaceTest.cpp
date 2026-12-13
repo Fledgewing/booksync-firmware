@@ -18,6 +18,12 @@ class TestCatalogSurface : private CatalogTestBuffers, public CatalogSurface {
   explicit TestCatalogSurface(Library& library)
       : CatalogTestBuffers(), CatalogSurface(library, CatalogTestBuffers::result, CatalogTestBuffers::covers) {}
 };
+// The C3 (text-only) hub: a five-row page and no shelf window.
+class CompactCatalogSurface : private CompactQueryResult, public CatalogSurface {
+ public:
+  explicit CompactCatalogSurface(Library& library)
+      : CompactQueryResult(), CatalogSurface(library, static_cast<CompactQueryResult&>(*this)) {}
+};
 class Fixture : public Library {
  public:
   Fixture() {
@@ -64,6 +70,12 @@ class Fixture : public Library {
   void readQuery(QueryResult& out) const override {
     ++reads;
     out = result;
+  }
+  void readCompactQuery(CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    static_cast<QueryResultInfo&>(out) = result;
+    for (uint16_t i = 0; i < result.count && i < out.entries.size(); ++i) out.entries[i] = result.entries[i];
   }
   bool requestBatch(WindowBatchRequest) override {
     ++batches;
@@ -476,6 +488,44 @@ TEST(CatalogStateMachine, CoverRequestsYieldAtFourAndX3RequestsNone) {
   ui.enterCatalog(true);
   ui.pollCatalog();
   EXPECT_EQ(f.coverRequests, 0u);
+}
+TEST(CatalogStateMachine, TextOnlyHubShowsOnlyBrowseRowsWithoutShelfWorkspace) {
+  // After a boot sync a C3 keeps ~12 KiB above its heap floor. The hub's
+  // Discover/Recently added shelves needed a 6.6 KiB window plus up to 8 KiB of
+  // shelf and 9.4 KiB of scan workspace and dropped the C3 below its floors.
+  // The text-only hub requests no shelves and still browses its four roots.
+  Fixture f;
+  f.summary.books = {10020, Availability::Ready};
+  CompactCatalogSurface ui(f);
+  ui.enterCatalog(true);
+  ASSERT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
+  ASSERT_EQ(f.batches, 0u);
+  EXPECT_FALSE(ui.catalogShelves());
+  ui.pollCatalog();
+  EXPECT_EQ(ui.catalogState(), CatalogSurface::State::Ready);
+  // Focus starts on Catalog and never steps back onto a missing shelf control.
+  EXPECT_EQ(ui.catalogFocus(), 10u);
+  ui.stepCatalog(-1);
+  EXPECT_EQ(ui.catalogFocus(), 10u);
+  ui.selectCatalogControl(0);
+  EXPECT_EQ(ui.activateCatalog(), CommandStatus::Unavailable);
+  EXPECT_EQ(ui.activateCatalogShelfBook(0), CommandStatus::Unavailable);
+  EXPECT_EQ(ui.catalogDetails(1), CommandStatus::Unavailable);
+  for (const uint8_t control : {uint8_t(11), uint8_t(12)}) {
+    ui.selectCatalogControl(control);
+    ASSERT_EQ(ui.catalogFocus(), control);
+    EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+    EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Groups);
+    EXPECT_LE(f.wanted.limit, 5u);
+    f.ready();
+    ui.pollCatalog();
+    EXPECT_EQ(ui.catalogState(), CatalogSurface::State::Ready);
+    EXPECT_EQ(ui.catalogResult().count, 1u);
+    EXPECT_EQ(ui.backCatalog(), true);
+    ui.pollCatalog();
+    EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
+  }
+  EXPECT_EQ(f.batches, 0u);
 }
 TEST(CatalogStateMachine, TextOnlyOnCardTileOpensACompactListInsteadOfGrowingTheHub) {
   // The C3 hub holds full-size query blocks; opening On card inside it took the

@@ -51,7 +51,7 @@ void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
             : Panel::Sources;
     focus_ = 0;
   }
-  current_.seriesCards = entry_.destination == CatalogDestination::Series;
+  current_.seriesCards = entry_.destination == CatalogDestination::Series && covers_;
   requestCatalogPage();
 }
 void CatalogSurface::retireCatalog() {
@@ -167,7 +167,10 @@ void CatalogSurface::requestCatalogPage() {
   inlineError_ = DownloadError::None;
   bitmapCount_ = requestedCovers_ = 0;
   references_.fill({});
-  if (panel_ == Panel::Dashboard) {
+  if (panel_ == Panel::Dashboard && !covers_) {
+    // A shelf-less (C3) hub shows only its summary and browse rows.
+    queryAccepted_ = true;
+  } else if (panel_ == Panel::Dashboard) {
     // 264 bytes of bounded descriptors, no catalogRow payload on the task stack.
     WindowBatchRequest windowRequest;
     windowRequest.count = 2;
@@ -238,7 +241,8 @@ void CatalogSurface::browseCatalog(CatalogRoot root, bool seriesCards) {
   retainedShelfRows_ = 0;
   current_ = {};
   current_.root = root;
-  current_.seriesCards = root == CatalogRoot::Series && seriesCards;
+  // Series cards preview books through the shelf window; without it, groups.
+  current_.seriesCards = root == CatalogRoot::Series && seriesCards && covers_;
   panel_ = root == CatalogRoot::Authors || root == CatalogRoot::Series ? Panel::Groups
            : root == CatalogRoot::Lists || root == CatalogRoot::Collections || root == CatalogRoot::Libraries
                ? Panel::Sources
@@ -349,6 +353,7 @@ bool CatalogSurface::catalogControlEnabled(uint8_t index) const {
   if (index >= catalogControls()) return false;
   if (dialog_ != Dialog::None) return true;
   if (panel_ == Panel::Sources && index == catalogVisibleRows()) return false;
+  if (panel_ == Panel::Dashboard && index < 10 && !covers_) return false;
   if (panel_ == Panel::Dashboard && index > 0 && index < 10 && index != 5) {
     const uint8_t shelf = index > 5 ? 1 : 0;
     const uint8_t item = shelf ? index - 6 : index - 1;
@@ -509,7 +514,9 @@ bool CatalogSurface::pollCatalog() {
     const auto priorState = state_;
     const bool wasPending = pending_;
     pending_ = false;
-    if (panel_ == Panel::Dashboard) {
+    if (panel_ == Panel::Dashboard && !covers_) {
+      state_ = State::Ready;
+    } else if (panel_ == Panel::Dashboard) {
       library_.readWindow(*covers_);
       bool catalogValidWindow = covers_->count <= 8 && covers_->windowCount <= 2 && covers_->bytes <= LibraryBytes &&
                                 (!covers_->windowCount || covers_->provenance.accountEpoch == accountEpoch_);
@@ -683,7 +690,7 @@ bool CatalogSurface::pollCatalog() {
       result_.provenance = retainedProvenance_;
       for (uint8_t i = 0; i < retainedCount_; ++i) result_.entries[i] = retained_[i];
     }
-    const uint64_t publication = panel_ == Panel::Dashboard ? covers_->publication
+    const uint64_t publication = panel_ == Panel::Dashboard ? (covers_ ? covers_->publication : summary_.publication)
                                  : panel_ == Panel::Sources ? sources_.publication
                                                             : result_.publication;
     const bool contentChanged = wasPending || state_ != priorState || publication != pagePublication_;
@@ -907,7 +914,7 @@ CommandStatus CatalogSurface::activateCatalogGroupBook(uint8_t index) {
   return selectCatalogBook(result_.entries[index].book, result_.entries[index].onDevice);
 }
 CommandStatus CatalogSurface::activateCatalogShelfBook(uint8_t index) {
-  if (!catalogLive() || panel_ != Panel::Dashboard || index >= 8) return CommandStatus::Unavailable;
+  if (!catalogLive() || panel_ != Panel::Dashboard || index >= 8 || !covers_) return CommandStatus::Unavailable;
   const uint8_t shelf = index / 4, item = index % 4;
   if (shelf >= covers_->windowCount || item >= covers_->windows[shelf].count) return CommandStatus::Unavailable;
   const auto actual = covers_->windows[shelf].first + item;
@@ -1060,7 +1067,7 @@ CommandStatus CatalogSurface::catalogDetails(uint8_t catalogRow) {
   autoOpen_ = connecting_ = preparing_ = false;
   if (!catalogLive()) return CommandStatus::Unavailable;
   if (panel_ == Panel::Dashboard) {
-    if (!catalogRow || catalogRow == 5 || catalogRow >= 10) return CommandStatus::Unavailable;
+    if (!catalogRow || catalogRow == 5 || catalogRow >= 10 || !covers_) return CommandStatus::Unavailable;
     const uint8_t shelf = catalogRow > 5 ? 1 : 0;
     const uint8_t item = shelf ? catalogRow - 6 : catalogRow - 1;
     if (shelf >= covers_->windowCount || item >= covers_->windows[shelf].count) return CommandStatus::Unavailable;

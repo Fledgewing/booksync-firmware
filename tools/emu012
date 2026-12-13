@@ -82,6 +82,8 @@ def sanitize(line, redactor):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSC\] Library shelves discover=\d+/[0-4] recent=\d+/[0-4]", line.strip()):
         return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSC\] Library hub rows=4 shelves=0", line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Request panel=[0-5] root=[0-8] offset=\d+",line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
@@ -698,8 +700,9 @@ def boot_work_quiet(log):
 REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed", "full-refresh-request-not-admitted")
 # Scenarios that boot the state the first Full refresh published (a reader
 # with a saved full catalog): they clone it, its account and its server port.
-AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync")
-LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled")
+AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync", "library-no-sync")
+LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
+LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -757,20 +760,26 @@ def request_full_refresh(session):
 SHELVES = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSC\] Library shelves discover=(\d+)/([0-4]) recent=(\d+)/([0-4])\s*$",
                      re.MULTILINE)
 SCENE = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSLIST\] Scene panel=\d+ root=\d+\s*$", re.MULTILINE)
+HUB = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSC\] Library hub rows=4 shelves=0\s*$", re.MULTILINE)
+HUB_ROWS = ("Catalog", "Authors", "Series", "On card")
 
 
 def open_library_after_sync(session):
-    """Home -> Library right after the boot sync, on a saved full catalog.
+    """Home -> Library right after boot, on a saved full catalog.
 
-    The hub's Discover and Recently added shelves read the saved catalog; on the
-    no-PSRAM X3 the Recently added shelf scans every saved row. Proof is numeric:
-    a new catalog scene, then the shelves' settle line. Floors and [ERR] lines
-    are judged by the shared telemetry.
+    X4 Pro: the hub's Discover and Recently added shelves read the saved
+    catalog. Proof is numeric: a new catalog scene, then the shelves' settle
+    line. X3 (no PSRAM): the hub has no shelves, only its four browse rows.
+    Proof is a new scene, then `[BSC] Library hub rows=4 shelves=0`, and on a
+    synthetic state a screenshot whose OCR shows the four rows. Floors and
+    [ERR] lines are judged by the shared telemetry.
     """
     wait_boot_work_quiet(session)
     nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
     home = home_route(session.args.device, nav)
+    x3 = session.args.device == "x3"
     shelves_before = len(SHELVES.findall(session.log()))
+    hubs_before = len(HUB.findall(session.log()))
     for attempt in range(1, REQUEST_ATTEMPTS + 1):
         scenes = len(SCENE.findall(session.log()))
         session.command("do", *home, *nav["library"])
@@ -778,6 +787,18 @@ def open_library_after_sync(session):
             break
     else:
         raise ValueError("library-not-entered")
+    if x3:
+        evidence = {"libraryEntered": True, "attempts": attempt}
+        if session.capture:
+            # Shot before the verdict, so a failing build still leaves its hub;
+            # drive copies it into the scenario's captures as library-hub*.png.
+            text, _ = capture_text(session, "library-hub")
+            evidence["hubRowsShown"] = [row for row in HUB_ROWS if re.search(re.escape(row), text)]
+        if not landed(session, HUB, hubs_before, 10):
+            raise ValueError("library-hub-not-shown")
+        session.command("do", "wait:5", "heap:library-hub")
+        evidence["hubShelves"] = 0
+        return evidence
     for _ in range(120):  # 10 guest minutes in 5-second steps
         if len(SHELVES.findall(session.log())) > shelves_before:
             break
@@ -790,11 +811,28 @@ def open_library_after_sync(session):
             "recent": recent, "recentState": recent_state}
 
 
-def qualify_library_after_sync(result, log):
-    """Both shelves filled, with no shelf allocation failure."""
+def qualify_library_after_sync(result, log, device="x4pro", no_sync=False):
+    """X4 Pro: both shelves filled, no shelf allocation failure. X3: the
+    shelf-less hub with its four rows (OCR on synthetic states) and no
+    `Cannot allocate` line at all. `no_sync`: the boot sync could not join
+    Wi-Fi by design; that one visible error line is expected."""
+    lines = log.splitlines()
+    if no_sync:
+        errors = [x for x in lines if "[ERR]" in x and "[GYR] SDK IMU not found" not in x]
+        if errors and all(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in errors):
+            result["reasons"] = [x for x in result["reasons"] if x != "error-line"]
+    evidence = result.get("evidence", {})
+    if device == "x3":
+        if re.search(r"\[ERR\] (?:\[\w+\] )?Cannot allocate", log):
+            result["reasons"].append("library-allocation-failed")
+        if evidence.get("libraryEntered") and evidence.get("hubShelves") != 0:
+            result["reasons"].append("library-hub-not-shown")
+        if "hubRowsShown" in evidence and len(evidence["hubRowsShown"]) != len(HUB_ROWS):
+            result["reasons"].append("library-hub-rows-missing")
+        result["ok"] = not result["reasons"]
+        return
     if re.search(r"\[ERR\] \[BSC\] Cannot allocate (?:saved catalog shelf|Recently added scan) workspace", log):
         result["reasons"].append("library-shelf-allocation-failed")
-    evidence = result.get("evidence", {})
     ready = 1  # Availability::Ready
     if evidence.get("libraryEntered") and not (
         evidence.get("discoverState") == ready and evidence.get("recentState") == ready
@@ -913,7 +951,7 @@ def drive(args, binary, scenario, steps, monitor=False):
             elif steps == ["full-refresh-request"]:
                 requested = request_full_refresh(session)
                 response = ""
-            elif steps == ["library-after-sync"]:
+            elif steps == ["library-after-sync"] or steps == ["library-no-sync"]:
                 evidence = open_library_after_sync(session)
                 response = ""
             else:
@@ -1858,6 +1896,7 @@ def run_all(ns, output, states):
             "full-refresh",
             "full-refresh-repeat",
             "library-after-sync",
+            "library-no-sync",
             "screens",
             "settings-no-wifi",
             "settings-wifi",
@@ -1866,6 +1905,8 @@ def run_all(ns, output, states):
         if (ns.only is None or scenario == ns.only
             or (ns.only in AFTER_FULL_REFRESH and scenario == "full-refresh"))
         and (scenario not in AFTER_FULL_REFRESH or signed or ns.x3_baseline == "e2e")
+        # The no-sync entry guards the no-PSRAM X3; the X4 Pro hub keeps shelves.
+        and (scenario != "library-no-sync" or device == "x3")
     ]
     # The synthetic X3 repeat must reach the same loopback port its first pass
     # saved in the reader's account.
@@ -1905,6 +1946,8 @@ def run_all(ns, output, states):
                         SUPERVISOR.wait_available()
                     host_diag.wait_signed_identity(BASE)
                 capture = scenario == "screens" or scenario.startswith("settings-")
+                # Synthetic (unsigned) library states keep a hub screenshot.
+                capture = capture or (scenario in LIBRARY_SCENARIOS and not signed)
                 if scenario in AFTER_FULL_REFRESH:
                     first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
                     if not first or not first["ok"]:
@@ -2065,9 +2108,13 @@ def run_all(ns, output, states):
                     result["firstPass"] = {key: first.get(key) for key in (
                         "internalMin", "internalLargest", "psramMin", "psramLargest")}
                     result["ok"] = not result["reasons"]
-                elif scenario == "library-after-sync":
-                    result = drive(args, binary, scenario, ["library-after-sync"])
-                    qualify_library_after_sync(result, (output / scenario / "firmware.log").read_text())
+                elif scenario in LIBRARY_SCENARIOS:
+                    if scenario == "library-no-sync":
+                        # Same saved catalog; the boot sync cannot join Wi-Fi.
+                        replace_saved_wifi_with_missing_ap(args)
+                    result = drive(args, binary, scenario, [scenario])
+                    qualify_library_after_sync(result, (output / scenario / "firmware.log").read_text(), device,
+                                               scenario == "library-no-sync")
                 elif scenario == "screens":
                     steps = ["tour"]
                     result = drive(args, binary, scenario, steps)
@@ -2331,6 +2378,7 @@ def main():
             "full-refresh",
             "full-refresh-repeat",
             "library-after-sync",
+            "library-no-sync",
             "settings-no-wifi",
             "settings-wifi",
             "settings-failed-sign-in",
