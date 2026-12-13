@@ -80,6 +80,13 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
   if scene=='device-settings':
    assert 'Screen and display' in labels and 'Button shortcuts' in labels, labels
    assert '…' not in labels, labels
+ if name=='x4-pro':
+  # Home during a sync: the widget owner is parked, yet Home still says what
+  # is happening above the tab bar instead of showing an empty page.
+  image=Image.open(out/'home-syncing.pgm'); image.save(out/'home-syncing.png')
+  lines=(out/'home-syncing.txt').read_text().splitlines()
+  assert 'Syncing library...' in lines and 'Cards return when sync ends' in lines, lines
+  assert {'Home','Library','Settings'} <= set(lines), lines
  assert headers['settings']==headers['device-settings'], headers
  # Re-enter with a real Recovery service containing one report. Compare the
  # complete rendered list, so extra onboarding/dialog titles cannot hide.

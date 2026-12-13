@@ -1326,9 +1326,31 @@ TEST(QueryDirectory, GroupPrefixOrderingMatchesScannerForShortCaseAndWideLabels)
   storage::ProjectionStore store(9, 1, {"fixture-server", "fixture-account"});
   CatalogRow metadata{};
   storage::IndexRecord record{};
-  const char* labels[] = {"abcd",  "ABCD",   "abcde", "abcD a", "abc",    "ab",     "a",      "B",
-                          "b",     "abce",   "abcc",  "Zed",    "zed",    "\xc3\xa9" "clair", "\xc3\xa9", "~tilde",
-                          "abcd~", "abcdA",  "aBcDa", "a b",    "a-b",    "",       "Writer", "writer"};
+  const char* labels[] = {"abcd",
+                          "ABCD",
+                          "abcde",
+                          "abcD a",
+                          "abc",
+                          "ab",
+                          "a",
+                          "B",
+                          "b",
+                          "abce",
+                          "abcc",
+                          "Zed",
+                          "zed",
+                          "\xc3\xa9"
+                          "clair",
+                          "\xc3\xa9",
+                          "~tilde",
+                          "abcd~",
+                          "abcdA",
+                          "aBcDa",
+                          "a b",
+                          "a-b",
+                          "",
+                          "Writer",
+                          "writer"};
   constexpr unsigned count = sizeof(labels) / sizeof(labels[0]);
   ASSERT_TRUE(store.begin());
   for (unsigned n = 0; n < count * 2; ++n) {
@@ -1374,6 +1396,68 @@ TEST(QueryDirectory, GroupPrefixOrderingMatchesScannerForShortCaseAndWideLabels)
         EXPECT_EQ(b.entries[i].book.key, a.entries[i].book.key);
       }
     }
+}
+
+TEST(QueryDirectory, ReopenedAuthorAndSeriesListsReuseTheirSortedGroups) {
+  card = {};
+  card.recordEvents = false;
+  storage::ProjectionStore store(9, 1, {"fixture-server", "fixture-account"});
+  CatalogRow metadata{};
+  storage::IndexRecord record{};
+  ASSERT_TRUE(store.begin());
+  for (unsigned n = 0; n < 40; ++n) {
+    std::snprintf(metadata.alias.data(), metadata.alias.size(), "%u", n + 1);
+    std::snprintf(record.title.data(), record.title.size(), "Book %03u", n);
+    metadata.title = record.title;
+    metadata.authorCount = 1;
+    std::snprintf(metadata.authors[0].data(), 96, "Writer %u", n % 7);
+    std::snprintf(metadata.series.data(), metadata.series.size(), "Saga %u", n % 5);
+    std::snprintf(metadata.seriesAlias.data(), metadata.seriesAlias.size(), "key-%u", n % 5);
+    ASSERT_TRUE(store.append(metadata, record));
+  }
+  ASSERT_TRUE(store.commit());
+  QueryDirectory directory(store);
+  while (directory.busy()) ASSERT_TRUE(directory.tick());
+  ASSERT_TRUE(directory.ready());
+  StoredQuerySource slow(store), fast(store);
+  fast.directory(&directory);
+  Queries baseline(slow.source()), indexed(fast.source());
+  const auto run = [](Queries& q, const QueryRequest& r, QueryResult& out) {
+    ASSERT_TRUE(q.start(r));
+    while (q.busy()) q.tick();
+    q.copyResult(out);
+  };
+  QueryRequest groups{}, books{};
+  groups.limit = books.limit = 4;
+  groups.includeCounts = books.includeCounts = false;
+  groups.kind = QueryKind::Groups;
+  books.filter.sort = QuerySort::Title;
+  QueryResult a{}, b{};
+  for (auto group : {QueryGroup::Author, QueryGroup::Series}) {
+    groups.filter.group = group;
+    groups.offset = 0;
+    run(indexed, groups, b);
+    const auto cold = directory.fullPlans();
+    run(indexed, books, b);  // A hub shelf in between replaces the single selection.
+    for (groups.offset = 0; groups.offset < 8; groups.offset += groups.limit) {
+      run(indexed, groups, b);
+      run(baseline, groups, a);
+      ASSERT_EQ(b.availability, Availability::Ready);
+      ASSERT_EQ(b.count, a.count);
+      for (unsigned i = 0; i < a.count; ++i) {
+        EXPECT_EQ(b.entries[i].label, a.entries[i].label);
+        EXPECT_EQ(b.entries[i].books, a.entries[i].books);
+      }
+    }
+    EXPECT_EQ(directory.fullPlans(), cold + 1) << "only the hub shelf may rebuild a selection";
+  }
+  // A filtered list is not the plain list: it must plan again, never reuse.
+  groups.filter.group = QueryGroup::Author;
+  groups.filter.show = QueryShow::Reading;
+  groups.offset = 0;
+  const auto before = directory.fullPlans();
+  run(indexed, groups, b);
+  EXPECT_EQ(directory.fullPlans(), before + 1);
 }
 
 TEST(QueryDirectory, LargeFilteredPagesUseBoundedReadsAndRetireWithTheirGeneration) {

@@ -469,6 +469,7 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   }
   out.membershipComplete = !(request.seriesKey[0] || request.filter.group == QueryGroup::Series);
   const uint32_t count = total();
+  auto* memo = groupMemo(request);
   if (!entries_) {
     // A book/group needs one entry; author facets can need each checked author
     // mention plus eight selected-but-absent values. Allocate this maximum once,
@@ -483,7 +484,18 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   uint32_t length = 0;
   const bool facets = request.kind == QueryKind::Facets, groups = request.kind == QueryKind::Groups;
   scratch_->selectionRequest = request;
+  if (memo && memo->ready) {
+    std::memcpy(entries_.get(), memo->entries.get(), size_t(memo->length) * sizeof(Entry));
+    static_cast<QueryResultInfo&>(out) = memo->info;
+    out.requestId = request.requestId;
+    scratch_->selectionInfo = memo->info;
+    scratch_->selectionLength = memo->length;
+    scratch_->selectionReady = true;
+    LOG_INF("BSQI", "Plan reused groups=%u", unsigned(memo->length));
+    return page(request, decoded, context, test, memo->length);
+  }
   [[maybe_unused]] const auto began = queryClock();
+  ++fullPlans_;
   length = gather(request, decoded, context, test);
   [[maybe_unused]] const auto gathered = queryClock();
   if (!test(context, QueryPlanValidity)) {
@@ -501,10 +513,39 @@ QueryResult* QueryDirectory::plan(const QueryRequest& request, QueryRecord& deco
   scratch_->selectionInfo = out;
   scratch_->selectionLength = length;
   scratch_->selectionReady = true;
+  if (memo && length) {
+    memo->entries = makeAlignedByteBufferNoThrow(size_t(length) * sizeof(Entry), Pool);
+    if (memo->entries) {
+      std::memcpy(memo->entries.get(), entries_.get(), size_t(length) * sizeof(Entry));
+      memo->info = out;
+      memo->length = length;
+      memo->ready = true;
+    }
+  }
   auto* result = page(request, decoded, context, test, length);
   LOG_INF("BSQI", "Plan gatherMs=%u sortMs=%u pageMs=%u", unsigned(gathered - began), unsigned(sorted - gathered),
           unsigned(queryClock() - sorted));
   return result;
+}
+QueryDirectory::GroupMemo* QueryDirectory::groupMemo(const QueryRequest& request) {
+  const auto group = request.filter.group;
+  if (request.kind != QueryKind::Groups || (group != QueryGroup::Author && group != QueryGroup::Series) ||
+      request.scope[0] || request.seriesKey[0])
+    return nullptr;
+  // Field checks, not a default QueryFilter: that is kilobytes of stack.
+  const auto& f = request.filter;
+  if (f.authors.count || f.series.count || f.tags.count || f.text[0] || f.pages.hasMin || f.pages.hasMax ||
+      f.rating.hasMin || f.rating.hasMax || f.added.min[0] || f.added.max[0] || f.show != QueryShow::All ||
+      f.where != QueryWhere::Anywhere || f.wantToRead || f.withoutSeries || f.withoutAuthor)
+    return nullptr;
+  auto& memo = groupMemos_[group == QueryGroup::Series];
+  if (memo.ready && (memo.sort != f.sort || memo.descending != f.descending)) {
+    memo.entries = {};
+    memo.ready = false;
+  }
+  memo.sort = f.sort;
+  memo.descending = f.descending;
+  return &memo;
 }
 uint32_t QueryDirectory::gather(const QueryRequest& request, QueryRecord& decoded, void* context, Test test) {
   auto& out = scratch_->result;
@@ -717,8 +758,7 @@ void QueryDirectory::sortSelection(const QueryRequest& request, uint32_t& length
       sortGroupPrefix_ = groups;
       for (uint32_t i = 0; sortGroupPrefix_ && i < length; ++i)
         entries[i].books = groupPrefix(selectionLabel(entries[i]));
-      if (!std::is_sorted(entries, entries + length, Order{*this}))
-        std::sort(entries, entries + length, Order{*this});
+      if (!std::is_sorted(entries, entries + length, Order{*this})) std::sort(entries, entries + length, Order{*this});
       for (uint32_t i = 0; sortGroupPrefix_ && i < length; ++i) entries[i].books = 1;
       sortGroupPrefix_ = false;
     }

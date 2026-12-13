@@ -30,6 +30,10 @@
 
 - On the X3, opening On card from the Library hub no longer runs the reader short of memory. The books on the card open as their own list, and the hub frees its memory until you go back.
 
+- On the X4 Pro, Home no longer goes blank while a sync runs. Sync frees Home's cards for memory; Home now shows a "Syncing library..." card until they return.
+
+- On the X4 Pro, Authors and Series open faster after the first time. The sorted lists are kept until the next sync instead of being rebuilt from every book on each open.
+
 - On the X4 Pro, joining saved Wi-Fi for a sync now sets the clock. Home's time, This week, Streak and Today no longer stay empty after a successful sync.
 
 - On the X3, a sync no longer leaves small Wi-Fi and TLS objects inside the screen memory it borrows, which could leave too little contiguous memory when the sync finished. The device now checks that the borrowed block comes back whole and logs an error if it does not.

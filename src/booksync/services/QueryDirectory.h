@@ -23,6 +23,7 @@ class QueryDirectory {
   using Test =
       bool (*)(void*, uint8_t);  // 0=matches, 1=omit facet, 2+option=option match, 64+option=selected, 255=valid plan.
   QueryResult* plan(const QueryRequest&, QueryRecord&, void*, Test);
+  uint32_t fullPlans() const { return fullPlans_; }  // Gather+sort passes; memo hits do not count.
 
  private:
   struct Row {
@@ -47,6 +48,19 @@ class QueryDirectory {
   void prepareSortPrefixes(uint32_t);
   struct Scratch;
   struct Order;
+  // Plain Authors/Series lists depend only on this directory's rows, which are
+  // fixed for its lifetime. Keep their sorted groups so a reopen skips the
+  // full gather and sort (the stored browse files are no longer built).
+  struct GroupMemo {
+    HeapByteBuffer entries;
+    QueryResultInfo info{};
+    uint32_t length = 0;
+    QuerySort sort = QuerySort::Order;
+    bool descending = false, ready = false;
+  };
+  std::array<GroupMemo, 2> groupMemos_{};
+  uint32_t fullPlans_ = 0;
+  GroupMemo* groupMemo(const QueryRequest&);
   storage::ProjectionStore& store_;
   HeapByteBuffer rows_, strings_, entries_;
 #if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)

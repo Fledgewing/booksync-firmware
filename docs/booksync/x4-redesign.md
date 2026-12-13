@@ -123,19 +123,17 @@ listed as "not saved". The status line shows only what is known.
 
 ## Data: why Home sections showed nothing
 
-- **Home froze for about 6 s on every entry.** The stats worker recovers the
-  page journal on the main loop before any card can publish.
-  `PageJournal::recover` probed all 782 possible segment slots, each with
-  several SD `exists`/`open` calls, even on an empty card. In the emulator
-  that was 5.7 s with input dead and every card on "Loading saved data".
-  It ran again on each Home entry, page change and clock change, for example
-  right after the Wi-Fi time sync. Recovery now lists the journal folder once
-  and probes only up to the highest segment present. Hole detection is
-  unchanged, and recovery falls back to the full probe if the listing fails.
-  Cards now settle within the first refresh.
-- **Network phases park Home.** While a sync uses the network, Home releases
-  its widgets and the local library to free memory, then rebuilds them
-  afterwards. That is memory policy and is unchanged.
+- **Home froze for about 6 s on every entry.** Journal recovery probed all
+  782 segment slots on the SD card on the main loop. The speed work (#156,
+  `storage/SegmentSlots.h`) now lists the folder once; this branch uses it.
+- **Network phases park Home, and the X4 Pro showed it blank.** Every sync
+  start parks Home's widgets and the local library to free internal RAM
+  (`NetworkPhase.cpp` `park()`). The X3 does not repaint Home then, but the
+  X4 Pro keeps its framebuffer and does, so it painted a status bar and tab
+  bar with no cards for the whole sync. Keeping the widgets would cost the
+  internal RAM the sync needs (the device log reached 31 KB free), so Home
+  now draws one "Syncing library..." card while parked and its cards return
+  when the sync ends.
 - **No clock on the X4 Pro.** The X4 Pro's clock was still unknown after a cold-boot sync, because sync joined Wi-Fi
   without starting SNTP. The clock stayed unknown, so every dated stat
   (This week, Streak, Today) stayed in its "not saved" state.
@@ -148,3 +146,19 @@ listed as "not saved". The status line shows only what is known.
   demand (`WidgetHost::dispatchWidget`).
 - **Stats need reading history, and Goal needs server stats.** Their empty
   state says what to do ("Read a book to start", "Sync to load your goal").
+
+## Library speed (X4 Pro)
+
+Measured with `tools/emu012_switch_timing.py` on the 10,020-book fixture, 3
+rounds each. Every page costs one 593 ms fast refresh, the same for the hub,
+Catalog, Authors and Series: no grey refresh is involved, so covers stay. The
+extra time on Authors and Series was the query: each open gathered and sorted
+all 10,020 books (about 460 ms for Authors, 390 ms for Series) because the hub
+shelves replace the directory's single saved selection. Plain Authors and
+Series lists are now kept sorted for the life of the directory
+(`QueryDirectory` `GroupMemo`), so only the first open after a sync pays the
+sort. First to settled frame, before -> after (rounds 2-3): Authors 1067 ->
+643 ms, Series 965 -> 598 ms (0.11: 617 / 600). The first open after a sync
+is unchanged (about 1070 / 970 ms); making that one fast needs the sort moved
+off the open (precomputed when the directory is built), which is query-engine
+work left for a follow-up.

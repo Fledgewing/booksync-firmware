@@ -1009,7 +1009,10 @@ class ShellActivity final : public Activity {
   }
   void paintDeviceHome() {
     paintStatusBar();
-    if (widgets) {
+    // Home entered during a sync (the boot sync, say) builds its widget host
+    // while the local library is parked, so its page has no cards yet.
+    const bool cards = widgets && widgets->page().count;
+    if (cards) {
       const auto p = cardPlan();
       for (uint8_t s = 0; s < p.count; ++s) {
         const auto b = p.slots[s].box;
@@ -1049,6 +1052,15 @@ class ShellActivity final : public Activity {
         renderer.drawLine(cx - 12, cy - 4 * d, cx, cy + 4 * d, 3, true);
         renderer.drawLine(cx, cy + 4 * d, cx + 12, cy - 4 * d, 3, true);
       }
+    } else if (networkCachesParked || networkAdmission().busy()) {
+      // A sync parks the widget owner and the local library to free internal
+      // RAM (NetworkPhase.cpp park()). The Pro keeps its framebuffer and still
+      // repaints Home then, so say what is happening instead of a blank Home.
+      const auto a = cardArea();
+      const int pad = homecards::Pad, height = 132;
+      renderer.drawRoundedRect(a.x, a.y, a.width, height, 2, 12, true);
+      cardText({a.x + pad, a.y + 16, a.width - 2 * pad, 40}, tr(STR_HOME_SYNC_RUNNING), CardType::Title);
+      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72}, tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
     }
     paintTabBar();
   }
