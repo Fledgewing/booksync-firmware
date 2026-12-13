@@ -19830,6 +19830,11 @@
       "rationale": "Build-time handshake recovery and bounded receive-fault counters for the pinned transport; no server/API or UI policy.",
       "role": "transport"
     },
+    "tailnet/route_sources.py": {
+      "includes": [],
+      "rationale": "Build-time removal of the pinned MicroLink route parsers when the device is not a subnet router; any advertised route is still refused at the same check.",
+      "role": "transport"
+    },
     "tailnet/shim/TailnetWifiRx.c": {
       "includes": [
         "esp_netif.h",
