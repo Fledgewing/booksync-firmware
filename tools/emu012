@@ -1003,7 +1003,7 @@ def screen(session, output, name, pattern):
         ):
             session.command(
                 "do",
-                "touch:240,416" if session.args.device == "x4pro" else "press:confirm",
+                "touch:240,391" if session.args.device == "x4pro" else "press:confirm",
             )
             session.command(
                 "do",
@@ -1050,6 +1050,9 @@ HOME_TABS = r"(?m)^\W*Home\s+Library\s+Settings\W*$"
 HOME_CONTENT = r"Continue Reading|Also reading|Reading streak"
 
 
+# Recovery pages (upgrade news, first run) lead with their title directly under
+# the header, so the X4 Pro primary action sits 25 px higher than under the old
+# caption line: Continue is centred at y=391, Use saved books at y=247.
 def ensure_home(session, output):
     idle_attempts = 0
     previous = None
@@ -1078,7 +1081,7 @@ def ensure_home(session, output):
         ):
             session.command(
                 "do",
-                ("touch:240,416" if "A familiar place" in text else "touch:240,272")
+                ("touch:240,391" if "A familiar place" in text else "touch:240,247")
                 if session.args.device == "x4pro"
                 else "press:confirm",
             )
