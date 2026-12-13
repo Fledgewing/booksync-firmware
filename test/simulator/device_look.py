@@ -39,13 +39,17 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
   assert not ({'Previous', 'Next'} & set(labels.splitlines())) if name=='x4-pro' else True
   if scene in ('settings','device-settings'):
    b=boxes(scene)
-   # One page frame: the same Back capsule and brand at the same place on
-   # the menu and on the device hub, clear of the top edge.
+   # One page frame: a single large Back, clear of the top edge, then the
+   # page title once in large type. No brand line, no subtitle.
    head=[x for x in b if x[4] in ('‹ Back','BookSync')]
-   assert len(head)==2 and min(x[1] for x in head)>=16, head
+   assert [x[4] for x in head]==['‹ Back'] and head[0][1]>=24, head
+   assert not {'BookSync','Home, sync and this reader','Device and reader controls'} & set(labels.splitlines()), labels
    headers[scene]=[x[:4] for x in head]
+   name_=('Settings' if scene=='settings' else 'Device settings')
+   titles=[x for x in b if x[4]==name_]
+   assert len(titles)==1 and titles[0][3]>head[0][3] and titles[0][1]>head[0][1]+head[0][3], (titles,head)
    # Finger-sized rows: consecutive row labels are at least 62 px apart.
-   title=[x for x in b if x[4]==('Settings' if scene=='settings' else 'Device settings')][0]
+   title=titles[0]
    rows=[x for x in b if x[4] not in CHROME and x[1]>title[1] and not re.fullmatch(r'\d+ / \d+',x[4])]
    ys=[x[1] for x in rows]
    gaps=[q-p for p,q in zip(ys,ys[1:])]

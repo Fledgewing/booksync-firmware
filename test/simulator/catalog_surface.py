@@ -56,6 +56,11 @@ assert labels.count('No books here yet.') == 2, labels
 assert not any('Not saved' in x or '—' in x for x in labels), labels
 unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
 assert not any('collections' in v['label'] for v in unknown['texts'])
+# Unknown counts are never dash placeholders, and a shelf link without a known
+# total is hidden rather than printed as "All (—)".
+unknown_labels = [v['label'] for v in unknown['texts']]
+assert not any('—' in x for x in unknown_labels), unknown_labels
+assert all(any(c.isdigit() for c in x) for x in unknown_labels if x.startswith('All (')), unknown_labels
 assert log.count('Catalog Back PASS:') == 32
 
 # The retained F36a Series specimens must stay distinct from the F36c cards.

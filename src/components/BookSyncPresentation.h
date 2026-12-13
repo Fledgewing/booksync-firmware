@@ -9,8 +9,8 @@
 namespace BookSyncPresentation {
 // One layout standard for every BookSync screen (X3 and X4 family share it).
 // Physical pixels; touch targets come from DeviceMetrics::target().
-constexpr int kScreenTopGap = 16;    // bezel-safe gap above every native header
-constexpr int kHeaderPixels = 74;    // Back + "BookSync" + subtitle, then a rule
+constexpr int kScreenTopGap = 24;    // bezel-safe gap above every native header
+constexpr int kHeaderPixels = 66;    // Back alone, then a rule; the page title leads the content
 constexpr int kContentGap = 16;      // rule to first content line
 constexpr int kMarginPixels = 18;    // left/right content margin
 constexpr int kRowPixels = 62;       // list rows and settings rows

@@ -119,6 +119,11 @@ def audit(reports, profile, only_suite=None):
         suite = 'catalog-surface' if row.startswith('download-') else 'series-surfaces'
         if only_suite and suite != only_suite:
             continue
+        if suite == 'series-surfaces' and ('word' in item['expected'] or 'mockup_density' in item['expected']):
+            # x4-redesign: Series rows and the grouped header follow the one
+            # BookSync header (series_presentation_checks.check_header), not
+            # pinned mockup word positions or header ink density.
+            continue
         image = Image.open(reports / suite / (row + '.pgm')).convert('L')
         boxes = json.loads((reports / suite / (row + '.geometry.json')).read_text())
         if isinstance(boxes, dict):

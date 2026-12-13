@@ -149,15 +149,7 @@ class RefreshScreen final : public Activity {
     renderer.clearScreen();
     const auto f = frame();
     const auto c = f.content();
-    if (f.touch)
-      kit::header(renderer, f, tr(STR_HOME_SYNC_NOW));
-    else {
-      const auto h = f.header();
-      kit::text(renderer, f, Rect{c.x, h.y + f.unit(8), c.width, f.unit(25)}, tr(STR_BOOKSYNC_NAME), kit::Type::Brand);
-      kit::text(renderer, f, Rect{c.x, h.y + f.unit(32), c.width, f.unit(25)}, tr(STR_HOME_SYNC_NOW),
-                kit::Type::Caption);
-      renderer.drawLine(h.x, h.y + h.height, h.x + h.width - 1, h.y + h.height);
-    }
+    kit::header(renderer, f, tr(STR_HOME_SYNC_NOW));
 
     kit::paragraph(renderer, f, Rect{c.x, c.y, c.width, f.unit(70)}, tr(STR_REFRESH_TITLE), kit::Type::Title);
     char stepText[128];

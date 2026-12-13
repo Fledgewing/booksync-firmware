@@ -434,28 +434,34 @@ class SeriesActivity final : public Activity {
       std::snprintf(out, capacity, tr(STR_SERIES_SIZE_DECIMAL_FORMAT), double(bytes) / unit, suffix);
   }
   Rect headerSearchTarget() const { return chrome().icon(); }
+  // The same large Back capsule as every BookSync header; drawn, tapped and
+  // scripted from this one rect.
+  Rect backCapsule() const {
+    namespace kit = BookSyncPresentation;
+    char label[64];
+    std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    auto back = chrome().back();
+    back.width = std::max(
+        back.width, renderer.getTextWidth(kit::font(kit::Type::Label), label, EpdFontFamily::BOLD) + seriesScale(36));
+    return back;
+  }
   void header() const {
-    auto s = seriesCanvas();
-    drawSeriesHeaderStatus(renderer, s.x, s.y, s.width, headerStatus_);
-    s.y += seriesScale(24);
+    namespace kit = BookSyncPresentation;
+    const auto s = seriesCanvas();
+    const auto f = chrome();
     const auto target = headerSearchTarget();
-    const int cy = target.y + target.height / 2;
-    const auto back = chrome().back();
-    const int backX = s.x + seriesScale(16);
-    renderer.drawIcon(icon_booksync_back_25.bits, backX, cy - 12, 25);
-    const int backWidth = renderer.getTextWidth(BookSyncPresentation::font(BookSyncPresentation::Type::Back),
-                                                tr(STR_BACK), EpdFontFamily::BOLD);
-    const int titleX = s.x + seriesScale(44) + backWidth + seriesScale(16);
-    BookSyncPresentation::text(renderer, chrome(), Rect{s.x + seriesScale(44), back.y, backWidth, back.height},
-                               tr(STR_BACK), BookSyncPresentation::Type::Back);
-    const auto titleInk = renderer.getTextVerticalBounds(titleFont(), tr(STR_SERIES_TITLE), EpdFontFamily::BOLD);
-    text(Rect{titleX, cy - (titleInk.top + titleInk.bottom) / 2, target.x - titleX - seriesScale(12),
-              std::max(titleLine_, titleInk.bottom)},
-         tr(STR_SERIES_TITLE), true, titleFont());
+    const auto back = backCapsule();
+    char label[64];
+    std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    renderer.drawRoundedRect(back.x, back.y, back.width, back.height, 2, back.height / 2, true);
+    kit::text(renderer, f, back, label, kit::Type::Label, true);
+    const int titleX = back.x + back.width + seriesScale(14);
+    kit::text(renderer, f, Rect{titleX, back.y, target.x - titleX - seriesScale(12), back.height}, tr(STR_SERIES_TITLE),
+              kit::Type::SurfaceTitle);
     const bool focused =
         !CROSSINK_APP_CAP_TOUCH && series_.scene() == SeriesScene::Page && focus_ == series_.members().count + 1;
-    BookSyncPresentation::headerAction(renderer, chrome(), nullptr, true, focused);
-    renderer.drawLine(s.x, s.y + seriesScale(58), s.x + s.width, s.y + seriesScale(58));
+    kit::headerAction(renderer, f, nullptr, true, focused);
+    renderer.drawLine(s.x, s.y + seriesScale(82), s.x + s.width, s.y + seriesScale(82));
   }
   int totalsBarY(int y) const {
     return y + std::max(renderer.getLineHeight(SERIES_NUMBER_FONT_ID), smallLine() + seriesScale(8)) + seriesScale(3);
@@ -1124,8 +1130,7 @@ class SeriesActivity final : public Activity {
     int x = 0, y = 0;
     const bool tapped = mappedInput.wasScreenTapped(x, y);
     const auto s = seriesCanvas();
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        (tapped && inside(Rect{s.x, s.y + seriesScale(16), seriesScale(100), seriesScale(58)}, x, y))) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) || (tapped && inside(backCapsule(), x, y))) {
       series_.backSeries();
       changed = true;
     } else if (series_.scene() == SeriesScene::Count) {
@@ -1350,7 +1355,7 @@ class SeriesActivity final : public Activity {
   void scenarioBack() {
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInput.hasTouch()) {
-      const auto b = chrome().back();
+      const auto b = backCapsule();
       const int x = b.x + b.width / 2, y = b.y + b.height / 2;
       mappedInput.simulatorInjectTouchDown(x, y);
       mappedInput.simulatorInjectTouchRelease(x, y);

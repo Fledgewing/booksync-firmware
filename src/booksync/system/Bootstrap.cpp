@@ -852,10 +852,14 @@ class ShellActivity final : public Activity {
     if (!stats || stats->state != StatsCardState::Ready || !stats->value.known) return;
     const auto n = static_cast<unsigned long long>(stats->value.value);
     if (kind == WidgetKind::Week || kind == WidgetKind::Today || kind == WidgetKind::Year ||
-        kind == WidgetKind::Monthly || kind == WidgetKind::Forecast)
-      std::snprintf(value, size, tr(STR_HOME_STATS_TIME_FORMAT), static_cast<unsigned long long>(stats->hours),
-                    static_cast<unsigned long long>(stats->minutes));
-    else if (kind == WidgetKind::Goal && stats->best.known)
+        kind == WidgetKind::Monthly || kind == WidgetKind::Forecast) {
+      // Ten hours or more reads as whole hours so the number fits a half card.
+      if (stats->hours >= 10)
+        std::snprintf(value, size, tr(STR_HOME_STATS_HOURS_FORMAT), static_cast<unsigned long long>(stats->hours));
+      else
+        std::snprintf(value, size, tr(STR_HOME_STATS_TIME_FORMAT), static_cast<unsigned long long>(stats->hours),
+                      static_cast<unsigned long long>(stats->minutes));
+    } else if (kind == WidgetKind::Goal && stats->best.known)
       std::snprintf(value, size, "%llu/%llu", n, static_cast<unsigned long long>(stats->best.value));
     else
       std::snprintf(value, size, "%llu", n);
@@ -896,20 +900,7 @@ class ShellActivity final : public Activity {
   }
   const char* syncStatusText(const SyncWidget* value, TimeCardState state) const {
     if (!value) return tr(STR_HOME_CARD_NOT_SYNCED);
-    return value->issue == SyncIssue::ConnectingTunnel    ? tr(STR_SYNC_TUNNEL_CONNECTING)
-           : value->issue == SyncIssue::Unreachable       ? tr(STR_SYNC_CANNOT_REACH_SERVER)
-           : value->issue == SyncIssue::TunnelUnreachable ? tr(STR_SYNC_TAILNET_UNREACHABLE)
-           : value->issue == SyncIssue::WifiFailed        ? tr(STR_SYNC_WIFI_FAILED)
-           : value->issue == SyncIssue::Interrupted       ? tr(STR_SYNC_INTERRUPTED)
-           : value->issue == SyncIssue::Memory            ? tr(STR_CATALOG_LOW_MEMORY)
-           : value->issue == SyncIssue::Quarantined       ? tr(STR_REFRESH_QUARANTINED)
-           : value->issue == SyncIssue::ServerBusy        ? tr(STR_SYNC_SERVER_NOT_READY)
-           : value->issue == SyncIssue::SignInRequired    ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
-           : state == TimeCardState::Off                  ? stateText(WidgetState::Off)
-           : state == TimeCardState::Unsupported          ? stateText(WidgetState::Unsupported)
-           : state == TimeCardState::Empty                ? tr(STR_HOME_CARD_NOT_SYNCED)
-           : state == TimeCardState::NotSaved             ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                          : tr(STR_HOME_WIDGET_DATA_ERROR);
+    return I18N.get(homeSyncCardCopy(value->issue, state));
   }
   void paintActionCard(homecards::Box b, uint8_t index) const {
     const int pad = homecards::Pad;

@@ -501,19 +501,20 @@ class CatalogActivity final : public Activity {
     }
     if (capacity) value[out] = 0;
   }
+  // Outlined action pill used for Retry on the Library hub; focus follows
+  // the shared surface-action ring.
+  void pill(Rect action, const char* label, uint8_t control) const {
+    renderer.drawRoundedRect(action.x, action.y, action.width, action.height, 2, action.height / 2, true);
+#ifdef SIMULATOR
+    recordCatalogControl(action, catalogFocused(control), true);
+#endif
+    if (catalogFocused(control)) paintCatalogFocus(action, action.height / 2);
+    text(Rect{action.x, action.y + (action.height - catalogPixels(30)) / 2, action.width, catalogPixels(30)}, label, 22,
+         true, 1);
+    hit(action, control);
+  }
   void allLink(Rect bounds, const char* label) const {
     text(bounds, label, 14, true, 2, UI_10_FONT_ID, true, false, true);
-  }
-  void number(Rect r, CatalogCount count, bool all = false) const {
-    char value[48];
-    if (count.availability == Availability::Ready)
-      std::snprintf(value, sizeof(value), all ? tr(STR_CATALOG_ALL_FORMAT) : "%u", unsigned(count.value));
-    else
-      std::snprintf(value, sizeof(value), "%s", all ? tr(STR_CATALOG_ALL_UNKNOWN) : "—");
-    if (all)
-      allLink(r, value);
-    else
-      text(r, value, textOnly_ ? 29 : 31, true);
   }
   void paintPlaceholder(Rect r, unsigned number) const {
     char value[16];
@@ -553,7 +554,19 @@ class CatalogActivity final : public Activity {
     }
     return !title.empty() ? book.title.data() : tr(STR_CATALOG_UNTITLED);
   }
-  void catalogHeader(const char* title) const {
+  // The one Back control of every catalog page: drawn, hit-tested and traced
+  // from this rect so a tap lands exactly where the capsule is.
+  Rect catalogBack() const {
+    const auto f = presentation();
+    const auto link = f.backLink();
+    char back[64];
+    std::snprintf(back, sizeof(back), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    const int width = std::min(link.width + catalogPixels(60),
+                               renderer.getTextWidth(UI_10_FONT_ID, back, EpdFontFamily::BOLD) + catalogPixels(36));
+    return Rect{link.x, f.header().y + catalogPixels(6), width, catalogPixels(46)};
+  }
+  int catalogHeaderBottom() const { return presentation().header().y + catalogPixels(58); }
+  void catalogHeader(const char* title, int rightReserve = 0) const {
     const auto f = presentation();
     const auto h = f.header();
 #ifdef SIMULATOR
@@ -566,14 +579,16 @@ class CatalogActivity final : public Activity {
 #endif
     char back[64];
     std::snprintf(back, sizeof(back), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    // The bold native-size link shares the title row; the title starts after
-    // the measured link so translated Back labels never overlap it.
-    const auto link = f.backLink();
-    const int linkWidth = std::min(link.width, renderer.getTextWidth(UI_10_FONT_ID, back, EpdFontFamily::BOLD));
-    text(Rect{link.x, h.y + f.unit(12), link.width, f.unit(38)}, back, 19, true);
-    const int titleX = link.x + linkWidth + f.unit(BookSyncPresentation::kActionGap);
-    text(Rect{titleX, h.y + f.unit(12), h.x + h.width - f.unit(12) - titleX, f.unit(38)}, title, 23, true);
-    renderer.drawLine(h.x, h.y + f.unit(54), h.x + h.width - 1, h.y + f.unit(54));
+    // Same header as every native screen: a large Back capsule, then the
+    // page title in large bold on the same row, then one rule.
+    const Rect capsule = catalogBack();
+    renderer.drawRoundedRect(capsule.x, capsule.y, capsule.width, capsule.height, 2, capsule.height / 2, true);
+    text(Rect{capsule.x, capsule.y + (capsule.height - catalogPixels(30)) / 2, capsule.width, catalogPixels(30)}, back,
+         22, true, 1);
+    const int titleX = capsule.x + capsule.width + f.unit(BookSyncPresentation::kActionGap);
+    text(Rect{titleX, h.y + catalogPixels(10), h.x + h.width - f.unit(12) - rightReserve - titleX, catalogPixels(38)},
+         title, 30, true);
+    renderer.drawLine(h.x, catalogHeaderBottom(), h.x + h.width - 1, catalogHeaderBottom());
   }
   void paintCatalogCover(Rect r, const BookRow& book, uint8_t index, unsigned placeholder = 0) const {
     if (r.width <= 2 || r.height <= 2) return;
@@ -651,11 +666,6 @@ class CatalogActivity final : public Activity {
 #endif
   }
 
-  void icon(Rect r, uint8_t kind) const {
-    const freeink::Icon* icons[] = {&icon_booksync_catalog_22, &icon_booksync_author_22, &icon_booksync_series_22,
-                                    &icon_booksync_card_22};
-    renderer.drawIcon(icons[kind]->bits, r.x + r.width - catalogPixels(33), r.y + catalogPixels(9), 22);
-  }
   void dashboard() const {
     const auto& window = catalog_->catalogCovers();
     auto& label = label_;
@@ -683,6 +693,8 @@ class CatalogActivity final : public Activity {
           (summary.books.value == 1 ? tr(STR_CATALOG_SAVED_COUNT_ONE_FORMAT) : tr(STR_CATALOG_SAVED_COUNT_FORMAT)),
           count);
     }
+    // One status line, then two shelves, then four list rows: large bold
+    // labels, nothing shown for a value that is not known yet.
     if (retry) {
       auto& age = count_;  // The book count has already been formatted into label_.
       const auto minutes = summary.checkedAgeMinutes;
@@ -697,115 +709,79 @@ class CatalogActivity final : public Activity {
                                                  : minutes >= 60 ? minutes / 60
                                                                  : minutes));
       std::snprintf(detail_, sizeof(detail_), tr(STR_SERIES_PAIR_FORMAT), label, age);
-      text(catalogRect(16, 64, 448, 20), detail_, 14);
-      text(catalogRect(16, 90, 340, 50), message, 18);
-      const auto action = catalogRect(374, 88, 90, 50);
-      renderer.drawRoundedRect(action.x, action.y, action.width, action.height, BookSyncStyle::surfaceActionBorder,
-                               catalogPixels(BookSyncStyle::surfaceActionRadius), true);
-#ifdef SIMULATOR
-      recordCatalogControl(action, catalogFocused(14), true);
-#endif
-      if (catalogFocused(14)) {
-        TouchActionButtons::drawFocus(renderer, action, BookSyncStyle::FocusKind::SurfaceAction,
-                                      catalogPixels(BookSyncStyle::surfaceActionRadius), textOnly_);
-#ifdef SIMULATOR
-        const auto focus = BookSyncStyle::focus(BookSyncStyle::FocusKind::SurfaceAction,
-                                                catalogPixels(BookSyncStyle::surfaceActionRadius), textOnly_);
-        recordCatalogFocus(Rect{action.x - focus.outset, action.y - focus.outset, action.width + 2 * focus.outset,
-                                action.height + 2 * focus.outset},
-                           focus.width, focus.radius);
-#endif
-      }
-      text(catalogRect(386, 103, 66, 24), tr(STR_RETRY), 16, true);
-      hit(action, 14);
+      text(catalogRect(16, 62, 300, 26), message, 20, true);
+      text(catalogRect(16, 88, 300, 24), detail_, 18);
+      pill(catalogRect(330, 62, 134, 50), tr(STR_RETRY), 14);
     } else
-      text(catalogRect(16, 68, 448, 18), message ? message : label, 13);
-    const int shelfHeight = textOnly_ ? 172 : retry ? 182 : 194;
+      text(catalogRect(16, 64, 448, 26), message ? message : label, 20, !!message);
+    const int first = retry ? 122 : 100, shelfHeight = retry ? 180 : 190;
     for (uint8_t n = 0; n < 2; ++n) {
-      const int top = 97 + (retry ? 49 : 0) + n * (shelfHeight + 12);
+      const int top = first + n * (shelfHeight + 12);
       const auto shelf = catalogRect(16, top, 448, shelfHeight);
       textContainer_ = shelf;
       if (textOnly_)
         renderer.drawRect(shelf.x, shelf.y, shelf.width, shelf.height);
       else
-        renderer.drawRoundedRect(shelf.x, shelf.y, shelf.width, shelf.height, 1, catalogPixels(12), true);
-      text(catalogRect(27, top + 20, 270, 28), n ? tr(STR_CATALOG_RECENT) : tr(STR_CATALOG_DISCOVER), 20, true);
+        renderer.drawRoundedRect(shelf.x, shelf.y, shelf.width, shelf.height, 2, catalogPixels(12), true);
+      text(catalogRect(28, top + 10, 280, 38), n ? tr(STR_CATALOG_RECENT) : tr(STR_CATALOG_DISCOVER), 30, true);
       const auto* span = n < window.windowCount ? &window.windows[n] : nullptr;
-      number(catalogRect(310, top + 23, 109, 20), span ? CatalogCount{span->total, span->availability} : CatalogCount{},
-             true);
-      // Shelf icon belongs to the content header, independently of shared chrome.
-      const auto r = catalogRect(428, top + 25, 22, 22);
-      renderer.drawIcon(n ? icon_booksync_clock_22.bits : icon_booksync_shuffle_22.bits, r.x, r.y, 22);
       const uint8_t control = n ? 5 : 0;
-      const auto all = catalogRect(307, top + 9, 115, 50);
+      const auto all = catalogRect(318, top + 6, 140, 46);
+      // "All" appears only with a real count; an unknown total is not shown.
+      if (span && span->availability == Availability::Ready && span->total) {
+        char value[48];
+        std::snprintf(value, sizeof(value), tr(STR_CATALOG_ALL_FORMAT), unsigned(span->total));
+        text(catalogRect(318, top + 16, 128, 28), value, 20, true, 2);
+      }
       hit(all, control);
-      if (catalogFocused(control)) paintCatalogFocus(all);
+      if (catalogFocused(control)) paintCatalogFocus(all, 10);
       if (!span || span->availability != Availability::Ready) {
-        text(catalogRect(27, top + 76, 420, 28),
-             span ? stateTitle(CatalogSurface::catalogAvailabilityState(span->availability, span->count))
-                  : stateTitle(catalog_->catalogState()),
-             18);
-        text(catalogRect(27, top + 112, 200, 24), tr(STR_RETRY), 16, true);
-        hit(catalogRect(25, top + 105, 180, 50), control);
+        const auto shelfState =
+            span ? CatalogSurface::catalogAvailabilityState(span->availability, span->count) : catalog_->catalogState();
+        // A never-synced shelf says what fills it, not a storage term.
+        text(catalogRect(28, top + 64, 420, 28),
+             shelfState == CatalogSurface::State::NotSaved ? tr(STR_HOME_CARD_SYNC_TO_LOAD) : stateTitle(shelfState),
+             20);
+        // Retry only for a shelf that failed; a loading shelf just says so.
+        if (shelfState == CatalogSurface::State::Error)
+          pill(catalogRect(28, top + 110, 140, 50), tr(STR_RETRY), control);
         continue;
       }
       // Ready with no rows is a complete empty shelf, not missing data.
-      if (!span->count) text(catalogRect(27, top + 76, 420, 28), tr(STR_CATALOG_EMPTY), 18);
+      if (!span->count) text(catalogRect(28, top + 64, 420, 28), tr(STR_CATALOG_EMPTY), 20);
       for (uint8_t i = 0; i < span->count && i < 4 && span->first + i < window.count; ++i) {
         const auto& book = window.rows[span->first + i];
         const auto item =
-            textOnly_ ? catalogRect(27, top + 58 + i * 29, 420, 24) : catalogRect(27 + i * 107, top + 58, 98, 130);
+            textOnly_ ? catalogRect(28, top + 54 + i * 31, 420, 28) : catalogRect(28 + i * 107, top + 54, 96, 124);
         hit(item, (n ? 6 : 1) + i);
         if (textOnly_)
-          text(item, bookTitle(book), 17);
-        else {
-          paintCatalogCover(
-              catalogRect(27 + i * 107 + (retry ? 9 : 0), top + (retry ? 68 : 58), retry ? 80 : 98, retry ? 90 : 110),
-              book, span->first + i);
-          text(catalogRect(27 + i * 107, top + (retry ? 163 : 173), 98, 17), bookTitle(book), 12);
-        }
+          text(item, bookTitle(book), 20);
+        else
+          paintCatalogCover(item, book, span->first + i);
       }
     }
     const CatalogCount counts[] = {summary.books, summary.authors, summary.series, summary.onCard};
     const StrId titles[] = {StrId::STR_CATALOG_CATALOG, StrId::STR_HOME_AUTHORS, StrId::STR_HOME_SERIES,
                             StrId::STR_CATALOG_ON_CARD};
-    const int top = 98 + (retry ? 48 : 0) + 2 * (shelfHeight + 12);
-    for (uint8_t n = 0; n < 4; ++n) {
-      const int x = 16 + (n % 2) * 230, y = top + (n / 2) * 112;
-      const auto tile = catalogRect(x, y, 218, 100);
-      textContainer_ = tile;
-      if (textOnly_)
-        renderer.drawRect(tile.x, tile.y, tile.width, tile.height);
-      else
-        renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, catalogPixels(12), true);
-      if (catalogFocused(n + 10)) paintCatalogFocus(tile, textOnly_ ? 0 : 12);
-      text(catalogRect(x + 11, y + 7, 164, 26), I18n::getInstance().get(titles[n]), 20, true);
-      icon(tile, n);
-      number(catalogRect(x + 11, y + 34, 190, 36), counts[n]);
-      const char* subtitle = n == 0 || n == 3 ? (counts[n].availability == Availability::Ready && counts[n].value == 1
-                                                     ? tr(STR_CATALOG_BOOK_UNIT)
-                                                     : tr(STR_CATALOG_BOOKS_UNIT))
-                                              : tr(STR_HOME_BROWSE);
-      if (!n && summary.collections.availability == Availability::Ready) {
-        std::snprintf(label, sizeof(label),
-                      summary.books.value == 1
-                          ? (summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_BOOK_ONE_FORMAT)
-                                                            : tr(STR_CATALOG_COLLECTIONS_BOOK_ONE_FORMAT))
-                          : (summary.collections.value == 1 ? tr(STR_CATALOG_COLLECTION_ONE_FORMAT)
-                                                            : tr(STR_CATALOG_COLLECTIONS_FORMAT)),
-                      unsigned(summary.collections.value));
-        subtitle = label;
-      } else if (n == 3 && summary.linked.availability == Availability::Ready && summary.sourceLabel[0]) {
-        std::snprintf(
-            label, sizeof(label),
-            (summary.onCard.value == 1 ? tr(STR_CATALOG_SOURCE_BOOK_ONE_FORMAT) : tr(STR_CATALOG_SOURCE_FORMAT)),
-            unsigned(summary.linked.value), summary.sourceLabel.data());
-        subtitle = label;
-      }
-      text(catalogRect(x + 11, y + (textOnly_ ? 73 : 75), 196, 19), subtitle, 14);
-      hit(tile, n + 10);
-    }
+    const int top = first + 2 * (shelfHeight + 12), rowHeight = textOnly_ ? 46 : 50;
+    for (uint8_t n = 0; n < 4; ++n)
+      catalogCountRow(catalogRect(16, top + n * rowHeight, 448, rowHeight), I18n::getInstance().get(titles[n]),
+                      counts[n], n + 10, n < 3);
     textContainer_ = safe();
+  }
+  // One full-width destination row: bold name left, count and chevron right.
+  // An unknown count shows the chevron alone, never a dash placeholder.
+  void catalogCountRow(Rect row, const char* title, CatalogCount count, int control, bool separator) const {
+    textContainer_ = row;
+    if (catalogFocused(control)) paintCatalogFocus(row, 8);
+    const int labelY = row.y + (row.height - catalogPixels(30)) / 2;
+    text(Rect{row.x + catalogPixels(12), labelY, row.width * 2 / 3, catalogPixels(30)}, title, 22, true);
+    char value[48]{};
+    if (count.availability == Availability::Ready) formatCatalogCount(value, sizeof(value), count.value, true);
+    std::strncat(value, value[0] ? "  ›" : "›", sizeof(value) - std::strlen(value) - 1);
+    text(Rect{row.x + row.width / 2, labelY, row.width / 2 - catalogPixels(12), catalogPixels(30)}, value, 22, true, 2);
+    if (separator) renderer.drawLine(row.x, row.y + row.height - 1, row.x + row.width - 1, row.y + row.height - 1);
+    hit(row, control);
   }
   void catalogRowMetadata(char (&value)[96], const QueryEntry& entry, const char* fileText,
                           bool transferText = false) const {
@@ -835,39 +811,19 @@ class CatalogActivity final : public Activity {
     namespace kit = BookSyncPresentation;
     auto f = kit::surfaceFrame(renderer, CROSSINK_APP_CAP_TOUCH, textOnly_);
     const Rect bounds{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()};
-    const auto back = f.back();
 #ifdef SIMULATOR
-    catalogBackLink = Rect{bounds.x + f.unit(12), back.y, f.unit(76), back.height};
-    if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
-      if (FILE* trace = std::fopen(path, "a")) {
-        std::fprintf(trace, "frame %d %d %d %d\n", bounds.x, bounds.y, bounds.width, bounds.height);
-        std::fclose(trace);
-      }
-    }
+    catalogBackLink = catalogBack();
 #endif
-    drawSeriesHeaderStatus(renderer, bounds.x, bounds.y, bounds.width, headerStatus_);
-    const int backX = bounds.x + f.unit(16), backY = back.y + back.height / 2;
-    renderer.drawIcon(icon_booksync_back_25.bits, backX, backY - 12, 25);
-    const int backWidth = renderer.getTextWidth(kit::font(kit::Type::Back), tr(STR_BACK), EpdFontFamily::BOLD);
-    const int titleX = backX + f.unit(28) + backWidth + f.unit(16);
-    kit::text(renderer, f, Rect{backX + f.unit(28), back.y, backWidth, back.height}, tr(STR_BACK), kit::Type::Back);
-    hit(f.back(), 0, 8);
-    // Keep the approved bold role; reinforce only this grouped heading's
-    // one-bit ink, whose measured density was below the calibrated floor.
-    kit::text(renderer, f, Rect{titleX, f.header().y, f.icon().x - titleX - f.unit(12), f.header().height},
-              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle, false, true, true);
-    const auto search = f.icon();
-    kit::headerAction(renderer, f, nullptr, true,
+    // Same header as every catalog page; the search action keeps its corner.
+    const auto page = presentation();
+    const auto search = page.icon();
+    catalogHeader(tr(STR_CATALOG_GROUPED_SERIES), bounds.x + bounds.width - search.x);
+    hit(catalogBack(), 0, 8);
+    kit::headerAction(renderer, page, nullptr, true,
                       catalog_->catalogFocus() == catalog_->catalogVisibleRows() && !f.touch);
     hit(search, 0, 9);
-    renderer.drawLine(bounds.x, bounds.y + f.unit(82), bounds.x + bounds.width, bounds.y + f.unit(82));
-    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(96), bounds.width - f.unit(32), f.unit(34)},
-              tr(STR_CATALOG_TITLE), kit::Type::SurfaceTitle);
-    // Captions use the native UI face on surfaces; its line needs the taller box.
-    kit::text(renderer, f, Rect{bounds.x + f.unit(16), bounds.y + f.unit(132), bounds.width - f.unit(32), f.unit(24)},
-              tr(STR_CATALOG_GROUPED_SERIES), kit::Type::Caption);
     const auto& result = catalog_->catalogResult();
-    int top = bounds.y + f.unit(160);
+    int top = catalogHeaderBottom() + catalogPixels(14);
     if (!result.count)
       kit::text(renderer, f, Rect{bounds.x + f.unit(16), top, bounds.width - f.unit(32), f.unit(48)},
                 result.membershipComplete ? tr(STR_CATALOG_EMPTY) : tr(STR_CATALOG_PARTIAL_SAVED), kit::Type::Value);
@@ -979,23 +935,13 @@ class CatalogActivity final : public Activity {
     auto& numberValue = count_;
     auto& detail = detail_;
     if (panel == Panel::Browse) {
-      text(catalogRect(16, 68, 448, 20), tr(STR_CATALOG_INDEXES), 14);
-      for (uint8_t i = 0; i < catalog_->catalogBrowseCount(); ++i) {
-        const int x = 16 + (i % 2) * 230, y = 98 + (i / 2) * 103;
-        const auto tile = catalogRect(x, y, 218, 91);
-        textContainer_ = tile;
-        renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, catalogPixels(8), true);
-        if (catalogFocused(i)) paintCatalogFocus(tile, 8);
+      // Browse is a plain list of destinations in the hub's row style.
+      const uint8_t roots = catalog_->catalogBrowseCount();
+      const int rowHeight = textOnly_ ? 46 : 56;
+      for (uint8_t i = 0; i < roots; ++i) {
         const auto root = catalog_->catalogBrowseRootAt(i);
-        text(catalogRect(x + 13, y + 13, 192, 25), rootTitle(root), 17, true);
-        const auto value = catalog_->catalogRootCount(root);
-        if (value.availability == Availability::Ready)
-          formatCatalogCount(numberValue, sizeof(numberValue), value.value, true);
-        else
-          std::snprintf(numberValue, sizeof(numberValue), "—");
-        std::snprintf(label, sizeof(label), "%s ›", numberValue);
-        text(catalogRect(x + 13, y + 59, 192, 23), label, 15);
-        hit(tile, i);
+        catalogCountRow(catalogRect(16, 72 + i * rowHeight, 448, rowHeight), rootTitle(root),
+                        catalog_->catalogRootCount(root), i, i + 1 < roots);
       }
       textContainer_ = safe();
       return;
@@ -1437,6 +1383,20 @@ class CatalogActivity final : public Activity {
     }
     return false;
   }
+  // Centre of the hit box that selects control `index`, as a tap would.
+  bool scenarioControlTarget(unsigned index, int& x, int& y) const {
+    if (!catalog_) return false;
+    for (uint8_t i = 0; i < hitCount_; ++i) {
+      const auto& h = hits_[i];
+      const bool match = (h.action == 0 && h.index == index) ||
+                         (h.action == 4 && catalog_->catalogVisibleRows() + 3 + h.index == index);
+      if (!match) continue;
+      x = h.box.x + h.box.width / 2;
+      y = h.box.y + h.box.height / 2;
+      return true;
+    }
+    return false;
+  }
   bool scenarioTapRetry() {
 #if CROSSINK_APP_CAP_TOUCH
     RenderLock lock;  // Hit boxes are published by the render task.
@@ -1568,7 +1528,7 @@ class CatalogActivity final : public Activity {
       int x = 0, y = 0;
       unsigned long heldMs = 0;
       if (mappedInput.wasScreenTapped(x, y, heldMs)) {
-        const auto bounds = presentation().backLink();
+        const auto bounds = catalogBack();
         if (x >= bounds.x && x < bounds.x + bounds.width && y >= bounds.y && y < bounds.y + bounds.height)
           catalog_->backCatalog();
         else
@@ -1673,7 +1633,7 @@ class CatalogActivity final : public Activity {
                   : catalog_->catalogScopeTitle()[0]                           ? catalog_->catalogScopeTitle()
                                                                                : rootTitle(catalog_->catalogRoot()));
 #ifdef SIMULATOR
-    catalogBackLink = presentation().backLink();
+    catalogBackLink = catalogBack();
 #endif
     if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard)
       dashboard();
@@ -1846,5 +1806,16 @@ bool catalogScenarioPageTarget(bool next, int& x, int& y) {
   return sceneActivity && sceneActivity->scenarioPageTarget(next, x, y);
 }
 bool catalogScenarioTapRetry() { return sceneActivity && sceneActivity->scenarioTapRetry(); }
+bool catalogScenarioControlTarget(unsigned index, int& x, int& y) {
+  RenderLock lock;  // Hit boxes are published by the render task.
+  return sceneActivity && sceneActivity->scenarioControlTarget(index, x, y);
+}
+bool catalogScenarioBackTarget(int& x, int& y) {
+  // The Back capsule last painted; callers hold RenderLock.
+  if (catalogBackLink.width <= 0 || catalogBackLink.height <= 0) return false;
+  x = catalogBackLink.x + catalogBackLink.width / 2;
+  y = catalogBackLink.y + catalogBackLink.height / 2;
+  return true;
+}
 }  // namespace booksync
 #endif

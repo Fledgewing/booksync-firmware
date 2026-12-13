@@ -379,20 +379,6 @@ class CardControlActivity final : public Activity {
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false,
                 memo.scene == Scene::Returning ? tr(STR_C4_WAIT_HEADER) : nullptr, memo.scene != Scene::Returning,
                 memo.scene == Scene::Returning);
-    static constexpr StrId tags[] = {StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
-                                     StrId::STR_CONNECTION_PAIR_SCAN_CAPTION,
-                                     StrId::STR_ACCOUNT_READY,
-                                     StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION,
-                                     StrId::STR_C4_UNAVAILABLE_CAP,
-                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION};
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(tags[unsigned(memo.scene)]));
     kit::paragraph(renderer, f, Rect{c.x, cardLayout().titleY, c.width, f.unit(110)},
                    I18N.get(cardCopy[unsigned(memo.scene)].title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, cardBodyTop(), c.width, f.unit(150)},

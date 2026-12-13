@@ -4,6 +4,8 @@
 
 - Home on the X3, X4 and X4 Pro is a new card Home built to be read at arm's length. The status bar shows the time in large bold digits and a drawn battery with its percentage. Below it are a few full-width cards: the book you are reading, your streak and this week, Sync, and Also reading. A Home, Library, Settings tab bar puts every area one tap away. On X3, press Up for Library and Down for Settings. Cards keep their size while data loads. A card with no data says what to do, such as "Sync to load your books", and a never-synced list still opens. Home now refreshes the panel once per change. Its second page, Insights, holds the remaining reading stats.
 
+- Every BookSync page now has one header: a large Back button, a gap from the top edge, and the page title once in large bold. The small "BookSync" brand line, the subtitle and the small caption above each title are gone. The Library hub shows Discover and Recently added as large covers with "All (N)" only when the count is known, then Catalog, Authors, Series and On card as large full-width rows. Browse library and Grouped by series use the same rows and header. Retry appears only when a shelf failed, not while it loads. Book details shows the cover beside the title and hides author, series, description and rating when they are not saved instead of listing them as missing.
+
 - Home on the X4 and X4 Pro shows the approved widget grid again, with only the centred page name in the footer (no Back or tap hints) and a short "--:--" when the clock is not set. Swipe up from the bottom edge, tap the header, or press Right to open Settings; swipe sideways to turn Home pages. The X3 card Home uses the same centred page footer.
 
 - Every BookSync screen on the X3, X4 and X4 Pro now follows one layout standard: a gap below the screen edge before the header (Full sync, Book details, Account, welcome and notice pages no longer start at the very top), a bold full-size Back link, library captions and counts at a readable minimum size instead of 12 px grey-looking text, larger Home widget labels, and a "No books here yet." message on an empty Series view.
@@ -23,6 +25,8 @@
 - Screens no longer freeze for about six seconds when a sync starts (at boot, every 15 minutes, or from Sync now). Opening the reading history used to check every one of its 782 possible file slots on the SD card, about 4,000 card lookups, while Home and every screen change waited for the card. It now reads the folder once and checks only the slots that exist. The battery history does the same.
 
 - On the X4 Pro, Settings, its pages and the Home gesture return to the Home already on screen instead of rebuilding it, and library lists with placeholder covers use the fast black-and-white refresh instead of a slow grey one that also forced a full-screen flash on the next screen.
+
+- The Home Sync card no longer says "Could not show this widget's data" after a sync finished while the reader clock was not yet set; it says "Library sync complete".
 
 - On the X3, opening On card from the Library hub no longer runs the reader short of memory. The books on the card open as their own list, and the hub frees its memory until you go back.
 

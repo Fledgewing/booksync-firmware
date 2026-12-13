@@ -195,21 +195,23 @@ class BookDetailActivity final : public Activity {
       std::snprintf(text, sizeof(text), tr(STR_DETAIL_STATE_FORMAT), tr(STR_DETAIL_SERVER_ONLY), received);
       return;
     }
-    char reading[64];
+    char reading[64]{};
     if (v.status == QueryShow::Reading && v.progressKnown)
       std::snprintf(reading, sizeof(reading), tr(STR_DETAIL_READING_FORMAT), v.percent);
-    else
+    else if (v.status == QueryShow::Unread || v.status == QueryShow::Finished)
       std::snprintf(reading, sizeof(reading), "%s",
-                    I18N.get(v.status == QueryShow::Unread     ? StrId::STR_DETAIL_UNREAD
-                             : v.status == QueryShow::Finished ? StrId::STR_DETAIL_FINISHED
-                                                               : StrId::STR_DETAIL_UNKNOWN));
+                    I18N.get(v.status == QueryShow::Unread ? StrId::STR_DETAIL_UNREAD : StrId::STR_DETAIL_FINISHED));
+    // An unknown reading state is left out of the line, not spelled out.
     if (scene == DetailScene::StatusError) {
       std::snprintf(text, sizeof(text), "%s", reading);
       return;
     }
     char state[96];
-    std::snprintf(state, sizeof(state), tr(STR_DETAIL_STATE_FORMAT),
-                  I18N.get(v.canOpen ? StrId::STR_DETAIL_ON_DEVICE : StrId::STR_DETAIL_SERVER_ONLY), reading);
+    const char* place = I18N.get(v.canOpen ? StrId::STR_DETAIL_ON_DEVICE : StrId::STR_DETAIL_SERVER_ONLY);
+    if (reading[0])
+      std::snprintf(state, sizeof(state), tr(STR_DETAIL_STATE_FORMAT), place, reading);
+    else
+      std::snprintf(state, sizeof(state), "%s", place);
     if (scene == DetailScene::Offline || scene == DetailScene::OfflineRemote)
       std::snprintf(text, sizeof(text), tr(STR_DETAIL_OFFLINE_FORMAT), state);
     else
@@ -378,12 +380,13 @@ class BookDetailActivity final : public Activity {
     const auto scene = surface_->scene();
     const auto& copy = CopyTable[unsigned(scene)];
     P::header(renderer, f, tr(STR_DETAIL_LOCAL_TITLE));
-    // Approval stamps are specimen annotations, not firmware screen copy.
-    int y = f.header().height + f.unit(44);
-    y = P::paragraph(renderer, f, Rect{c.x, y, c.width, f.unit(99)}, I18N.get(copy.title), P::Type::Title) + f.unit(14);
-    int bookX = c.x, bookHeight = f.unit(74);
+    // The page title leads; the book follows at reading size. Fields the
+    // server has not supplied are left out rather than listed as missing.
+    int y = P::paragraph(renderer, f, Rect{c.x, c.y, c.width, f.unit(99)}, I18N.get(copy.title), P::Type::Title) +
+            f.unit(16);
+    int bookX = c.x, bookHeight = f.unit(84);
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-    const Rect cover{c.x, y, f.unit(78), f.unit(108)};
+    const Rect cover{c.x, y, f.unit(100), f.unit(140)};
     if (cover_.width && cover_.height && cover_.bitsPerPixel == 1)
       for (int dy = 0; dy < cover.height; ++dy)
         for (int dx = 0; dx < cover.width; ++dx) {
@@ -396,35 +399,37 @@ class BookDetailActivity final : public Activity {
       P::detailText(renderer, f, Rect{cover.x + 6, cover.y + 8, cover.width - 12, cover.height - 16},
                     v.book.title.data(), 15, true);
     }
-    bookX += f.unit(94);
-    bookHeight = f.unit(108);
+    bookX += f.unit(116);
+    bookHeight = f.unit(140);
 #endif
-    const int textY = y + (bookHeight - f.unit(74)) / 2;
-    P::detailText(renderer, f, Rect{bookX, textY, c.x + c.width - bookX, f.unit(27)}, v.book.title.data(), 22, false);
-    P::detailText(renderer, f, Rect{bookX, textY + f.unit(31), c.x + c.width - bookX, f.unit(21)},
-                  v.author[0] ? v.author.data() : tr(STR_DETAIL_AUTHOR_UNKNOWN), 16, false);
-    const char* series = v.series[0] ? v.series.data() : tr(STR_DETAIL_SERIES_UNKNOWN);
-    if (v.series[0] && v.sequence[0]) {
-      std::snprintf(seriesBody_.data(), seriesBody_.size(), tr(STR_DETAIL_SERIES_SEQUENCE_FORMAT), v.series.data(),
-                    v.sequence.data());
-      series = seriesBody_.data();
+    const int lines = 1 + (v.author[0] ? 1 : 0) + (v.series[0] ? 1 : 0);
+    int textY = y + std::max(0, (bookHeight - f.unit(34) - (lines - 1) * f.unit(28)) / 2);
+    P::detailText(renderer, f, Rect{bookX, textY, c.x + c.width - bookX, f.unit(30)}, v.book.title.data(), 24, false);
+    textY += f.unit(36);
+    if (v.author[0]) {
+      P::text(renderer, f, Rect{bookX, textY, c.x + c.width - bookX, f.unit(26)}, v.author.data(), P::Type::Body);
+      textY += f.unit(28);
     }
-    P::detailText(renderer, f, Rect{bookX, textY + f.unit(52), c.x + c.width - bookX, f.unit(21)}, series, 16, false);
-    y += bookHeight + f.unit(18);
+    if (v.series[0]) {
+      const char* series = v.series.data();
+      if (v.sequence[0]) {
+        std::snprintf(seriesBody_.data(), seriesBody_.size(), tr(STR_DETAIL_SERIES_SEQUENCE_FORMAT), v.series.data(),
+                      v.sequence.data());
+        series = seriesBody_.data();
+      }
+      P::text(renderer, f, Rect{bookX, textY, c.x + c.width - bookX, f.unit(26)}, series, P::Type::Body);
+    }
+    y += bookHeight + f.unit(20);
     char state[128];
     status(state);
-    y = P::paragraph(renderer, f, Rect{c.x, y, c.width, f.unit(78)}, state) + f.unit(16);
+    if (state[0]) y = P::paragraph(renderer, f, Rect{c.x, y, c.width, f.unit(78)}, state, P::Type::Label) + f.unit(14);
     const char* body = I18N.get(copy.body);
-    if (scene == DetailScene::Local || scene == DetailScene::Remote || scene == DetailScene::Metadata)
-      body = v.descriptionKnown ? v.description.data() : tr(STR_DETAIL_NOT_SAVED);
-    if (scene == DetailScene::Metadata) {
-      const char* description = v.descriptionKnown ? v.description.data() : tr(STR_DETAIL_DESCRIPTION_NOT_SAVED);
-      if (v.ratingKnown)
-        std::snprintf(metadataBody_.data(), metadataBody_.size(), tr(STR_DETAIL_RATING_BODY_FORMAT), unsigned(v.rating),
-                      description);
-      else
-        std::snprintf(metadataBody_.data(), metadataBody_.size(), tr(STR_DETAIL_RATING_UNKNOWN_BODY_FORMAT),
-                      description);
+    if (scene == DetailScene::Local || scene == DetailScene::Remote || scene == DetailScene::Offline ||
+        scene == DetailScene::OfflineRemote || scene == DetailScene::Metadata)
+      body = v.descriptionKnown ? v.description.data() : nullptr;
+    if (scene == DetailScene::Metadata && v.ratingKnown) {
+      std::snprintf(metadataBody_.data(), metadataBody_.size(), tr(STR_DETAIL_RATING_BODY_FORMAT), unsigned(v.rating),
+                    v.descriptionKnown ? v.description.data() : "");
       body = metadataBody_.data();
     }
     char progress[128];
@@ -433,7 +438,8 @@ class BookDetailActivity final : public Activity {
       std::snprintf(progress, sizeof(progress), tr(STR_DETAIL_KNOWN_PROGRESS_FORMAT), percent);
       body = progress;
     }
-    y = P::paragraph(renderer, f, Rect{c.x, y, c.width, f.unit(156)}, body) + f.unit(22);
+    if (body && *body) y = P::paragraph(renderer, f, Rect{c.x, y, c.width, f.unit(156)}, body) + f.unit(8);
+    y += f.unit(14);
     const int height = f.unit(f.textDevice ? 44 : 50), gap = f.unit(12);
     // The common touch helper has four slots. F36b menus have five actions;
     // reuse its single-control painting without truncating the fifth action.

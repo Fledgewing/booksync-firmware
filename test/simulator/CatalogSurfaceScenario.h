@@ -74,9 +74,14 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
     touch = mappedInputManager.hasTouch();
     if (touch) {
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int x = safe.x + safe.width - 80, y = 181 * renderer.getScreenHeight() / 800;
+      // Tap wherever the group header is drawn, from its published hit box.
+      auto* controller = booksync::catalogSceneController();
+      int x = 0, y = 0;
+      if (!booksync::catalogScenarioControlTarget(controller->catalogVisibleRows() + 3, x, y)) {
+        LOG_ERR("BSC", "Group header hit box missing");
+        std::fflush(nullptr);
+        std::_Exit(5);
+      }
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     }
@@ -99,9 +104,14 @@ inline bool tick() {
     }
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto back = catalogFrame().backLink();
-      mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
-      mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
+      int bx = 0, by = 0;
+      if (!booksync::catalogScenarioBackTarget(bx, by)) {
+        LOG_ERR("BSC", "Back capsule hit box missing");
+        std::fflush(nullptr);
+        std::_Exit(5);
+      }
+      mappedInputManager.simulatorInjectTouchDown(bx, by);
+      mappedInputManager.simulatorInjectTouchRelease(bx, by);
     } else
 #endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
@@ -131,7 +141,10 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
       int x = 0, y = 0;
-      { RenderLock lock; if (!booksync::catalogScenarioPageTarget(next, x, y)) std::_Exit(8); }
+      {
+        RenderLock lock;
+        if (!booksync::catalogScenarioPageTarget(next, x, y)) std::_Exit(8);
+      }
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     } else

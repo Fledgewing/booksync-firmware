@@ -46,3 +46,15 @@ TEST(WidgetCopy, CardHomeSaysWhatToDoNotAStorageTerm) {
   EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::Loading), StrId::STR_HOME_LOADING);
   EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::Error), StrId::STR_HOME_WIDGET_ERROR);
 }
+
+TEST(WidgetCopy, FinishedSyncWithUnsetClockSaysSyncedNotAnError) {
+  using namespace booksync;
+  // After a successful sync on a reader whose clock is not set yet, the card
+  // must report the sync, not "Not connected yet" or a widget data error.
+  EXPECT_EQ(homeSyncCardCopy(SyncIssue::ClockUnknown, TimeCardState::Ready), StrId::STR_HOME_SYNC_COMPLETE);
+  EXPECT_NE(homeSyncCardCopy(SyncIssue::ClockUnknown, TimeCardState::Ready), StrId::STR_HOME_WIDGET_DATA_ERROR);
+  EXPECT_EQ(homeSyncCardCopy(SyncIssue::NotConnected, TimeCardState::NotSaved), StrId::STR_HOME_SYNC_NOT_CONNECTED);
+  EXPECT_EQ(homeSyncCardCopy(SyncIssue::NoSavedResult, TimeCardState::Empty), StrId::STR_HOME_CARD_NOT_SYNCED);
+  EXPECT_EQ(homeSyncCardCopy(SyncIssue::WifiFailed, TimeCardState::Empty), StrId::STR_SYNC_WIFI_FAILED);
+  EXPECT_EQ(homeSyncCardCopy(SyncIssue::SignInRequired, TimeCardState::NotSaved), StrId::STR_ACCOUNT_SIGN_IN_AGAIN);
+}

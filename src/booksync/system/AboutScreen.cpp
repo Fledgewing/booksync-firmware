@@ -199,8 +199,6 @@ class AboutScreenActivity final : public Activity {
     for (uint8_t i = 0; i < count(); ++i) aboutTargets[i] = control(i);
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 panel_.scene() == AboutScene::Details ? body() : tr(STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, flow.titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     if (panel_.scene() != AboutScene::Details)
       kit::paragraph(renderer, f, Rect{c.x, flow.bodyY, c.width, flow.rowsY - flow.bodyY}, body());

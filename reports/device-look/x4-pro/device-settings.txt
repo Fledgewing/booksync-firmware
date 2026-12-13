@@ -1,6 +1,4 @@
 ‹ Back
-BookSync
-Device and reader controls
 Device settings
 Screen and display
 ›
@@ -17,6 +15,8 @@ Card and files
 Fonts on this reader
 ›
 WiFi Networks
+›
+Private connection
 ›
 ‹
 ›

@@ -429,7 +429,7 @@ class AdapterTests(unittest.TestCase):
                     sent.extend(steps)
                     if any(x in ("touch:385,40", "press:down") for x in steps):
                         log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
-                    if any(x in ("touch:180,415", "press:confirm") for x in steps):
+                    if any(x in ("touch:180,381", "press:confirm") for x in steps):
                         log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n[950] [ADMISSION] sync selected: x\n"
                     return ""
 
@@ -438,7 +438,7 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(m.request_full_refresh(session)["priorJobs"], 1)
                 self.assertFalse([x for x in sent if x.startswith(forbidden)])
                 # Settings > Full refresh is the fourth row on both models.
-                self.assertIn("touch:180,415" if device == "x4pro" else "press:confirm", sent)
+                self.assertIn("touch:180,381" if device == "x4pro" else "press:confirm", sent)
                 # Two upgrade screens (News, then the notice) each take a Back
                 # before Settings; one Back left the notice eating the taps.
                 back = "touch:45,30" if device == "x4pro" else "press:back"
@@ -457,7 +457,7 @@ class AdapterTests(unittest.TestCase):
                 return ""
             if "touch:385,40" in steps:
                 log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
-            if "touch:180,415" in steps:
+            if "touch:180,381" in steps:
                 log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n"
                 if lose(("job",), sent) is not True:
                     log[0] += "[960] [ADMISSION] sync selected: x\n"
@@ -473,14 +473,14 @@ class AdapterTests(unittest.TestCase):
         lost = []
 
         def lose(steps, sent):
-            if "touch:180,415" in steps and not lost:
+            if "touch:180,381" in steps and not lost:
                 lost.append(steps)
                 return True
             return False
 
         result, sent = self._blind_request(lose)
         self.assertEqual(result["attempts"], 2)
-        self.assertEqual(sent.count("touch:180,415"), 2)
+        self.assertEqual(sent.count("touch:180,381"), 2)
         # The retry starts from Home again, never taps the row blind.
         self.assertEqual(sent.count("press:home"), 2)
 

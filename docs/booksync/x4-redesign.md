@@ -102,9 +102,24 @@ C3 above its internal heap floor. The X4 Pro browses On card inside the hub.
 ## Other screens
 
 Settings, its subpages, Library lists, Book details, and Sync now / Full
-refresh already share `BookSyncPresentation::screenFrame`: a Back capsule,
-one bold title, 56 px rows and the same Inter roles. The card Home now uses
-the same roles, so moving between them no longer changes the type.
+refresh share `BookSyncPresentation::screenFrame` and one header:
+
+- A 24 px top gap, then a large outlined **Back** capsule (44 px target) and a
+  rule. No product name and no subtitle line.
+- One page title below it, in Display (34 px bold) when it fits on one line.
+  The title is never repeated as a second heading.
+- 56 px rows with the same Inter roles as the card Home.
+
+**Library hub.** Same header (Back capsule, 30 px bold "Library"). Two shelf
+cards (Discover, Recently added) with a 30 px bold heading, "All (N) ›" only
+when the count is known, and covers without under-cover captions. Below them,
+four full-width rows (Catalog, Authors, Series, On card) with the count on
+the right. A shelf that cannot load says why and has a large Retry pill. No
+dash placeholders.
+
+**Book details.** The cover sits beside a large title. Author, series and
+description are shown only when saved; missing fields are hidden, never
+listed as "not saved". The status line shows only what is known.
 
 ## Data: why Home sections showed nothing
 

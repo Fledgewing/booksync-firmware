@@ -108,7 +108,7 @@ EpdFontFamily::Style weight(Type type) {
 }
 Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(kHeaderPixels)}; }
 Rect Frame::back() const {
-  return Rect{area.x + unit(12), std::max(area.y + unit(7), int(safeTop)), unit(92),
+  return Rect{area.x + unit(12), std::max(area.y + unit(5), int(safeTop)), unit(92),
               booksync::DeviceMetrics::target(textDevice)};
 }
 Rect Frame::backLink() const {
@@ -271,7 +271,7 @@ Frame screenFrame(const GfxRenderer& r, bool touch, bool textDevice) {
 Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char* body, unsigned rows, int rowPixels) {
   Flow result{};
   const auto c = f.content();
-  result.titleY = c.y + f.unit(42);  // 15.6px caption + 12px title margin.
+  result.titleY = c.y;  // The page title leads the content directly under the header rule.
   result.bodyY = result.titleY + paragraphHeight(r, f, c.width, heading, Type::Title) + f.unit(16);
   result.rowsY = result.bodyY + (body && *body ? paragraphHeight(r, f, c.width, body) + f.unit(22) : 0);
   result.actionsY = result.rowsY + rows * std::max(f.unit(rowPixels), booksync::DeviceMetrics::target(f.textDevice)) +
@@ -382,7 +382,15 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   reinforce = reinforce || type == Type::Button || type == Type::SurfaceButton;
   draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
+// A page title that fits on one line is drawn at display size so it reads at
+// arm's length; longer or non-ASCII titles keep the wrapping title face.
+static bool displayTitle(const GfxRenderer& r, const char* label, int width) {
+  for (const char* p = label; *p; ++p)
+    if (static_cast<unsigned char>(*p) >= 0x80) return false;
+  return textWidth(r, font(Type::Display), label, weight(Type::Display), 0) <= width;
+}
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
+  if (type == Type::Title && label && displayTitle(r, label, box.width)) type = Type::Display;
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
@@ -555,19 +563,19 @@ void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const ch
     const int x = f.backLink().x + linkWidth + f.unit(kActionGap);
     text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
   } else {
+    // One header on every native screen: a large Back and nothing else. The
+    // page names itself once, in its own display-size title under the rule,
+    // so there is no brand line, no subtitle and no second heading. Screens
+    // without a Back still pass a label so the caller keeps a single call.
     auto b = f.back();
-    const auto backType = backEnabled || disabledBadge ? Type::Back : Type::Caption;
-    if (backOverride)
-      b.width = std::max(b.width, textWidth(r, font(backType), backOverride, weight(backType), 0) + f.unit(32));
-    if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
-    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    const auto backType = backEnabled || disabledBadge ? Type::Label : Type::Caption;
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backOverride ? backOverride : backLabel, backType, true);
-    const int x = b.x + b.width + f.unit(14);
-    text(r, f, Rect{x, h.y + f.unit(8), right - x, lineHeight(Type::Brand, f.textDevice)}, tr(STR_BOOKSYNC_NAME),
-         Type::Brand);
-    text(r, f, Rect{x, h.y + f.unit(32), right - x, lineHeight(Type::Caption, f.textDevice)}, subtitle, Type::Caption);
+    const char* label = backOverride ? backOverride : backLabel;
+    b.width = std::max(b.width, textWidth(r, font(backType), label, weight(backType), 0) + f.unit(36));
+    if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
+    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    text(r, f, b, label, backType, true);
   }
   if (iconLabel) {
     const auto i = f.icon();

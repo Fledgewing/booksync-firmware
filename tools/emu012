@@ -1112,8 +1112,21 @@ def loaded_tour(session, output):
             break
     else:
         raise ValueError("catalog rows unavailable")
-    session.command("do", "touch:160,180:1200")
+    session.command("do", "touch:160,228:1200")
     screen(session, output, "loaded-book-detail", r"Book details|Read now|Download")
+    # Supplemental review captures: the hub once its shelves settle, then Home.
+    # They never fail the tour; a shelf still loading is captured as it is.
+    ensure_home(session, output)
+    session.command("do", *nav["library"])
+    for _ in range(30):
+        text, shot = capture_text(session, "loaded-library-settled-probe")
+        if re.search(r"Discover", text) and not re.search(r"Loading", text, re.IGNORECASE):
+            break
+        session.command("do", "wait:2")
+    r.shutil.copyfile(shot, output / "loaded-library-settled.png")
+    ensure_home(session, output)
+    _, shot = capture_text(session, "loaded-home-after")
+    r.shutil.copyfile(shot, output / "loaded-home-after.png")
     return {"screensVerified": True, "loadedScreensVerified": True}
 
 
