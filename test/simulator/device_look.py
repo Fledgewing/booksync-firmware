@@ -39,13 +39,17 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
   assert not ({'Previous', 'Next'} & set(labels.splitlines())) if name=='x4-pro' else True
   if scene in ('settings','device-settings'):
    b=boxes(scene)
-   # One page frame: the same Back capsule and brand at the same place on
-   # the menu and on the device hub, clear of the top edge.
+   # One page frame: a single large Back, clear of the top edge, then the
+   # page title once in large type. No brand line, no subtitle.
    head=[x for x in b if x[4] in ('‹ Back','BookSync')]
-   assert len(head)==2 and min(x[1] for x in head)>=16, head
+   assert [x[4] for x in head]==['‹ Back'] and head[0][1]>=24, head
+   assert not {'BookSync','Home, sync and this reader','Device and reader controls'} & set(labels.splitlines()), labels
    headers[scene]=[x[:4] for x in head]
+   name_=('Settings' if scene=='settings' else 'Device settings')
+   titles=[x for x in b if x[4]==name_]
+   assert len(titles)==1 and titles[0][3]>head[0][3] and titles[0][1]>head[0][1]+head[0][3], (titles,head)
    # Finger-sized rows: consecutive row labels are at least 62 px apart.
-   title=[x for x in b if x[4]==('Settings' if scene=='settings' else 'Device settings')][0]
+   title=titles[0]
    rows=[x for x in b if x[4] not in CHROME and x[1]>title[1] and not re.fullmatch(r'\d+ / \d+',x[4])]
    ys=[x[1] for x in rows]
    gaps=[q-p for p,q in zip(ys,ys[1:])]
@@ -55,20 +59,34 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
    assert items(labels)==expected, items(labels)
   if scene=='home':
    assert 'Could not load this widget' not in labels, labels
-   # Footer: only the page name, centred; never Back or tap/button hints.
-   foot=[x for x in boxes(scene) if x[1]>=H-50]
-   assert [x[4] for x in foot]==['Home'], foot
-   centre=foot[0][0]+foot[0][2]/2
-   assert abs(centre-W/2)<=4, (centre,W)
+   # Footer: the three one-press tabs, each centred in its third of the
+   # screen; never Back or tap/button hints.
+   foot=sorted((x for x in boxes(scene) if x[1]>=H-60), key=lambda x: x[0])
+   assert [x[4] for x in foot]==['Home','Library','Settings'], foot
+   for i,tab in enumerate(foot):
+    centre=tab[0]+tab[2]/2
+    assert abs(centre-(i+0.5)*W/3)<=8, (tab,W)
    assert 'Time not established.' not in labels, labels
    if name=='default':
     assert 'C3 widget data PASS' in run.stdout+run.stderr
     assert 'Paper Horizons' in labels and 'The Orchard Map' in labels, labels
    else:
-    assert 'READING' in labels and 'Resume' in labels and 'Also reading' in labels, labels
+    # Card Home: the continue card names its book, the list card shows real
+    # books, and the status bar carries a clock and a battery percentage.
+    lines=labels.splitlines()
+    assert 'Continue Reading' in lines and 'The Orchard Map' in lines, labels
+    assert 'Also reading' in lines and 'Paper Horizons' in lines, labels
+    assert any(re.fullmatch(r'\d{1,2}:\d\d',x) for x in lines) and any(re.fullmatch(r'\d{1,3}%',x) for x in lines), labels
   if scene=='device-settings':
    assert 'Screen and display' in labels and 'Button shortcuts' in labels, labels
    assert '…' not in labels, labels
+ if name=='x4-pro':
+  # Home during a sync: the widget owner is parked, yet Home still says what
+  # is happening above the tab bar instead of showing an empty page.
+  image=Image.open(out/'home-syncing.pgm'); image.save(out/'home-syncing.png')
+  lines=(out/'home-syncing.txt').read_text().splitlines()
+  assert 'Syncing library...' in lines and 'Cards return when sync ends' in lines, lines
+  assert {'Home','Library','Settings'} <= set(lines), lines
  assert headers['settings']==headers['device-settings'], headers
  # Re-enter with a real Recovery service containing one report. Compare the
  # complete rendered list, so extra onboarding/dialog titles cannot hide.

@@ -10,11 +10,14 @@
   "back": [
     "press:back"
   ],
-  "library_page": [
-    "press:right",
-    "press:right"
-  ],
+  "library_page": [],
   "library": [
+    "press:up"
+  ],
+  "on_card": [
+    "press:right",
+    "press:right",
+    "press:right",
     "press:confirm"
   ],
   "detail": [

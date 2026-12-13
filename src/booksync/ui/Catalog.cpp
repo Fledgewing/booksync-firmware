@@ -1017,6 +1017,10 @@ CommandStatus CatalogSurface::activateCatalog(bool fullRefresh) {
       return activateCatalogShelfBook(focus_ - 2);
     else if (focus_ == 10)
       browseCatalogIndex();
+    else if (focus_ == 13 && textOnly_)
+      // Text-only (C3) hubs open the cards' books as their own compact list,
+      // so the hub's full-size query blocks are released while it is shown.
+      return library_.submit(Intent::BrowseOnDevice);
     else if (focus_ < 14)
       browseCatalog(focus_ == 11   ? CatalogRoot::Authors
                     : focus_ == 12 ? CatalogRoot::Series

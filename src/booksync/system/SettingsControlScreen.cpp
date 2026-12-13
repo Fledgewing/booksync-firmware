@@ -487,15 +487,6 @@ class SettingsControlActivity final : public Activity {
       kit::paragraph(renderer, f, Rect{c.x, baseLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
     } else {
       const bool error = panel.scene() == Scene::CalibrationFailed || panel.scene() == Scene::SaveFailed;
-      kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                   I18N.get(noLight()                                  ? StrId::STR_C4_UNAVAILABLE_CAP
-                            : error                                    ? StrId::STR_CONNECTION_WIFI_FAILED_CAPTION
-                            : panel.scene() == Scene::CalibrationReset ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
-                            : panel.scene() == Scene::LightClock       ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
-                            : panel.scene() == Scene::CalibrationEdit || panel.scene() == Scene::CalibrationCorners ||
-                                    panel.scene() == Scene::LightTime
-                                ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
-                                : StrId::STR_ACCOUNT_READY));
       kit::paragraph(renderer, f, Rect{c.x, controlLayout().titleY, c.width, f.unit(100)}, title(), kit::Type::Title);
       kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(100)}, body());
     }

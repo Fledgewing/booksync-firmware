@@ -66,6 +66,16 @@ struct Input {
  bool wasScreenTapped(int& a,int& b,unsigned long& t){a=x;b=y;t=duration;bool v=tap;tap=false;return v;}
 };
 using MappedInputManager=Input;
+// Card geometry stub: the real hit-testing is covered by HomeCardsTest; here a
+// tap's row is its 44 px band below the card heading, and -2 is a miss.
+namespace homecards {
+struct Box {int x,y,width,height;};
+struct Plan {};
+inline int cardHit(WidgetKind,Box b,int x,int y){
+ if(x<b.x||x>=b.x+b.width||y<b.y||y>=b.y+b.height)return -2;
+ return (y-52)/44;
+}
+}
 struct Widgets {
  struct Widget {WidgetKind kind=WidgetKind::Sync;};
  struct Page {unsigned count=1;Widget widgets[1];} value;
@@ -81,7 +91,8 @@ struct Home {
  bool deviceHome() const{return native;}
  unsigned visibleCards() const{return 1;}
  int physicalTarget() const{return 44;}
- Rect deviceCard(unsigned) const{return {0,0,480,800};}
+ homecards::Plan cardPlan() const{return {};}
+ homecards::Box cardBox(const homecards::Plan&,unsigned) const{return {0,0,480,800};}
  Rect tileRect(unsigned) const{return {0,0,480,800};}
  Rect widgetBox(unsigned) const{return {0,0,480,800};}
 ''' + home_input + r'''
@@ -121,6 +132,7 @@ struct Library {
  int catalogPixels(int v){return v;}
 ''' + library_swipe + '\n' + library_loading + r'''
  Presentation presentation() const{return {};}
+ Rect catalogBack() const{return {0,0,44,44};}
  void input(){bool update=false;const bool errorActions=false;
   if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
 ''' + library_input + r'''

@@ -36,7 +36,9 @@ assert 'homeLibrary().recoveryView().reports' in menu
 assert 'RecoveryScene::FirstRun' not in menu and 'RecoveryScene::News' not in menu
 home=s[s.index('void paintDeviceHome()'):s.index('const char* pageLabel')]
 assert 'tr(STR_HOME_PREV)' not in home and 'tr(STR_HOME_NEXT)' not in home
-assert 'std::min(maximum, 50 + rows * physicalTarget() + 12)' in s
+# Card Home: every tab and focus move is one action; geometry lives in HomeCards.h.
+assert 'homecards::plan(' in s and 'openTab(homecards::Tab::Library)' in s
+assert 'openTab(homecards::Tab::Settings)' in s
 catalog=(root/'src/booksync/system/CatalogScreen.cpp').read_text()
 # A role qualifier may precede the native-face check. Inspect the selector,
 # rather than requiring a particular conjunction order at its declaration.

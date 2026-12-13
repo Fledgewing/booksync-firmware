@@ -551,24 +551,6 @@ class ReaderToolsActivity final : public Activity {
     for (uint8_t i = 0; i < 40; ++i) toolTargets[i] = i < toolCount() ? toolControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE), nullptr, false, tr(STR_C4_RT_BOOK));
-    static constexpr StrId tags[] = {StrId::STR_ACCOUNT_READY,
-                                     StrId::STR_ACCOUNT_READY,
-                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
-                                     StrId::STR_ACCOUNT_READY,
-                                     StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_SCAN_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_EMPTY_CAPTION,
-                                     StrId::STR_CONNECTION_WIFI_FAILED_CAPTION,
-                                     StrId::STR_C4_RT_SEARCH_UNSUPPORTED_CAP,
-                                     StrId::STR_CONNECTION_WIFI_SAVE_CAPTION,
-                                     StrId::STR_ACCOUNT_READY,
-                                     StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION};
-    const char* cap = I18N.get(tags[unsigned(memo.scene)]);
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, cap);
     kit::paragraph(renderer, f, Rect{c.x, toolLayout().titleY, toolTitleWidth(), f.unit(140)}, toolTitle(),
                    kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, toolBodyTop(), c.width, f.unit(250)}, toolBody());
@@ -577,9 +559,7 @@ class ReaderToolsActivity final : public Activity {
       const char* value = "";
       char rowLabel[48], destination[48];
       if (memo.scene == S::Menu)
-        label = I18N.get(i == 0   ? StrId::STR_C4_RT_DICTIONARY
-                         : i == 1 ? StrId::STR_C4_RT_LOOKUP
-                                  : StrId::STR_SEARCH);
+        label = I18N.get(i == 0 ? StrId::STR_C4_RT_DICTIONARY : i == 1 ? StrId::STR_C4_RT_LOOKUP : StrId::STR_SEARCH);
       else if (memo.scene == S::DictionaryList) {
         label = memo.dictionaries[i].name.data();
         value = picked == i ? tr(STR_SELECTED) : "";
@@ -587,7 +567,8 @@ class ReaderToolsActivity final : public Activity {
         std::snprintf(rowLabel, sizeof(rowLabel),
                       memo.matches[i].chapter ? tr(STR_C4_RT_CHAPTER_FORMAT) : tr(STR_C4_RT_MATCH_FORMAT),
                       unsigned(memo.matches[i].chapter ? memo.matches[i].chapter : memo.matches[i].key + 1));
-        std::snprintf(destination, sizeof(destination), tr(STR_HOME_PAGE_DEFAULT_FORMAT), unsigned(memo.matches[i].page));
+        std::snprintf(destination, sizeof(destination), tr(STR_HOME_PAGE_DEFAULT_FORMAT),
+                      unsigned(memo.matches[i].page));
         label = rowLabel;
         value = memo.matches[i].page ? destination : tr(STR_HOME_UNAVAILABLE);
       } else if (toolEntry()) {

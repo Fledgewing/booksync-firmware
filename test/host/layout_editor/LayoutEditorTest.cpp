@@ -9,6 +9,7 @@
 #include "booksync/storage/LayoutStore.h"
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
+#include "booksync/ui/HomeCards.h"
 using namespace booksync;
 namespace {
 constexpr storage::PublishPaths paths{"/layout", "/layout.tmp", "/layout.bak"};
@@ -60,8 +61,8 @@ TEST(LayoutEditor, AddRemoveResetAndRestart) {
     ASSERT_EQ(editor.prepare(LayoutInput::memory(raw.data(), raw.size()), device, edit), LayoutEditStatus::Saved);
     ASSERT_TRUE(store.save(editor.output()));
     ASSERT_TRUE(store.project(0, page));
-    EXPECT_EQ(page.count, !std::strcmp(device, "x3") ? 3 : 6);
-    EXPECT_EQ(page.pages, !std::strcmp(device, "x3") ? 1 : 3);
+    EXPECT_EQ(page.count, !std::strcmp(device, "x3") ? 3 : 5);
+    EXPECT_EQ(page.pages, !std::strcmp(device, "x3") ? 1 : 2);
     EXPECT_EQ(page.revision, 4u);
     EXPECT_EQ(page.widgets[1].kind, !std::strcmp(device, "x3") ? WidgetKind::Shelf : WidgetKind::Streak);
     EXPECT_EQ(card.maxHandles, 1);
@@ -1117,17 +1118,18 @@ TEST(LayoutEditor, IntegratedRegistryAddsEveryWidgetAtItsApprovedMainSize) {
   }
 }
 
-TEST(LayoutPresets, NewX4OnlyDefaultsHaveThreeApprovedPagesAndNeverRewriteSavedLayout) {
+TEST(LayoutPresets, NewX4OnlyDefaultsHaveHomeAndInsightsAndNeverRewriteSavedLayout) {
   card = {};
   storage::LayoutStore store(paths, "x4");
   ASSERT_EQ(store.load(), storage::LayoutSource::Default);
   HomePage page;
-  constexpr uint8_t counts[] = {6, 6, 9};
-  constexpr HomePreset names[] = {HomePreset::Home, HomePreset::Library, HomePreset::Stats};
-  for (uint8_t i = 0; i < 3; ++i) {
+  // The Library tab opens the catalog hub, so the defaults carry no Library page.
+  constexpr uint8_t counts[] = {5, 8};
+  constexpr HomePreset names[] = {HomePreset::Home, HomePreset::Stats};
+  for (uint8_t i = 0; i < 2; ++i) {
     ASSERT_TRUE(store.project(i, page));
     EXPECT_EQ(page.count, counts[i]);
-    EXPECT_EQ(page.pages, 3);
+    EXPECT_EQ(page.pages, 2);
     EXPECT_EQ(page.preset, names[i]);
   }
   EXPECT_TRUE(card.files.empty());
@@ -1145,6 +1147,26 @@ TEST(LayoutPresets, NewX4OnlyDefaultsHaveThreeApprovedPagesAndNeverRewriteSavedL
   ASSERT_TRUE(x3.project(0, page));
   EXPECT_EQ(page.count, 3);
   EXPECT_EQ(page.pages, 1);
+}
+TEST(LayoutPresets, EveryDefaultPageFitsOneCardHomeScreenOnBothReaders) {
+  card = {};
+  storage::LayoutStore store(paths, "x4");
+  ASSERT_EQ(store.load(), storage::LayoutSource::Default);
+  HomePage page;
+  for (uint8_t i = 0; i < 2; ++i) {
+    ASSERT_TRUE(store.project(i, page));
+    WidgetKind kinds[HomeWidgets];
+    for (uint8_t w = 0; w < page.count; ++w) kinds[w] = page.widgets[w].kind;
+    // X4 Pro 480x800 and X3 528x792 panels inside the default viewable insets
+    // (9 top, 3 elsewhere); the whole page shows without scrolling.
+    for (const auto& screen : {homecards::Box{3, 9, 474, 788}, homecards::Box{3, 9, 522, 780}}) {
+      const auto area = homecards::cardsArea(screen.x, screen.y, screen.width, screen.y + screen.height);
+      const auto plan = homecards::plan(kinds, page.count, 0, area);
+      EXPECT_EQ(plan.next, page.count) << "page " << int(i) << " width " << screen.width;
+      for (uint8_t s = 0; s < plan.count; ++s)
+        EXPECT_EQ(plan.slots[s].box.height, homecards::height(kinds[plan.slots[s].widget])) << "clipped card";
+    }
+  }
 }
 TEST(LayoutScopes, OpaqueIdentitySurvivesSaveGeometryAndRestartAndMalformedValuesAreRejected) {
   card = {};

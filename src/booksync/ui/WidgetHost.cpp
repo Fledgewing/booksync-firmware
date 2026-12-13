@@ -1018,12 +1018,17 @@ CommandStatus WidgetHost::dispatchWidget(uint8_t widget, uint8_t itemIndex, bool
   }
   const auto viewValue = view(widget);
   const auto kind = page_.widgets[widget].kind;
-  const bool saved = viewValue.viewState == WidgetState::Known || viewValue.viewState == WidgetState::Empty;
+  // A list that has never synced still opens its destination, which shows its
+  // own state (on-card books are browsable before the first server sync).
+  // Before 0.12d these tiles were dead until a sync succeeded.
+  const bool saved = viewValue.viewState == WidgetState::Known || viewValue.viewState == WidgetState::Empty ||
+                     viewValue.viewState == WidgetState::NotSaved;
   if (kind == WidgetKind::Browse && saved)
     return page_.textOnly ? library_.submit(Intent::BrowseOnDevice) : library_.browseSource(WindowSource::OnDevice);
   if (kind == WidgetKind::Library && saved) {
-    if (itemIndex > 3 || (itemIndex && (page_.widgets[widget].w < 2 || page_.widgets[widget].h < 2)))
-      return CommandStatus::Unavailable;
+    // Every Library card offers all four destinations (the card Home shows a
+    // 2x2 menu at any placement size).
+    if (itemIndex > 3) return CommandStatus::Unavailable;
     constexpr CatalogDestination destinations[] = {CatalogDestination::Library, CatalogDestination::Authors,
                                                    CatalogDestination::Series, CatalogDestination::Collections};
     return library_.browseCatalog({destinations[itemIndex]});

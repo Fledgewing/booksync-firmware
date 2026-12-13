@@ -149,6 +149,19 @@ inline bool tick() {
     LOG_INF("BSD", "C3 widget data PASS: Continue, Shelf, Browse loaded through WidgetHost");
 #endif
     if (!std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("home");
+#if !BOOKSYNC_WIDGET_C3
+    // A sync parks Home's widget owner (NetworkPhase park()); the Pro keeps
+    // painting Home meanwhile, which must say so rather than show no cards.
+    if (!std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) {
+      {
+        RenderLock lock;
+        activityManager.parkNetworkCaches();
+      }
+      capture("home-syncing");
+      RenderLock lock;
+      activityManager.restoreNetworkCaches();
+    }
+#endif
   }
   if (frame == 45) {
 #if BOOKSYNC_WIDGET_C3

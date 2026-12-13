@@ -206,7 +206,6 @@ class RecoveryActivity final : public Activity {
     const auto c = f.content();
     const auto& t = text();
     kit::header(renderer, f, tr(STR_RECOVERY_CONTEXT));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(t.cap));
     kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(110)}, I18N.get(t.title), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(160)}, I18N.get(t.body));
     if (t.rows) {

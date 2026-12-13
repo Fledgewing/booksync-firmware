@@ -211,13 +211,14 @@ class AdapterTests(unittest.TestCase):
         def text(*args):
             nonlocal calls
             calls += 1
-            return ("Home" if calls == 1 else "Library" if calls == 2 else "All books\nLoading saved data", Path("unused"))
+            return ("Home  Library  Settings" if calls == 1 else "All books\nLoading saved data", Path("unused"))
         with (patch.object(m, "capture_text", side_effect=text), patch.object(m, "ensure_home"),
               patch.object(m, "screen", side_effect=lambda s, o, n, p: screens.append(n)),
               self.assertRaisesRegex(ValueError, "catalog rows unavailable")):
             m.loaded_tour(session, Path("unused"))
         self.assertNotIn("loaded-book-detail", screens)
-        self.assertEqual(calls, 242)
+        # One Home check (the Library tab needs no page search), then the row polls.
+        self.assertEqual(calls, 241)
 
     def test_drive_records_executed_runner_bytes_when_shared_file_changes(self):
         import hashlib
@@ -428,7 +429,7 @@ class AdapterTests(unittest.TestCase):
                     sent.extend(steps)
                     if any(x in ("touch:385,40", "press:down") for x in steps):
                         log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
-                    if any(x in ("touch:180,415", "press:confirm") for x in steps):
+                    if any(x in ("touch:180,381", "press:confirm") for x in steps):
                         log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n[950] [ADMISSION] sync selected: x\n"
                     return ""
 
@@ -437,7 +438,7 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(m.request_full_refresh(session)["priorJobs"], 1)
                 self.assertFalse([x for x in sent if x.startswith(forbidden)])
                 # Settings > Full refresh is the fourth row on both models.
-                self.assertIn("touch:180,415" if device == "x4pro" else "press:confirm", sent)
+                self.assertIn("touch:180,381" if device == "x4pro" else "press:confirm", sent)
                 # Two upgrade screens (News, then the notice) each take a Back
                 # before Settings; one Back left the notice eating the taps.
                 back = "touch:45,30" if device == "x4pro" else "press:back"
@@ -456,7 +457,7 @@ class AdapterTests(unittest.TestCase):
                 return ""
             if "touch:385,40" in steps:
                 log[0] += m.sanitize("[940] [INF] [BSS] Home settings open", parser) + "\n"
-            if "touch:180,415" in steps:
+            if "touch:180,381" in steps:
                 log[0] += m.sanitize("[950] [INF] [BSS] Home settings sync row", parser) + "\n"
                 if lose(("job",), sent) is not True:
                     log[0] += "[960] [ADMISSION] sync selected: x\n"
@@ -472,14 +473,14 @@ class AdapterTests(unittest.TestCase):
         lost = []
 
         def lose(steps, sent):
-            if "touch:180,415" in steps and not lost:
+            if "touch:180,381" in steps and not lost:
                 lost.append(steps)
                 return True
             return False
 
         result, sent = self._blind_request(lose)
         self.assertEqual(result["attempts"], 2)
-        self.assertEqual(sent.count("touch:180,415"), 2)
+        self.assertEqual(sent.count("touch:180,381"), 2)
         # The retry starts from Home again, never taps the row blind.
         self.assertEqual(sent.count("press:home"), 2)
 
@@ -1394,6 +1395,17 @@ class AdapterTests(unittest.TestCase):
                     self.assertFalse(first["ok"])
                     self.assertIn("matching-signed-in-baseline-unavailable", first["reasons"])
 
+
+    def test_every_device_tour_reaches_book_details_through_on_card(self):
+        # The tour opens the Library hub, then its On card tile, then a book;
+        # each device's nav file must carry every step it uses.
+        import json, re
+        used = set(re.findall(r'nav\["(\w+)"\]', (ROOT / "tools/emu012").read_text()))
+        self.assertIn("on_card", used)
+        for device in ("x4pro", "x3"):
+            nav = json.loads((ROOT / "tools/emu012-data" / (device + ".json")).read_text())
+            self.assertEqual(used - set(nav), set(), device)
+            self.assertTrue(nav["on_card"], device)
 
 if __name__ == "__main__":
     unittest.main()

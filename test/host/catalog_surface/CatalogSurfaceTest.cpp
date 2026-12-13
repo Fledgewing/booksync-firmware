@@ -44,7 +44,9 @@ class Fixture : public Library {
     ++reads;
     return owner;
   }
+  bool browsedOnDevice = false;
   CommandStatus submit(Intent intent) override {
+    if (intent == Intent::BrowseOnDevice) browsedOnDevice = true;
     if (intent == Intent::QuickSync) ++syncs;
     if (intent == Intent::Sync) ++fullSyncs;
     return CommandStatus::Accepted;
@@ -474,6 +476,29 @@ TEST(CatalogStateMachine, CoverRequestsYieldAtFourAndX3RequestsNone) {
   ui.enterCatalog(true);
   ui.pollCatalog();
   EXPECT_EQ(f.coverRequests, 0u);
+}
+TEST(CatalogStateMachine, TextOnlyOnCardTileOpensACompactListInsteadOfGrowingTheHub) {
+  // The C3 hub holds full-size query blocks; opening On card inside it took the
+  // X3 below its internal heap floor. Text-only hubs hand On card to a compact
+  // book-list child; the S3 hub keeps browsing in place.
+  for (const bool textOnly : {true, false}) {
+    Fixture f;
+    TestCatalogSurface ui(f);
+    ui.enterCatalog(textOnly);
+    ui.pollCatalog();
+    ui.selectCatalogControl(13);
+    ASSERT_EQ(ui.catalogFocus(), 13u);
+    const unsigned queries = f.queries;
+    EXPECT_EQ(ui.activateCatalog(), CommandStatus::Accepted);
+    if (textOnly) {
+      EXPECT_TRUE(f.browsedOnDevice);
+      EXPECT_EQ(f.queries, queries);
+      EXPECT_EQ(ui.catalogPanel(), CatalogSurface::Panel::Dashboard);
+    } else {
+      EXPECT_FALSE(f.browsedOnDevice);
+      EXPECT_EQ(ui.catalogRoot(), CatalogRoot::OnCard);
+    }
+  }
 }
 TEST(CatalogStateMachine, GroupBookAndAllLinkHaveDifferentActions) {
   catalogFixture::SceneLibrary f;

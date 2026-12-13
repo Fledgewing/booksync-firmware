@@ -1003,7 +1003,7 @@ def screen(session, output, name, pattern):
         ):
             session.command(
                 "do",
-                "touch:240,416" if session.args.device == "x4pro" else "press:confirm",
+                "touch:240,391" if session.args.device == "x4pro" else "press:confirm",
             )
             session.command(
                 "do",
@@ -1044,20 +1044,22 @@ def browse_preparation(log):
     return {"active": active, "token": token}
 
 
-# The approved Home grid has no "Continue Reading" heading (its hero says
-# READING); either Home proves the reader is on its first page with content.
-HOME_CONTENT = r"Continue Reading|READING|Also reading|Resume|Reading streak"
+# The card Home's tab bar reads "Home Library Settings" on one OCR line; its
+# first page carries Continue Reading (or the Reading streak / Also reading).
+HOME_TABS = r"(?m)^\W*Home\s+Library\s+Settings\W*$"
+HOME_CONTENT = r"Continue Reading|Also reading|Reading streak"
 
 
+# Recovery pages (upgrade news, first run) lead with their title directly under
+# the header, so the X4 Pro primary action sits 25 px higher than under the old
+# caption line: Continue is centred at y=391, Use saved books at y=247.
 def ensure_home(session, output):
     idle_attempts = 0
     previous = None
     advanced = None
     for attempt in range(600):
         text, shot = capture_text(session, "home-probe-" + str(attempt))
-        if re.search(r"^Home\s*$", text, re.MULTILINE) and re.search(
-            HOME_CONTENT, text
-        ):
+        if re.search(HOME_TABS, text) and re.search(HOME_CONTENT, text):
             session.command("do", "heap:screen-home")
             r.shutil.copyfile(shot, output / "tour-home.png")
             return
@@ -1079,7 +1081,7 @@ def ensure_home(session, output):
         ):
             session.command(
                 "do",
-                ("touch:240,416" if "A familiar place" in text else "touch:240,272")
+                ("touch:240,391" if "A familiar place" in text else "touch:240,247")
                 if session.args.device == "x4pro"
                 else "press:confirm",
             )
@@ -1096,18 +1098,11 @@ def loaded_tour(session, output):
     nav = json.loads((ROOT / "tools/emu012-data/x4pro.json").read_text())
     for _ in range(8):
         text, _ = capture_text(session, "loaded-home-navigation")
-        if re.search(r"(?m)^Home\s*$", text):
+        if re.search(HOME_TABS, text):
             session.command("do", *nav["settings"], "wait:3", *nav["back"], "wait:3")
             break
         session.command("do", "touch:45,30")
     ensure_home(session, output)
-    for _ in range(20):
-        text, _ = capture_text(session, "loaded-library-navigation")
-        if re.search(r"(?m)^Library\s*$", text):
-            break
-        session.command("do", "swipe:left:250", "wait-quiet:1")
-    else:
-        raise ValueError("library page unavailable")
     session.command("do", *nav["library"])
     screen(session, output, "loaded-library", r"Authors.*Series.*On card")
     session.command("do", "touch:120,560")
@@ -1120,8 +1115,21 @@ def loaded_tour(session, output):
             break
     else:
         raise ValueError("catalog rows unavailable")
-    session.command("do", "touch:160,180:1200")
+    session.command("do", "touch:160,228:1200")
     screen(session, output, "loaded-book-detail", r"Book details|Read now|Download")
+    # Supplemental review captures: the hub once its shelves settle, then Home.
+    # They never fail the tour; a shelf still loading is captured as it is.
+    ensure_home(session, output)
+    session.command("do", *nav["library"])
+    for _ in range(30):
+        text, shot = capture_text(session, "loaded-library-settled-probe")
+        if re.search(r"Discover", text) and not re.search(r"Loading", text, re.IGNORECASE):
+            break
+        session.command("do", "wait:2")
+    r.shutil.copyfile(shot, output / "loaded-library-settled.png")
+    ensure_home(session, output)
+    _, shot = capture_text(session, "loaded-home-after")
+    r.shutil.copyfile(shot, output / "loaded-home-after.png")
     return {"screensVerified": True, "loadedScreensVerified": True}
 
 
@@ -1182,31 +1190,17 @@ def tour_or_stress(session, output, steps):
         session.command("do", *nav["back"])
         screen(session, output, "settings-return", r"Home widgets.*Device settings")
         session.command("do", *nav["back"])
-        screen(session, output, "home-return", r"(?ms)^Home\s*$.*(?:" + HOME_CONTENT + ")")
+        screen(session, output, "home-return", r"(?ms)\A(?=.*(?:" + HOME_CONTENT + ")).*" + HOME_TABS[4:])
     if steps[0] == "stress":
         return {"screensVerified": True, "cycles": cycles}
     missing = []
     try:
-        if touch:
-            found_library = False
-            for turn in range(20):
-                text, shot = capture_text(session, "library-navigation-" + str(turn))
-                if re.search(r"(?m)^Library\s*$", text):
-                    r.shutil.copyfile(shot, output / "library-page.png")
-                    found_library = True
-                    break
-                # Home's footer is just "Home"; touch users turn Home pages by swiping.
-                session.command("do", "swipe:left:250", "wait-quiet:1")
-            if not found_library:
-                raise ValueError("library page unavailable")
-            session.command("do", *nav["library"])
-            screen(session, output, "library", r"Authors.*Series.*On card")
-            session.command("do", *nav["on_card"])
-            screen(session, output, "on-card", r"On card")
-        else:
-            # X3 exposes its local Library through the built-in Browse card.
-            session.command("do", *nav["library_page"], *nav["library"])
-            screen(session, output, "library", r"On card")
+        # The Library tab opens the catalog hub in one tap (X3: the side Up
+        # button); its On card tile lists the seeded tour book.
+        session.command("do", *nav["library"])
+        screen(session, output, "library", r"Authors.*Series.*On card")
+        session.command("do", *nav["on_card"])
+        screen(session, output, "on-card", r"On card")
         session.command("do", *nav["detail"])
         screen(session, output, "book-detail", r"Details|Read now|Download")
         session.command("do", "heap:detail")
