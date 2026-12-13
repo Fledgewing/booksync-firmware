@@ -168,6 +168,46 @@ class CatalogActivity final : public Activity {
     return false;
   }
   CatalogSurface::ReturnState catalogReturn_{};
+  // Covered activities retain their object: discard regenerable rows before
+  // the child (book details, or a compact book list) allocates its workspace,
+  // keeping navigation, and rebuild them when the child returns.
+  void coverWith(std::unique_ptr<Activity> screen) {
+    if (!screen) return;
+    {
+      RenderLock lock;
+      catalog_->saveCatalogReturn(catalogReturn_);
+      catalog_.reset();
+      coverPage_.reset();
+      queryPage_.reset();
+      compactQueryPage_.reset();
+      bitmaps_.reset();
+      loaded_.fill({});
+#ifdef SIMULATOR
+      sceneController = nullptr;
+#endif
+    }
+    startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+      RenderLock lock;
+      allocateCatalog();
+      if (!catalog_) {
+        LOG_ERR("BSC", "Cannot restore catalog surface (%u bytes)", unsigned(sizeof(CatalogSurface)));
+        finish();
+        return;
+      }
+      if (!catalog_->restoreCatalogReturn(catalogReturn_)) {
+        finish();
+        return;
+      }
+      if (!textOnly_) {
+        bitmaps_ = makeUniqueNoThrow<CoverBitmap[]>(8);
+        if (!bitmaps_) LOG_ERR("BSC", "Cannot restore catalog thumbnails");
+      }
+#ifdef SIMULATOR
+      sceneController = catalog_.get();
+#endif
+      requestUpdate();
+    });
+  }
   // S3-only optional decoded thumbnails: <=24.1 KiB, once per foreground
   // activity, too large for the task stack. X3 never allocates this workspace.
   std::unique_ptr<CoverBitmap[]> bitmaps_;
@@ -1578,45 +1618,16 @@ class CatalogActivity final : public Activity {
     }
     BookKey detailKey;
     if (takeBookDetailRequest(detailKey)) {
-      auto screen = createBookDetailScreen(renderer, mappedInput, library_, detailKey);
-      if (screen) {
-        // Covered activities retain their object: discard regenerable rows
-        // before the child allocates its detail workspace, keeping navigation.
-        {
-          RenderLock lock;
-          catalog_->saveCatalogReturn(catalogReturn_);
-          catalog_.reset();
-          coverPage_.reset();
-          queryPage_.reset();
-          compactQueryPage_.reset();
-          bitmaps_.reset();
-          loaded_.fill({});
-#ifdef SIMULATOR
-          sceneController = nullptr;
-#endif
-        }
-        startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-          RenderLock lock;
-          allocateCatalog();
-          if (!catalog_) {
-            LOG_ERR("BSC", "Cannot restore catalog surface (%u bytes)", unsigned(sizeof(CatalogSurface)));
-            finish();
-            return;
-          }
-          if (!catalog_->restoreCatalogReturn(catalogReturn_)) {
-            finish();
-            return;
-          }
-          if (!textOnly_) {
-            bitmaps_ = makeUniqueNoThrow<CoverBitmap[]>(8);
-            if (!bitmaps_) LOG_ERR("BSC", "Cannot restore catalog thumbnails");
-          }
-#ifdef SIMULATOR
-          sceneController = catalog_.get();
-#endif
-          requestUpdate();
-        });
-      }
+      coverWith(createBookDetailScreen(renderer, mappedInput, library_, detailKey));
+      return;
+    }
+    WindowSource source;
+    if (takeSourceBrowseRequest(source)) {
+      CatalogRoute list;
+      list.destination = CatalogDestination::BookList;
+      list.source = source;
+      std::snprintf(list.caption.data(), list.caption.size(), "%s", rootTitle(CatalogRoot::OnCard));
+      coverWith(createCatalogScreen(renderer, mappedInput, library_, list));
       return;
     }
     std::array<char, 64> detailSeriesKey{};
