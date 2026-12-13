@@ -90,6 +90,8 @@ def sanitize(line, redactor):
         return line
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
         return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[PERF\] (?:Switch screen=[A-Za-z0-9_]+ total=\d+ nav=\d+ queue=\d+ lock=\d+ paint=\d+ panel=\d+ passes=\d+(?: sd=\d+ sdops=\d+)?)", line.strip()):
+        return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Plan gatherMs=\d+ sortMs=\d+ pageMs=\d+", line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Progress done=\d+ total=\d+ phase=[0-6]|Stats slices=\d+ maxSliceMs=\d+ restored=[01]|Input preparing=[01] action=1)", line.strip()):

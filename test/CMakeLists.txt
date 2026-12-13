@@ -45,6 +45,8 @@ include(GoogleTest)
 add_subdirectory(streaming_json_parser)
 add_subdirectory(release_json_parser)
 add_subdirectory(differential_rounding)
+add_subdirectory(switch_clock)
+add_subdirectory(home_unwind)
 add_subdirectory(hyphenation_eval)
 add_subdirectory(utf8_compose)
 add_subdirectory(unique_codepoint_set)
@@ -264,6 +266,7 @@ add_test(NAME EegoPanelIdleRegression
 add_subdirectory(host/reader_baseline)
 
 add_subdirectory(host/file_publish)
+add_subdirectory(host/segment_slots)
 add_test(NAME NativeWritersRetired
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/test_native_writers_retired.py)
 

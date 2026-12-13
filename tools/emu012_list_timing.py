@@ -36,7 +36,10 @@ def draws(log):
 
 
 def qualify(rows, device, intervals=None):
-    limit = 2000 if device == 'x4pro' else 4000
+    # x4pro synthetic pages have numbered placeholders only: one FAST frame
+    # (~600 ms emulated) plus query/paint. 1000 fails a gray HALF+planes list
+    # frame (~1540 ms), which placeholders alone must never trigger again.
+    limit = 1000 if device == 'x4pro' else 4000
     expected = [(3, 0, 0, 5), (3, 0, 5, 5), (3, 0, 0, 5),
                 (4, 1, 0, 3), (4, 1, 3, 3), (4, 1, 0, 3),
                 (4, 2, 0, 3), (4, 2, 3, 3), (4, 2, 0, 3)]

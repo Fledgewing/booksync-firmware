@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +30,8 @@ struct FakeCard {
         if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     return value;
   }
+  // Opt-in listable directories; existing tests keep "/.booksync" only.
+  std::set<std::string> directories;
   size_t reportedSize = 0;
   uint64_t capacityBytes = 1024ull * 1024 * 1024;
   // Optional counters let large catalog models measure real I/O without keeping
@@ -129,7 +132,7 @@ class HalFile {
   size_t position() const { return offset; }
   DirectoryPosition directoryPosition() const { return {offset}; }
   bool seekDirectoryPosition(DirectoryPosition saved) { return seekSet(saved.offset); }
-  bool isDirectory() const { return opened && path == "/.booksync"; }
+  bool isDirectory() const { return opened && (path == "/.booksync" || card.directories.count(path)); }
   HalFile openNextFile() {
     if (!isDirectory()) return {};
     if (!card.event("directory-next")) {
@@ -185,7 +188,7 @@ class HalStorage {
   }
   bool exists(const char* path) {
     ++card.lookups;
-    return card.files.count(card.key(path));
+    return card.files.count(card.key(path)) || card.directories.count(card.key(path));
   }
   FsFile open(const char* path, int flags = O_RDONLY) {
     const auto normalized = card.key(path);

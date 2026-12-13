@@ -120,7 +120,26 @@ EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
   }
 }
 
+HalDisplay::PanelClock HalDisplay::panelClock;
+
+namespace {
+// Times one blocking panel call. The bus lock is taken inside the scope so
+// time spent waiting for SD/radio users of the shared bus is counted too.
+class PanelCall {
+ public:
+  PanelCall() : started(millis()) {}
+  ~PanelCall() {
+    HalDisplay::panelClock.calls.fetch_add(1, std::memory_order_relaxed);
+    HalDisplay::panelClock.ms.fetch_add(millis() - started, std::memory_order_relaxed);
+  }
+
+ private:
+  uint32_t started;
+};
+}  // namespace
+
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
@@ -152,7 +171,10 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  PanelCall clock;
+  einkDisplay.waitRefreshComplete();
+}
 #if FREEINK_DEVICE_PICCO
 void HalDisplay::powerOffBetweenFrames() { einkDisplay.powerOffBetweenFrames(); }
 #endif
@@ -166,12 +188,14 @@ HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMod
 bool HalDisplay::supportsAsyncGrayscaleBase() const { return grayscaleCapabilities().asyncBase; }
 
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
   if (gpio.deviceIsX3() && fallback == HALF_REFRESH) einkDisplay.requestResync(1);
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
 
 void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
@@ -222,6 +246,7 @@ void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) 
   // the prior home/reader frame ghosts through the soft aa_pre_bw_mid
   // waveform. Forcing a resync makes displayGrayscaleBase clear first,
   // matching displayBuffer(HALF)/displayBuffer(FULL).
+  PanelCall clock;
   if (gpio.deviceIsX3() && fallback != RefreshMode::FAST_REFRESH) {
     einkDisplay.requestResync(1);
   }
@@ -242,6 +267,7 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t* msbBuffer) { einkDisplay
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.cleanupGrayscaleBuffers(bwBuffer); }
 
 void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }

@@ -18,6 +18,10 @@
 
 ### Fixed
 
+- Screens no longer freeze for about six seconds when a sync starts (at boot, every 15 minutes, or from Sync now). Opening the reading history used to check every one of its 782 possible file slots on the SD card, about 4,000 card lookups, while Home and every screen change waited for the card. It now reads the folder once and checks only the slots that exist. The battery history does the same.
+
+- On the X4 Pro, Settings, its pages and the Home gesture return to the Home already on screen instead of rebuilding it, and library lists with placeholder covers use the fast black-and-white refresh instead of a slow grey one that also forced a full-screen flash on the next screen.
+
 - On the X3, a sync no longer leaves small Wi-Fi and TLS objects inside the screen memory it borrows, which could leave too little contiguous memory when the sync finished. The device now checks that the borrowed block comes back whole and logs an error if it does not.
 
 - Sync over Tailscale on the X4 Pro no longer drops the WireGuard handshake when the relay queue fills at start-up (the cause of "Host is unreachable" after upgrading from 0.11). A failed sync now says why: "Couldn't reach your server over Tailscale", "Couldn't connect to Wi-Fi" or "Sync stopped before it finished", instead of ending silently. Setting the clock no longer starts Tailscale, which had left too little memory for the next Wi-Fi scan.

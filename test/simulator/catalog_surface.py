@@ -37,29 +37,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert len(list(out.glob('*.pgm'))) == 32
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-# Check actual panel pixels: numbered covers must be flat gray with black
-# digits, never the restored black base or a dot-pattern screenshot proxy.
+# Check actual panel pixels: numbered placeholder covers are black and white,
+# so a catalog page with no real grey cover keeps the fast (no grey) refresh.
 if profile != 'simulator-X3':
     header, dimensions, maximum, pixels = (out/'authors.pgm').read_bytes().split(b'\n', 3)
     width, height = map(int, dimensions.split())
     assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
-    bands = []
-    for y in range(height):
-        row = pixels[y * width:(y + 1) * width]
-        xs = [x for x, value in enumerate(row) if value == 200]
-        if not xs:
-            continue
-        if not bands or y != bands[-1][-1] + 1:
-            bands.append([])
-        bands[-1].append(y)
-    assert len(bands) == 3, ('expected three native gray placeholders', len(bands))
-    for band in bands:
-        points = [(x, y) for y in band for x in range(width) if pixels[y * width + x] == 200]
-        left, right = min(x for x, _ in points), max(x for x, _ in points)
-        interior = [pixels[y * width + x] for y in band for x in range(left, right + 1)]
-        assert set(interior) == {0, 200}, 'flat native gray and solid black digit only'
-        assert interior.count(0) > 4 and interior.count(200) > len(interior) * .9, 'digit ink and light background'
-    print('Native gray placeholders: three flat fills and crisp black digits PASS')
+    assert set(pixels) == {0, 255}, ('placeholder covers must be monochrome', sorted(set(pixels) - {0, 255})[:8])
+    print('Monochrome placeholders: black and white only PASS')
 from catalog_geometry import check
 check(out)
 

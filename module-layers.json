@@ -4737,10 +4737,11 @@
       "includes": [
         "Arduino.h",
         "EInkDisplay.h",
+        "atomic",
         "freertos/FreeRTOS.h",
         "freertos/semphr.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Atomic panel-activation clock for screen-switch diagnostics.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalElapsed.h": {
@@ -6565,9 +6566,12 @@
         "FontCacheManager.h",
         "FsHelpers.h",
         "GlobalActions.h",
+        "HalDisplay.h",
         "HalPowerManager.h",
         "HalScalableFont.h",
         "HalStorage.h",
+        "HalTransferMetrics.h",
+        "HomeUnwind.h",
         "I18n.h",
         "LanguageBenchmark.h",
         "Logging.h",
@@ -6589,6 +6593,7 @@
         "booksync/system/SettingsSecurityRuntime.h",
         "booksync/system/SettingsSecurityScreen.h",
         "boot_sleep/SleepActivity.h",
+        "cctype",
         "components/TouchRegistry.h",
         "components/UITheme.h",
         "home/AlertActivity.h",
@@ -6612,7 +6617,7 @@
         "util/SwipeAdjustment.h",
         "util/TwoFingerSwipe.h"
       ],
-      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
+      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer. Screen-switch ledger: panel clock and storage HAL counters for [PERF] Switch lines; Home unwind reuses a live Home.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.h": {
@@ -6620,6 +6625,7 @@
         "CrossPointSettings.h",
         "GfxRenderer.h",
         "MappedInputManager.h",
+        "SwitchClock.h",
         "atomic",
         "cassert",
         "cstdint",
@@ -6633,7 +6639,7 @@
         "util/ScreenshotInfo.h",
         "vector"
       ],
-      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. Owns the screen-switch ledger (SwitchClock.h).",
       "role": "retained-runtime"
     },
     "src/activities/ActivityResult.h": {
@@ -19923,6 +19929,23 @@
       ],
       "rationale": "Hardware abstraction wrapper: records the framebuffer extent lent to the heap during a network session and, under the heap lock, verifies on return that it is one free block, logging each survivor otherwise. Diagnostic only; no allocation policy.",
       "role": "hal-wrapper"
+    },
+    "src/activities/SwitchClock.h": {
+      "includes": [
+        "atomic",
+        "cstdint"
+      ],
+      "rationale": "Native runtime: host-testable input-to-frame latency ledger for [PERF] Switch lines. Numbers only; no identities, paths or text.",
+      "role": "retained-runtime"
+    },
+    "src/activities/HomeUnwind.h": {
+      "includes": [],
+      "rationale": "Native runtime: host-testable choice of a live Home under the activity stack, so a Home intent pops instead of rebuilding Home.",
+      "role": "retained-runtime"
+    },
+    "src/booksync/storage/SegmentSlots.h": {
+      "rationale": "Bounded journal recovery: lists the segment slots present in a journal directory so recovery probes only those, never every slot.",
+      "role": "storage"
     }
   },
   "generators": {

@@ -14,6 +14,7 @@
 #include "CrossPointSettings.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "SwitchClock.h"
 #include "util/QuickLockTrigger.h"
 #include "util/ScreenshotInfo.h"
 
@@ -84,6 +85,7 @@ class ActivityManager {
   void exitActivity(const RenderLock& lock);
   // Apply navigation and render requests without polling the outgoing activity.
   void processPendingActivities();
+  void processPendingActivitiesNow();
   void captureSleepEvents();
   bool sleepCapturePrepared = false;
   bool reminderOverlayVisible = false;
@@ -138,6 +140,8 @@ class ActivityManager {
   // restored activity renders. Partial-screen overlays must not preserve that
   // stale child as their backdrop.
   std::atomic<bool> restoredActivityNeedsRender{false};
+  // Input -> frame latency ledger ([PERF] Switch lines); see SwitchClock.h.
+  SwitchClock switchClock;
 
   // Input waits for this exact foreground owner while C3 lends its framebuffer.
   // Borrowed identity only; no activity/renderer mutation before network drain.
@@ -147,6 +151,7 @@ class ActivityManager {
   Activity* findEpubReader() const;
   bool handleHomeReaderShortcut();
   bool continueHomeReaderUnwind();
+  bool unwindToHome();
   bool handleGlobalHomeGesture();
 
  public:
@@ -190,6 +195,9 @@ class ActivityManager {
   void goToBoot();
   void goToFullScreenMessage(StrId title, StrId message);
   void goToCrashReport();
+  // Pop back to a Home still alive under pushed screens; rebuild it only when
+  // none is there. Use for user "go Home" intents that change no Home state.
+  void returnHome();
   void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE,
               HalDisplay::RefreshMode initialRefreshMode = HalDisplay::FAST_REFRESH);
 

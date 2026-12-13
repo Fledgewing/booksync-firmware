@@ -5,6 +5,8 @@
 
 #include <cstdio>
 #include <cstring>
+
+#include "SegmentSlots.h"
 namespace booksync::storage {
 namespace {
 constexpr uint32_t Header = 16;
@@ -98,12 +100,13 @@ JournalResult BatteryJournal::startRecovery(bool create) {
     if (!create) return JournalResult::NotFound;
     if (!Storage.mkdir(directory_)) return error(JournalResult::IoError);
   }
+  recoverySlots_ = segmentSlotsInUse(directory_, (limit_ + SegmentRows) / SegmentRows);
   recovering_ = true;
   return JournalResult::Incomplete;
 }
 JournalResult BatteryJournal::recoverStep() {
   if (!recovering_) return error(JournalResult::Invalid);
-  if (recoverySegment_ < (limit_ + SegmentRows) / SegmentRows) {
+  if (recoverySegment_ < recoverySlots_) {
     const uint32_t i = recoverySegment_++;
     Segment s{i};
     const auto selected = select(i, s.rows);
