@@ -5,6 +5,8 @@
 
 #include <cstdio>
 #include <cstring>
+
+#include "SegmentSlots.h"
 namespace booksync::storage {
 namespace {
 constexpr uint32_t Header = 16;
@@ -119,7 +121,8 @@ JournalResult PageJournal::recover() {
   if (!Storage.exists(directory_) && !Storage.mkdir(directory_)) return error(JournalResult::IoError);
   bool tail = false;
   // Bounded discovery, including holes: do not silently abandon later segments.
-  for (uint32_t i = 0; i < (limit_ + SegmentRows) / SegmentRows; ++i) {
+  const uint32_t slots = segmentSlotsInUse(directory_, (limit_ + SegmentRows) / SegmentRows);
+  for (uint32_t i = 0; i < slots; ++i) {
     if (!paths(i)) return error(JournalResult::Invalid);
     Segment s{i};
     auto selected = select(i, s.rows);
@@ -153,6 +156,7 @@ JournalResult PageJournal::beginReadRecovery() {
   if (!directory_ || directory_[0] != '/' || !limit_ || limit_ > MaxEvents) return error(JournalResult::Invalid);
   if (!Storage.ready()) return error(JournalResult::IoError);
   if (!Storage.exists(directory_)) return JournalResult::NotFound;
+  recoverySlots_ = segmentSlotsInUse(directory_, (limit_ + SegmentRows) / SegmentRows);
   readRecovering_ = true;
   return JournalResult::Incomplete;
 }
@@ -175,7 +179,7 @@ JournalResult PageJournal::readRecoveryStep() {
     count_ += segment.rows;
     if (segment.rows < SegmentRows) recoveryTail_ = true;
   }
-  if (++recoverySegment_ < (limit_ + SegmentRows) / SegmentRows) return JournalResult::Incomplete;
+  if (++recoverySegment_ < recoverySlots_) return JournalResult::Incomplete;
   readRecovering_ = false;
   ready_ = true;
   capped_ = count_ > limit_;
