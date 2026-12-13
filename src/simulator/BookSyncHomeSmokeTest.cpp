@@ -14,6 +14,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "booksync/system/Bootstrap.h"
+#include "booksync/system/NetworkPhase.h"
 #include "components/UITheme.h"
 
 extern GfxRenderer renderer;
@@ -159,6 +160,34 @@ bool runBookSyncHomeSmokeTestTick() {
               "Missing saved file remained openable");
       LOG_INF("F04", "Native simulator heap: free=%u largest=%u (stub values, not device acceptance)",
               ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+#if (CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS || CROSSINK_APP_CAP_REMINDERS) && !BOOKSYNC_WIDGET_C3
+      // A sync admitted on the widget Home keeps running when the user opens
+      // the Home menu over it (X4 Pro device: its TCP connect failed with
+      // "Host is unreachable"). X3 replaces Home to free it; that ends sync.
+      if (std::getenv("BOOKSYNC_ADMISSION")) {
+        require(booksync::networkAdmission().begin(TAILNET_JOB_TRANSFER) == booksync::AdmissionResult::Admitted,
+                "Home did not admit a sync before the menu");
+        // The real Home menu button.
+        mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Right));
+        break;
+      }
+#endif
+      step = 9;
+      break;
+    case 8:
+      if (!activityManager.isCurrentActivityNamed("Home menu")) {
+        --step;
+        break;
+      }
+      require(tailnet_service_wait_permitted(), "Opening the Home menu cancelled a running sync");
+      require(booksync::networkAdmission().finish(), "menu sync release");
+      activityManager.goHome();
+      break;
+    case 9:
+      if (!activityManager.isHomeActivity()) {
+        --step;
+        break;
+      }
       LOG_INF("F04", "BookSync F04 PASS: offline empty Home, local open, native reader Back, missing file");
       std::_Exit(0);
   }
