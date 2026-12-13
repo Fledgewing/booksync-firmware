@@ -1,7 +1,9 @@
 {
   "tour-home": [
     "Home",
-    "Continue Reading|READING|Also reading|Resume|Reading streak"
+    "Library",
+    "Settings",
+    "Continue Reading|Also reading|Reading streak"
   ],
   "settings": [
     "Home widgets",

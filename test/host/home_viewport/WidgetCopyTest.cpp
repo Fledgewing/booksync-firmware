@@ -28,3 +28,21 @@ TEST(WidgetCopy, UnsetClockIsAShortPlaceholderNotAMessage) {
 TEST(WidgetCopy, LightHasItsApprovedLiteralUnsupportedReason) {
   EXPECT_EQ(booksync::lightUnsupportedCopy(), StrId::STR_HOME_LIGHT_UNSUPPORTED);
 }
+
+TEST(WidgetCopy, CardHomeSaysWhatToDoNotAStorageTerm) {
+  using namespace booksync;
+  // Never the generic "Not saved yet" on a card: every kind says what fills it.
+  for (auto kind : {WidgetKind::Continue, WidgetKind::Streak, WidgetKind::Week, WidgetKind::Goal, WidgetKind::Sync,
+                    WidgetKind::Shelf, WidgetKind::Discover, WidgetKind::Lists, WidgetKind::Library}) {
+    EXPECT_NE(homeCardCopy(kind, WidgetState::NotSaved), StrId::STR_HOME_NOT_SAVED);
+    EXPECT_NE(homeCardCopy(kind, WidgetState::Empty), StrId::STR_HOME_NOT_SAVED);
+  }
+  EXPECT_EQ(homeCardCopy(WidgetKind::Streak, WidgetState::NotSaved), StrId::STR_HOME_CARD_READ_TO_START);
+  EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::NotSaved), StrId::STR_HOME_CARD_SYNC_TO_LOAD);
+  EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::Empty), StrId::STR_HOME_CARD_NOTHING_YET);
+  EXPECT_EQ(homeCardCopy(WidgetKind::Goal, WidgetState::NotSaved), StrId::STR_HOME_CARD_GOAL_SYNC);
+  EXPECT_EQ(homeCardCopy(WidgetKind::Continue, WidgetState::Empty), StrId::STR_HOME_CARD_NO_BOOK_OPEN);
+  // Loading and failures keep the shared copy.
+  EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::Loading), StrId::STR_HOME_LOADING);
+  EXPECT_EQ(homeCardCopy(WidgetKind::Shelf, WidgetState::Error), StrId::STR_HOME_WIDGET_ERROR);
+}

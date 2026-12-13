@@ -1,0 +1,131 @@
+# BookSync 0.12 on X4 Pro and X3: the card Home
+
+This replaces the 0.12 widget grid as the Home on both e-ink readers. Earlier
+mockups are not a reference for this design.
+
+## Devices
+
+| | X4 Pro | X3 |
+| --- | --- | --- |
+| Panel | 480 x 800, about 217 dpi | 528 x 792, about 227 dpi |
+| Input | touch, plus side buttons | buttons only |
+| Fonts used | Bitter Bold 36 px (Display), Inter 12 bold (Title), Inter 10 bold/regular (Label/Body) | the same; Display uses the ASCII-only compact Bitter face |
+
+No new font is added. Display uses `BOOKSYNC_TITLE_FONT_ID`, which both
+devices already ship for page titles, so arm's-length numbers cost no flash.
+
+## Principles
+
+1. **Readable at arm's length.** Nothing on Home is smaller than Inter 10 bold.
+   The time, numbers and the current book use the 36 px Display or Inter 12 bold.
+2. **Few, full-width cards.** A card is full width, except that two stat cards
+   share a row. There are no third-width tiles.
+3. **Fixed geometry.** A card's height depends only on its kind, never on
+   whether its data has loaded. Loading data does not move anything on the
+   panel.
+4. **Every card says something.** Every widget that has no data shows a short
+   instruction ("Read a book to start", "Sync to load your books"). It never
+   shows a storage term or an empty box, and a never-synced list still opens.
+5. **One refresh per change.** Home draws in black and white only. It has no
+   grey cover pass and calls `displayBuffer` once per frame.
+
+## Type scale
+
+| Role | Face | Used for |
+| --- | --- | --- |
+| Display | Bitter Bold 36 px | Clock in the status bar, stat values |
+| Title | Inter 12 bold | Current book, card headings, active tab, Sync now |
+| Label | Inter 10 bold | List rows, menu tiles, card eyebrows, other tabs |
+| Body | Inter 10 | Status lines and empty-state instructions |
+
+## Status bar (50 px)
+
+- **Left:** the time in Display. It shows `--:--` until the clock is set.
+  Joining saved Wi-Fi now starts SNTP, so a reader without an RTC gets the time
+  on its first sync.
+- **Right:** a drawn battery cell, with the percentage in Title next to it.
+- **Centre:** indexing progress, shown only while the catalog is being prepared.
+- A 2 px rule runs underneath. Tapping the battery half opens Settings.
+
+## Home cards
+
+| Shape | Height | Kinds | Content |
+| --- | --- | --- | --- |
+| Hero | 160 | Continue | Eyebrow, the title on up to two Title lines, a progress bar and % |
+| Stat | 120, paired | Week, Today, Streak, Pages, Year, Monthly, Forecast, Goal, Clock, Battery... | Label, then the value in Display |
+| Action | 96 | Sync | Last sync time or the exact issue, and a Sync now pill (a long press runs a Full refresh) |
+| List | 224 | Shelf, Lists, Discover, Recommended, Browse | Heading with a chevron, and three rows of 56 px with % |
+| Menu | 200 | Library, Quick controls, Light | 2 x 2 tiles of 64 px |
+
+Cards that do not fit start the next screen of the same page. A chevron above
+the tab bar shows that more cards are below or above.
+
+The default layouts fit one screen on both panels, which a host test checks:
+
+- **Home:** Continue; Streak and This week; Sync; Also reading.
+- **Insights:** This week and Today; Streak and Pages; Year; Monthly; Forecast
+  and Goal.
+- **X3 (C3 build):** Continue, Recently added, and the local Library (Browse).
+
+The Library page was dropped, because the Library tab is the catalog hub.
+Saved layouts are never rewritten.
+
+## Navigation
+
+The tab bar is 64 px: **Home | Library | Settings**. Every area is one tap
+away.
+
+- **Home** shows the page name (Home or Insights) with page dots. Tapping it
+  while it is active turns to the next page, or returns to the first card screen.
+- **Library** opens the catalog hub: Discover, Recently added, All books,
+  Authors, Series, and On card.
+- **Settings** opens the Settings menu.
+- **Gestures:** swipe left or right to turn pages, and up or down to scroll
+  cards. Swipe up from the bottom edge to open Settings. Tapping a card heading
+  opens the whole list, and tapping a row opens that book.
+
+On X3 the tab bar is an indicator:
+
+| Button | Action |
+| --- | --- |
+| Right / Left (menu Down / Up) | Move focus through cards and rows; past the last card it turns the page |
+| Confirm | Opens the focused item; a long press on Sync runs a Full refresh |
+| Down | Settings |
+| Up | Library |
+
+Focus is drawn as a 4 px card outline, or as an inverted row or tile.
+
+## Other screens
+
+Settings, its subpages, Library lists, Book details, and Sync now / Full
+refresh already share `BookSyncPresentation::screenFrame`: a Back capsule,
+one bold title, 56 px rows and the same Inter roles. The card Home now uses
+the same roles, so moving between them no longer changes the type.
+
+## Data: why Home sections showed nothing
+
+- **Home froze for about 6 s on every entry.** The stats worker recovers the
+  page journal on the main loop before any card can publish.
+  `PageJournal::recover` probed all 782 possible segment slots, each with
+  several SD `exists`/`open` calls, even on an empty card. In the emulator
+  that was 5.7 s with input dead and every card on "Loading saved data".
+  It ran again on each Home entry, page change and clock change, for example
+  right after the Wi-Fi time sync. Recovery now lists the journal folder once
+  and probes only up to the highest segment present. Hole detection is
+  unchanged, and recovery falls back to the full probe if the listing fails.
+  Cards now settle within the first refresh.
+- **Network phases park Home.** While a sync uses the network, Home releases
+  its widgets and the local library to free memory, then rebuilds them
+  afterwards. That is memory policy and is unchanged.
+- **No clock on the X4 Pro.** The X4 Pro's clock was still unknown after a cold-boot sync, because sync joined Wi-Fi
+  without starting SNTP. The clock stayed unknown, so every dated stat
+  (This week, Streak, Today) stayed in its "not saved" state.
+  `LibrarySync.cpp` `joinSavedWifi` now starts the trusted-time sync whenever
+  saved Wi-Fi joins, on PSRAM builds only. The X3 keeps its RTC time, and
+  SNTP's allocations would land at its sync heap low point.
+- **Server-backed lists are NotSaved until a catalog sync succeeds.** The old
+  card printed "Not saved yet" and ignored taps. The card now says "Sync to
+  load your books", and tapping it opens the destination, which loads on
+  demand (`WidgetHost::dispatchWidget`).
+- **Stats need reading history, and Goal needs server stats.** Their empty
+  state says what to do ("Read a book to start", "Sync to load your goal").

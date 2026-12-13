@@ -34,4 +34,37 @@ constexpr StrId widgetStateCopy(WidgetState state) {
       return StrId::STR_HOME_WIDGET_ERROR;
   }
 }
+// The card Home says what to do next instead of a storage term. "Not saved
+// yet" read as broken on device: on a fresh reader stats have no history,
+// server lists need a first sync and Continue needs a first opened book.
+constexpr StrId homeCardCopy(WidgetKind kind, WidgetState state) {
+  if (state != WidgetState::Empty && state != WidgetState::NotSaved) return widgetStateCopy(state);
+  switch (kind) {
+    case WidgetKind::Continue:
+      return StrId::STR_HOME_CARD_NO_BOOK_OPEN;
+    case WidgetKind::Goal:
+      return StrId::STR_HOME_CARD_GOAL_SYNC;
+    case WidgetKind::Sync:
+      return StrId::STR_HOME_CARD_NOT_SYNCED;
+    case WidgetKind::Week:
+    case WidgetKind::Streak:
+    case WidgetKind::Year:
+    case WidgetKind::Monthly:
+    case WidgetKind::Today:
+    case WidgetKind::Pages:
+    case WidgetKind::Forecast:
+    case WidgetKind::When:
+    case WidgetKind::Records:
+      return StrId::STR_HOME_CARD_READ_TO_START;
+    case WidgetKind::Shelf:
+    case WidgetKind::Browse:
+    case WidgetKind::Library:
+    case WidgetKind::Lists:
+    case WidgetKind::Discover:
+    case WidgetKind::Recommended:
+      return state == WidgetState::NotSaved ? StrId::STR_HOME_CARD_SYNC_TO_LOAD : StrId::STR_HOME_CARD_NOTHING_YET;
+    default:
+      return StrId::STR_HOME_CARD_NOTHING_YET;
+  }
+}
 }  // namespace booksync

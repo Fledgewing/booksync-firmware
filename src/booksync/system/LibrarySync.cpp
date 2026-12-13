@@ -118,8 +118,20 @@ SyncIssue issue() {
   return value;
 }
 bool permit() { return !canceled.load() && networkAdmission().permitted(); }
+// TrustedTime's contract: start SNTP whenever a station connection comes up.
+// On the X4 Pro the clock was still unknown after a cold-boot sync, so the
+// Home time and reading-stats cards never got a date. The C3 builds keep
+// their RTC time and skip it: SNTP's DNS lookup and UDP socket land at the
+// sync's internal-heap low point, which sits within bytes of the 32 KiB floor.
+bool joinSavedWifi(bool (*allowed)()) {
+  const bool connected = connectSavedWifi(allowed);
+#if FREEINK_FB_PSRAM
+  if (connected) trustedtime::startSync();
+#endif
+  return connected;
+}
 bool connect() {
-  const bool connected = connectSavedWifi(permit);
+  const bool connected = joinSavedWifi(permit);
   if (connected) LOG_INF("BSS", "WiFi connected");
   // A refusal after a cancel is the cancel, not a Wi-Fi failure.
   if (!connected && permit()) wifiFailed.store(true);
@@ -394,7 +406,7 @@ bool submitRefresh(DeliveryTicket owner, bool full) {
 }
 bool submit(void*, DeliveryTicket owner) { return submitRefresh(owner, true); }
 }  // namespace
-bool connectLibraryNetwork(bool (*allowed)()) { return allowed && connectSavedWifi(allowed); }
+bool connectLibraryNetwork(bool (*allowed)()) { return allowed && joinSavedWifi(allowed); }
 bool recoverLibraryCopiesAtBoot() {
   // Called after storage mount, before any activity or reader exists. Scope
   // comes from the local journal even without retained credentials or service.

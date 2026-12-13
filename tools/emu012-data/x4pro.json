@@ -8,12 +8,9 @@
   "back": [
     "touch:45,30"
   ],
-  "library_page": [
-    "swipe:left:250",
-    "wait-quiet:1"
-  ],
+  "library_page": [],
   "library": [
-    "touch:120,585"
+    "touch:240,768"
   ],
   "detail": [
     "touch:160,180:1200"

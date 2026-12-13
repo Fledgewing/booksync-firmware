@@ -40,7 +40,10 @@ enum class Type : uint8_t {
   WidgetEyebrow,
   Clock,
   WidgetCount,
-  CoverCaption
+  CoverCaption,
+  // Arm's-length display text (34 px bold cap): Home numbers, the clock and
+  // page titles. ASCII on the X3 compact face; others fall back to UI_12.
+  Display
 };
 struct Frame {
   Rect area;

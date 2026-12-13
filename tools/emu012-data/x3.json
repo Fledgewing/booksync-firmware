@@ -10,12 +10,9 @@
   "back": [
     "press:back"
   ],
-  "library_page": [
-    "press:right",
-    "press:right"
-  ],
+  "library_page": [],
   "library": [
-    "press:confirm"
+    "press:up"
   ],
   "detail": [
     "press:confirm:1200"

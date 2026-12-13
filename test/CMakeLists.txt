@@ -269,6 +269,8 @@ add_subdirectory(host/file_publish)
 add_subdirectory(host/segment_slots)
 add_test(NAME NativeWritersRetired
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/test_native_writers_retired.py)
+add_test(NAME BookSyncClockAfterWifi
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/test_clock_after_wifi.py)
 
 add_subdirectory(host/lifecycle_journal)
 add_subdirectory(host/tailnet)

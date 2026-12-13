@@ -211,13 +211,14 @@ class AdapterTests(unittest.TestCase):
         def text(*args):
             nonlocal calls
             calls += 1
-            return ("Home" if calls == 1 else "Library" if calls == 2 else "All books\nLoading saved data", Path("unused"))
+            return ("Home  Library  Settings" if calls == 1 else "All books\nLoading saved data", Path("unused"))
         with (patch.object(m, "capture_text", side_effect=text), patch.object(m, "ensure_home"),
               patch.object(m, "screen", side_effect=lambda s, o, n, p: screens.append(n)),
               self.assertRaisesRegex(ValueError, "catalog rows unavailable")):
             m.loaded_tour(session, Path("unused"))
         self.assertNotIn("loaded-book-detail", screens)
-        self.assertEqual(calls, 242)
+        # One Home check (the Library tab needs no page search), then the row polls.
+        self.assertEqual(calls, 241)
 
     def test_drive_records_executed_runner_bytes_when_shared_file_changes(self):
         import hashlib

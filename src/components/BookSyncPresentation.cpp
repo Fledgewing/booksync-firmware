@@ -154,6 +154,7 @@ int font(Type type, bool textDevice) {
       type == Type::WidgetEyebrow || type == Type::WidgetCount || type == Type::Clock || type == Type::Serif ||
       type == Type::CoverCaption)
     return widgetFont(type);
+  if (type == Type::Display) return BOOKSYNC_TITLE_FONT_ID;
   if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
   return UI_10_FONT_ID;
 }
@@ -214,6 +215,7 @@ int lineHeight(Type type, bool textDevice) {
   if (type == Type::Clock) return 37;
   if (type == Type::Serif) return 26;
   if (type == Type::CoverCaption) return 16;
+  if (type == Type::Display) return 43;
   return type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle ? 30 : 25;
 }
 
