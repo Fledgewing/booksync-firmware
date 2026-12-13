@@ -264,6 +264,12 @@ class HomeSettingsActivity final : public Activity {
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
       : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
   void selectRemindersEntry() { showReminderSettings(renderer, mappedInput); }
+  // Pushed over a live Home (returnEditor), this menu is where the user
+  // watches and starts Library sync (Destination::Sync, loop()); opening it
+  // must not end the sync it shows. ActivityManager keeps the network phase
+  // for a pushed observer. The replace path (X3, text-only Home) frees Home
+  // and still ends it.
+  bool observesNetworkWork() const override { return returnEditor; }
   void onEnter() override {
     Activity::onEnter();
 #ifdef SIMULATOR

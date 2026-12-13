@@ -17792,12 +17792,13 @@
         "activities/Activity.h",
         "activities/ActivityManager.h",
         "booksync/system/Bootstrap.h",
+        "booksync/system/NetworkPhase.h",
         "components/UITheme.h",
         "cstdio",
         "cstdlib",
         "filesystem"
       ],
-      "rationale": "F04 isolated synthetic offline owned Home/open/Back scenario; calls production Library and mapped input, no real transport or device. F11: admission probes around native Home/read/Back.",
+      "rationale": "F04 isolated synthetic offline owned Home/open/Back scenario; calls production Library and mapped input, no real transport or device. F11: admission probes around native Home/read/Back. Home menu over a live widget Home must keep an admitted sync (NetworkPhase admission).",
       "role": "retained-simulator"
     },
     "src/simulator/BookSyncHomeSmokeTest.h": {
