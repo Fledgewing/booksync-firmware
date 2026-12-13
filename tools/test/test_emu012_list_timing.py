@@ -7,7 +7,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
-def rows(ms=2000):
+def rows(ms=1000):
     return [dict(panel=panel, root=root, offset=offset, rows=count, state=1,
                  ms=ms, queryMs=10, paintMs=50, displayMs=ms - 60)
             for panel, root, count, offsets in ((3, 0, 5, (0, 5, 0)), (4, 1, 3, (0, 3, 0)), (4, 2, 3, (0, 3, 0)))
@@ -17,14 +17,16 @@ def rows(ms=2000):
 class ListTimingTest(unittest.TestCase):
     def test_real_guest_draws_must_fit_each_device_budget(self):
         self.assertTrue(m.qualify(rows(), 'x4pro')['ok'])
-        self.assertFalse(m.qualify(rows(2001), 'x4pro')['ok'])
+        self.assertFalse(m.qualify(rows(1001), 'x4pro')['ok'])
+        # A gray HALF+planes list frame (base placeholder pages) fails.
+        self.assertFalse(m.qualify(rows(1539), 'x4pro')['ok'])
         self.assertTrue(m.qualify(rows(4000)[:3], 'x3')['ok'])
         self.assertFalse(m.qualify(rows(4001)[:3], 'x3')['ok'])
 
     def test_independent_draw_clock_checks_queue_latency_before_capture(self):
-        intervals = [dict(observationUpperMs=2250, screenshotObservedGuestMs=9000)] * 9
+        intervals = [dict(observationUpperMs=1250, screenshotObservedGuestMs=9000)] * 9
         self.assertTrue(m.qualify(rows(), 'x4pro', intervals)['ok'])
-        intervals[0] = dict(observationUpperMs=2251)
+        intervals[0] = dict(observationUpperMs=1251)
         self.assertFalse(m.qualify(rows(), 'x4pro', intervals)['ok'])
         self.assertFalse(m.qualify(rows(), 'x4pro', intervals[:-1])['ok'])
 
@@ -132,7 +134,7 @@ class ListTimingTest(unittest.TestCase):
         line = '[42] [INF] [BSLIST] Draw ' + ' '.join(k + '=' + str(rows()[0][k]) for k in m.FIELDS)
         self.assertEqual(m.draws(line), [rows()[0]])
         self.assertEqual(m.draws(line + ' PRIVATE'), [])
-        self.assertEqual(m.draws(line.replace('ms=2000', 'ms=-1')), [])
+        self.assertEqual(m.draws(line.replace('ms=1000', 'ms=-1')), [])
         self.assertFalse(m.qualify([], 'x4pro')['ok'])
 
 

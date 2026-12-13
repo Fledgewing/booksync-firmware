@@ -186,13 +186,6 @@ class CatalogActivity final : public Activity {
   };
   mutable std::array<Hit, 32> hits_{};
   mutable uint8_t hitCount_ = 0;
-  struct Placeholder {
-    Rect box{};
-    unsigned number = 0;
-  };
-  // Bounded replay metadata in the existing activity allocation; no second framebuffer.
-  mutable std::array<Placeholder, 8> placeholders_{};
-  mutable uint8_t placeholderCount_ = 0;
   mutable Rect textContainer_{};
   mutable bool paintingDialog_ = false;
   // Reused paint scratch in the existing fallible Activity allocation (304 B).
@@ -482,7 +475,7 @@ class CatalogActivity final : public Activity {
     else
       text(r, value, textOnly_ ? 29 : 31, true);
   }
-  void paintPlaceholder(Rect r, unsigned number, bool gray) const {
+  void paintPlaceholder(Rect r, unsigned number) const {
     char value[16];
     std::snprintf(value, sizeof(value), "%u", number);
     const int pixels = catalogPixels(16);
@@ -491,12 +484,7 @@ class CatalogActivity final : public Activity {
     const int width = renderer.getTextWidth(face.id, value) * scale / 256;
     const Rect label{r.x + 1, r.y + (r.height - catalogPixels(24)) / 2, r.width - 2, catalogPixels(24)};
     const Rect halo{r.x + (r.width - width) / 2 - 2, label.y, width + 4, label.height};
-    // Under a veil the light cover fill quantizes to white; keep the digit
-    // mask so dimming does not turn both the fill and digit into the same gray.
-    if (gray && catalog_->catalogDialog() != CatalogSurface::Dialog::None)
-      renderer.fillRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2, false);
-    else
-      BookSyncPresentation::coverPlaceholder(renderer, r, halo, gray);
+    BookSyncPresentation::coverPlaceholder(renderer, r, halo, false);
     // The digit is a black mask in every presented gray plane. Its explicit
     // 16px face must not be promoted to the 22px native list-body role.
     text(label, value, 16, false, 1, face.id, true, false, false, true);
@@ -566,9 +554,11 @@ class CatalogActivity final : public Activity {
       else if (pattern == 3 && !placeholder)
         renderer.drawRect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
       if (placeholder) {
-        const bool gray = placeholderCount_ < placeholders_.size() && renderer.supportsTextGrayscale();
-        if (gray) placeholders_[placeholderCount_++] = {r, placeholder};
-        paintPlaceholder(r, placeholder, gray);
+        // Numbered placeholders use the monochrome #eee dither. A gray fill
+        // here put every cover-less list page on the HALF + two-plane gray
+        // path and forced a full GC flash on the next frame (about 3x the
+        // FAST frame); real cover tiles still take the gray path below.
+        paintPlaceholder(r, placeholder);
       } else {
         const char* title = bookTitle(book);
         Rect titleBox{r.x + catalogPixels(8), r.y + catalogPixels(8), r.width - catalogPixels(16),
@@ -1641,7 +1631,6 @@ class CatalogActivity final : public Activity {
     if (!catalog_ || !catalog_->catalogLive()) return;
     paintingDialog_ = false;
     hitCount_ = grayTileCount_ = 0;
-    placeholderCount_ = 0;
     renderer.clearScreen();
     const auto s = safe();
     textContainer_ = s;
@@ -1683,8 +1672,6 @@ class CatalogActivity final : public Activity {
     if (catalog_->catalogDialog() != CatalogSurface::Dialog::None) paintCatalogDialog();
   }
   void paintGrayRegions() const {
-    for (uint8_t i = 0; i < placeholderCount_; ++i)
-      paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
     for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
   }
   void render(RenderLock&&) override {
@@ -1700,7 +1687,7 @@ class CatalogActivity final : public Activity {
     const auto displayStarted = millis();
     const bool modalGray =
         catalog_->catalogDialog() != CatalogSurface::Dialog::None && renderer.supportsTextGrayscale();
-    if (!grayTileCount_ && !placeholderCount_ && !modalGray) {
+    if (!grayTileCount_ && !modalGray) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       finishListTiming(millis() - displayStarted);
       return;
@@ -1741,8 +1728,6 @@ class CatalogActivity final : public Activity {
       } else {
         renderer.clearScreen(0x00);
         renderer.setRenderMode(mode);
-        for (uint8_t i = 0; i < placeholderCount_; ++i)
-          paintPlaceholder(placeholders_[i].box, placeholders_[i].number, true);
         for (uint8_t i = 0; i < grayTileCount_; ++i) paintCachedImage(grayTiles_[i].box, grayTiles_[i].index);
       }
       if (mode == GfxRenderer::GRAYSCALE_LSB)

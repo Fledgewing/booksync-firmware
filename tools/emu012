@@ -90,7 +90,7 @@ def sanitize(line, redactor):
         return line
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
         return line
-    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[PERF\] (?:Stall loop=\d+ act=\d+|Tap x=\d+ y=\d+|Switch screen=[A-Za-z0-9_]+ total=\d+ admit=\d+ nav=\d+ queue=\d+ lock=\d+ paint=\d+ panel=\d+ bus=\d+ passes=\d+)", line.strip()):
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[PERF\] (?:Stall loop=\d+ act=\d+|Tap x=\d+ y=\d+|LockHeld ms=\d+ task=[A-Za-z0-9_]+ at=0x[0-9a-f]+|Switch screen=[A-Za-z0-9_]+ total=\d+ admit=\d+ nav=\d+ queue=\d+ lock=\d+ paint=\d+ panel=\d+ bus=\d+ passes=\d+(?: sd=\d+ sdops=\d+)?)", line.strip()):
         return line.strip()
     if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Plan gatherMs=\d+ sortMs=\d+ pageMs=\d+", line.strip()):
         return line.strip()

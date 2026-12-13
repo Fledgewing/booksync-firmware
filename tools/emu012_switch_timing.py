@@ -37,7 +37,7 @@ t = __import__('importlib.util').util.module_from_spec(spec)
 spec.loader.exec_module(t)
 m = None
 SCRIPT_SHA = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-PERF = re.compile(r'\[PERF\] (?:Switch|Stall) .*$')
+PERF = re.compile(r'\[PERF\] (?:Switch|Stall|LockHeld) .*$')
 SETTLE_MS = 2500
 DEADLINE_MS = 60000
 FIRST_DEADLINE_MS = 30000

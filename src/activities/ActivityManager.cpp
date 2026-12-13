@@ -23,6 +23,7 @@
 #include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
+#include <HalTransferMetrics.h>
 #include <I18n.h>
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
 #include <LanguageBenchmark.h>
@@ -502,6 +503,12 @@ SwitchClock::Panel panelClock() {
   panel.calls = HalDisplay::panelClock.calls.load(std::memory_order_relaxed);
   panel.ms = HalDisplay::panelClock.ms.load(std::memory_order_relaxed);
   panel.busWaitMs = HalDisplay::panelClock.busWaitMs.load(std::memory_order_relaxed);
+#if BOOKSYNC_REFRESH_PROFILE
+  using hal_transfer_metrics::Kind;
+  for (const auto kind : {Kind::Read, Kind::Write, Kind::Open, Kind::Metadata, Kind::Seek, Kind::Close, Kind::Sync})
+    panel.storageCalls += static_cast<uint32_t>(hal_transfer_metrics::calls[unsigned(kind)].load());
+  panel.storageUs = static_cast<uint32_t>(hal_transfer_metrics::storageUs.load());
+#endif
   return panel;
 }
 
@@ -509,11 +516,13 @@ void logSwitch(SwitchClock& clock, const SwitchClock::Panel& panel, const char* 
   SwitchClock::Report r;
   if (!clock.renderEnd(millis(), panel, r)) return;
   LOG_INF(
-      "PERF", "Switch screen=%s total=%lu admit=%lu nav=%lu queue=%lu lock=%lu paint=%lu panel=%lu bus=%lu passes=%lu",
+      "PERF",
+      "Switch screen=%s total=%lu admit=%lu nav=%lu queue=%lu lock=%lu paint=%lu panel=%lu bus=%lu passes=%lu "
+      "sd=%lu sdops=%lu",
       screen, static_cast<unsigned long>(r.totalMs), static_cast<unsigned long>(r.admitMs),
       static_cast<unsigned long>(r.navMs), static_cast<unsigned long>(r.queueMs), static_cast<unsigned long>(r.lockMs),
       static_cast<unsigned long>(r.paintMs), static_cast<unsigned long>(r.panelMs), static_cast<unsigned long>(r.busMs),
-      static_cast<unsigned long>(r.passes));
+      static_cast<unsigned long>(r.passes), static_cast<unsigned long>(r.sdMs), static_cast<unsigned long>(r.sdOps));
 }
 }  // namespace
 
@@ -1073,7 +1082,7 @@ void ActivityManager::notifyInputLockChanged(const bool locked) {
 }
 
 void ActivityManager::notifyUserInput() {
-  switchClock.input(millis());
+  switchClock.input(millis(), panelClock());
   if (currentActivity) currentActivity->onUserInput();
 }
 
@@ -1683,9 +1692,25 @@ RequestUpdateResult ActivityManager::requestUpdateAndWait() {
 
 // RenderLock
 
+#if BOOKSYNC_REFRESH_PROFILE
+namespace {
+// Screen-switch ledger: whoever holds the render lock blocks input, navigation
+// and paint. Only the owner writes these, between its take and its give.
+uint32_t lockTakenAt = 0;
+const void* lockTakenBy = nullptr;
+constexpr uint32_t LockHeldReportMs = 400;
+}  // namespace
+#endif
+
 RenderLock::RenderLock(const Mode mode) {
   isLocked = xSemaphoreTake(activityManager.renderingMutex, mode == Mode::Try ? 0 : portMAX_DELAY) == pdTRUE;
   assert(mode == Mode::Try || isLocked);
+#if BOOKSYNC_REFRESH_PROFILE
+  if (isLocked) {
+    lockTakenAt = millis();
+    lockTakenBy = __builtin_return_address(0);
+  }
+#endif
 }
 
 RenderLock::RenderLock([[maybe_unused]] Activity&, const Mode mode) : RenderLock(mode) {}
@@ -1694,6 +1719,13 @@ RenderLock::~RenderLock() { unlock(); }
 
 void RenderLock::unlock() {
   if (isLocked) {
+#if BOOKSYNC_REFRESH_PROFILE
+    const uint32_t held = millis() - lockTakenAt;
+    // The render task's own frames are timed by the switch clock.
+    if (held > LockHeldReportMs && xTaskGetCurrentTaskHandle() != activityManager.renderTaskHandle)
+      LOG_INF("PERF", "LockHeld ms=%lu task=%s at=%p", static_cast<unsigned long>(held), pcTaskGetName(nullptr),
+              lockTakenBy);
+#endif
 #if FREEINK_DEVICE_PICCO
     // A drawing transaction includes all async/grayscale passes. Shut down
     // only when its owner releases the lock, including direct toast, screenshot

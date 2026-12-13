@@ -83,3 +83,37 @@ TEST(SwitchClock, NavigationReportsTheDestinationFrame) {
   clock.renderBegin(0, 1000 + SwitchClock::staleMs, panel(2, 680));
   EXPECT_FALSE(clock.renderEnd(1010 + SwitchClock::staleMs, panel(3, 700), r));
 }
+
+TEST(SwitchClock, StorageCountsRunFromTheInput) {
+  SwitchClock clock;
+  SwitchClock::Panel at;
+  at.storageCalls = 4000000000u;  // counters wrap; deltas stay exact
+  at.storageUs = 4294000000u;
+  clock.input(100, at);
+  SwitchClock::Panel begin = at;
+  begin.storageCalls += 30;  // SD work during activity enter, before the frame
+  begin.storageUs += 90000;
+  clock.renderBegin(300, 300, begin);
+  SwitchClock::Panel end = begin;
+  end.calls = 1;
+  end.storageCalls += 5;
+  end.storageUs += 1500000;  // wraps past 2^32
+  SwitchClock::Report r;
+  ASSERT_TRUE(clock.renderEnd(900, end, r));
+  EXPECT_EQ(r.sdOps, 35u);
+  EXPECT_EQ(r.sdMs, 1590u);
+}
+
+TEST(SwitchClock, FrameWithoutPanelKeepsTheInputArmed) {
+  SwitchClock clock;
+  clock.input(1000);
+  SwitchClock::Report r;
+  // A deferred catalog frame paints nothing to the panel.
+  clock.renderBegin(1100, 1100, panel(4, 900));
+  EXPECT_FALSE(clock.renderEnd(1101, panel(4, 900), r));
+  clock.renderBegin(1300, 1300, panel(4, 900));
+  ASSERT_TRUE(clock.renderEnd(2600, panel(7, 2350), r));
+  EXPECT_EQ(r.totalMs, 1600u);
+  EXPECT_EQ(r.passes, 3u);
+  EXPECT_EQ(r.panelMs, 1450u);
+}

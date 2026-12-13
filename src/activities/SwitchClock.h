@@ -14,6 +14,10 @@ class SwitchClock {
     uint32_t calls = 0;
     uint32_t ms = 0;
     uint32_t busWaitMs = 0;
+    // Storage HAL counters (calls, inclusive microseconds); zero when the
+    // build has no transfer metrics. Deltas run from the input, not the frame.
+    uint32_t storageCalls = 0;
+    uint32_t storageUs = 0;
   };
   struct Report {
     uint32_t totalMs = 0;  // input -> end of the first frame after it
@@ -25,12 +29,17 @@ class SwitchClock {
     uint32_t panelMs = 0;  // blocking panel calls (refresh waits)
     uint32_t busMs = 0;    // of panelMs: waiting for the shared SPI bus
     uint32_t passes = 0;   // panel calls in the frame
+    uint32_t sdMs = 0;     // storage HAL time since the input (overlaps nav/paint)
+    uint32_t sdOps = 0;    // storage HAL calls since the input
   };
   // Inputs older than this without a frame are dropped, never reported.
   static constexpr uint32_t staleMs = 30000;
 
-  void input(uint32_t now) {
+  void input(uint32_t now) { input(now, Panel()); }
+  void input(uint32_t now, const Panel& counters) {
     if (armed.load() && now - inputMs.load() < staleMs) return;
+    storageCallsAtInput.store(counters.storageCalls);
+    storageUsAtInput.store(counters.storageUs);
     admitMs.store(0);
     navMs.store(0);
     inputMs.store(now);
@@ -60,8 +69,12 @@ class SwitchClock {
     panelBefore = panel;
     rendering.store(true);
   }
+  // A render that drove no panel call (a deferred or skipped frame) is not
+  // what the user sees: keep the input armed for the next frame.
   bool renderEnd(uint32_t now, const Panel& panel, Report& out) {
-    if (!rendering.exchange(false) || !armed.exchange(false)) return false;
+    if (!rendering.exchange(false)) return false;
+    if (panel.calls == panelBefore.calls) return false;
+    if (!armed.exchange(false)) return false;
     const uint32_t began = inputMs.load();
     out.totalMs = now - began;
     out.admitMs = admitMs.load();
@@ -70,6 +83,8 @@ class SwitchClock {
     out.passes = panel.calls - panelBefore.calls;
     out.panelMs = panel.ms - panelBefore.ms;
     out.busMs = panel.busWaitMs - panelBefore.busWaitMs;
+    out.sdOps = panel.storageCalls - storageCallsAtInput.load();
+    out.sdMs = (panel.storageUs - storageUsAtInput.load()) / 1000;
     const uint32_t render = now - renderStarted;
     out.paintMs = render > out.panelMs ? render - out.panelMs : 0;
     const uint32_t beforeRender = renderStarted - began;
@@ -84,6 +99,8 @@ class SwitchClock {
   std::atomic<uint32_t> inputMs{0};
   std::atomic<uint32_t> admitMs{0};
   std::atomic<uint32_t> navMs{0};
+  std::atomic<uint32_t> storageCallsAtInput{0};
+  std::atomic<uint32_t> storageUsAtInput{0};
   uint32_t lockRequested = 0;
   uint32_t renderStarted = 0;
   Panel panelBefore;
