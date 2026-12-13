@@ -210,7 +210,7 @@ class HomeSettingsActivity final : public Activity {
     if (returnEditor)
       finish();
     else
-      activityManager.goHome();
+      activityManager.returnHome();
   }
 
   void performHomeSettingsAction() {
@@ -567,7 +567,7 @@ class ShellActivity final : public Activity {
     const auto action = homeGesture.trackHomeContact(false, held, mappedInput.wasScreenTouchReleased(), multiple, x, y,
                                                      millis(), renderer.getScreenHeight(), physicalTarget());
     if (action == HomeGesture::Action::Settings) {
-      showHomeSettings(renderer, mappedInput);
+      openHomeSettings();
       return true;
     }
     if (widgets && (action == HomeGesture::Action::Next || action == HomeGesture::Action::Previous)) {
@@ -585,6 +585,38 @@ class ShellActivity final : public Activity {
     }
     return false;
   }
+  // Push Settings over this live Home so leaving it is a pop, not a rebuild of
+  // Home's library, widgets and artwork from SD. X3 and the parked text-only
+  // Home keep the replace: they free Home's memory while Settings is open.
+  void openHomeSettings() {
+#if CROSSINK_APP_CAP_REMINDERS || CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    if (!widgets || editorOnly || deviceHome() || widgets->page().textOnly) {
+      showHomeSettings(renderer, mappedInput);
+      return;
+    }
+    // Keep this Home and its Library owned by the activity stack. The menu
+    // returns an action; it never substitutes the default Library or opens a
+    // second Home editor over this one.
+    auto settings = makeUniqueNoThrow<HomeSettingsActivity>(renderer, mappedInput, true);
+    if (!settings) {
+      LOG_ERR("BSH", "Cannot allocate Home settings");
+      return;
+    }
+    startActivityForResult(std::move(settings), [this](const ActivityResult& result) {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+      const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+      if (!result.isCancelled && selected && selected->index == 0) {
+        editor.enter();
+        requestUpdate();
+      }
+#else
+      (void)result;
+#endif
+    });
+#else
+    showHomeSettings(renderer, mappedInput);
+#endif
+  }
   bool deviceHomeInput() {
     if (!deviceHome()) return false;
     char clock[sizeof(nativeClock)]{};
@@ -595,7 +627,7 @@ class ShellActivity final : public Activity {
     }
     int x = 0, y = 0;
     if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
-      showHomeSettings(renderer, mappedInput);
+      openHomeSettings();
       return true;
     }
     if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
@@ -618,7 +650,7 @@ class ShellActivity final : public Activity {
       const auto h = deviceHeader();
       if (y >= h.y && y < h.y + h.height && x >= h.x + h.width - 160) {
         LOG_INF("BSQI", "Input preparing=%u action=1", unsigned(library.catalogPreparation().preparingCatalog));
-        showHomeSettings(renderer, mappedInput);
+        openHomeSettings();
         return true;
       }
       const auto nav = devicePager();
@@ -4927,24 +4959,7 @@ class ShellActivity final : public Activity {
           (tapped && x >= header.x + header.width - homeSettingsActionWidth() && y >= header.y &&
            y < header.y + header.height)) {
 #if CROSSINK_APP_CAP_REMINDERS || CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-        if (widgets->page().textOnly) {
-          showHomeSettings(renderer, mappedInput);
-        } else {
-          // Keep this Home and its Library owned by the activity stack. The
-          // menu returns an action; it never substitutes the default Library.
-          auto settings = makeUniqueNoThrow<HomeSettingsActivity>(renderer, mappedInput, true);
-          if (!settings) {
-            LOG_ERR("BSH", "Cannot allocate Home settings");
-            return true;
-          }
-          startActivityForResult(std::move(settings), [this](const ActivityResult& result) {
-            const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
-            if (!result.isCancelled && selected && selected->index == 0) {
-              editor.enter();
-              requestUpdate();
-            }
-          });
-        }
+        openHomeSettings();
 #else
         editor.enter();
 #endif
