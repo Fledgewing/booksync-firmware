@@ -132,6 +132,7 @@ struct Library {
  int catalogPixels(int v){return v;}
 ''' + library_swipe + '\n' + library_loading + r'''
  Presentation presentation() const{return {};}
+ Rect catalogBack() const{return {0,0,44,44};}
  void input(){bool update=false;const bool errorActions=false;
   if(!mappedInput.isPressed(Input::Button::Confirm))longConfirmHandled_=false;
 ''' + library_input + r'''
