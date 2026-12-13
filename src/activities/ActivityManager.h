@@ -142,7 +142,6 @@ class ActivityManager {
   std::atomic<bool> restoredActivityNeedsRender{false};
   // Input -> frame latency ledger ([PERF] Switch lines); see SwitchClock.h.
   SwitchClock switchClock;
-  uint32_t switchHeldSince = 0;  // main loop only: first tick navigation/input waited on network teardown
 
   // Input waits for this exact foreground owner while C3 lends its framebuffer.
   // Borrowed identity only; no activity/renderer mutation before network drain.

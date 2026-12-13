@@ -153,7 +153,6 @@ class HalDisplay {
   struct PanelClock {
     std::atomic<uint32_t> calls{0};
     std::atomic<uint32_t> ms{0};
-    std::atomic<uint32_t> busWaitMs{0};
   };
   static PanelClock panelClock;
 

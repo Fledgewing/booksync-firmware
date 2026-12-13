@@ -124,11 +124,10 @@ HalDisplay::PanelClock HalDisplay::panelClock;
 
 namespace {
 // Times one blocking panel call. The bus lock is taken inside the scope so
-// time spent waiting for SD/radio users of the shared bus is reported too.
+// time spent waiting for SD/radio users of the shared bus is counted too.
 class PanelCall {
  public:
   PanelCall() : started(millis()) {}
-  void busAcquired() { HalDisplay::panelClock.busWaitMs.fetch_add(millis() - started, std::memory_order_relaxed); }
   ~PanelCall() {
     HalDisplay::panelClock.calls.fetch_add(1, std::memory_order_relaxed);
     HalDisplay::panelClock.ms.fetch_add(millis() - started, std::memory_order_relaxed);
@@ -142,7 +141,6 @@ class PanelCall {
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
   PanelCall clock;
   HalSpiBus::Lock spiLock;
-  clock.busAcquired();
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
     einkDisplay.requestResync(1);
@@ -192,7 +190,6 @@ bool HalDisplay::supportsAsyncGrayscaleBase() const { return grayscaleCapabiliti
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
   PanelCall clock;
   HalSpiBus::Lock spiLock;
-  clock.busAcquired();
   if (gpio.deviceIsX3() && fallback == HALF_REFRESH) einkDisplay.requestResync(1);
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
@@ -200,7 +197,6 @@ bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, 
 void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen) {
   PanelCall clock;
   HalSpiBus::Lock spiLock;
-  clock.busAcquired();
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
     einkDisplay.requestResync(1);
@@ -273,7 +269,6 @@ void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.
 void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
   PanelCall clock;
   HalSpiBus::Lock spiLock;
-  clock.busAcquired();
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }
 

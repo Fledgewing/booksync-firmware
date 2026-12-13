@@ -27,6 +27,7 @@
 #include <cstdlib>
 
 #include "AppCapabilities.h"
+
 #include "booksync/system/BatteryRuntime.h"
 #include "booksync/system/DustRuntime.h"
 #include "booksync/system/NetworkPhase.h"
@@ -130,11 +131,12 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "booksync/reader/Completion.h"
 #include "booksync/system/Bootstrap.h"
-#include "booksync/system/CardControlScreen.h"
-#include "booksync/system/ConnectionsRuntime.h"
-#include "booksync/system/LibrarySync.h"
 #include "booksync/system/RecoveryRuntime.h"
+#include "booksync/system/CardControlScreen.h"
+#include "booksync/system/LibrarySync.h"
+#include "booksync/system/ConnectionsRuntime.h"
 #include "booksync/system/SavedChangesRuntime.h"
+#include "booksync/system/RecoveryRuntime.h"
 #include "booksync/system/UpdateScreen.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
@@ -336,13 +338,13 @@ EpdFont booksyncSurfaceButtonBold(&booksync_surface_button_bold);
 #endif
 EpdFontFamily booksyncTitleFamily = EpdFontFamily(&booksyncTitleBold, &booksyncTitleBold)
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !CROSSINK_SCALABLE_FONTS
-                                        // Preserve the older C3 X4 serif's non-ASCII coverage without another table.
-                                        .withFallbackFonts(&bitter14RegularFont, &bitter14BoldFont);
+    // Preserve the older C3 X4 serif's non-ASCII coverage without another table.
+    .withFallbackFonts(&bitter14RegularFont, &bitter14BoldFont);
 #else
-                                        .withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+    .withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 #endif
 EpdFontFamily booksyncSurfaceButtonFamily = EpdFontFamily(&booksyncSurfaceButtonBold, &booksyncSurfaceButtonBold)
-                                                .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+                                              .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
 EpdFont booksyncCoverCaptionMedium(&booksync_cover_caption_compact_medium);
 #else
@@ -355,42 +357,40 @@ EpdFontFamily booksyncCoverCaptionFamily =
 EpdFont booksyncMicro8Regular(&booksync_micro8_regular);
 EpdFontFamily booksyncMicro8Family = EpdFontFamily(&booksyncMicro8Regular).withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro9Regular(&booksync_micro9_regular), booksyncMicro9Bold(&booksync_micro9_bold);
-EpdFontFamily booksyncMicro9Family =
-    EpdFontFamily(&booksyncMicro9Regular, &booksyncMicro9Bold).withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFontFamily booksyncMicro9Family = EpdFontFamily(&booksyncMicro9Regular, &booksyncMicro9Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro10Regular(&booksync_micro10_regular), booksyncMicro10Bold(&booksync_micro10_bold);
-EpdFontFamily booksyncMicro10Family =
-    EpdFontFamily(&booksyncMicro10Regular, &booksyncMicro10Bold).withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFontFamily booksyncMicro10Family = EpdFontFamily(&booksyncMicro10Regular, &booksyncMicro10Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro11Regular(&booksync_micro11_regular), booksyncMicro11Bold(&booksync_micro11_bold);
-EpdFontFamily booksyncMicro11Family =
-    EpdFontFamily(&booksyncMicro11Regular, &booksyncMicro11Bold).withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFontFamily booksyncMicro11Family = EpdFontFamily(&booksyncMicro11Regular, &booksyncMicro11Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncMicro13Regular(&booksync_micro13_regular), booksyncMicro13Bold(&booksync_micro13_bold);
-EpdFontFamily booksyncMicro13Family =
-    EpdFontFamily(&booksyncMicro13Regular, &booksyncMicro13Bold).withFallbackFonts(&smallFont, &ui10BoldFont);
+EpdFontFamily booksyncMicro13Family = EpdFontFamily(&booksyncMicro13Regular, &booksyncMicro13Bold)
+    .withFallbackFonts(&smallFont, &ui10BoldFont);
 EpdFont booksyncWidgetCountSemiBold(&booksync_widget_count_semibold);
 EpdFontFamily booksyncWidgetCountFamily = EpdFontFamily(&booksyncWidgetCountSemiBold, &booksyncWidgetCountSemiBold)
-                                              .withFallbackFonts(&ui10BoldFont, &ui10BoldFont);
+    .withFallbackFonts(&ui10BoldFont, &ui10BoldFont);
 EpdFont booksyncClockSemiBold(&booksync_clock_semibold);
 EpdFontFamily booksyncClockFamily(&booksyncClockSemiBold, &booksyncClockSemiBold);
 EpdFont booksyncWidgetTitleBold(&booksync_widget_title_bold);
 EpdFontFamily booksyncWidgetTitleFamily = EpdFontFamily(&booksyncWidgetTitleBold, &booksyncWidgetTitleBold)
-                                              .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetEyebrowSemiBold(&booksync_widget_eyebrow_semibold);
-EpdFontFamily booksyncWidgetEyebrowFamily =
-    EpdFontFamily(&booksyncWidgetEyebrowSemiBold, &booksyncWidgetEyebrowSemiBold)
-        .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+EpdFontFamily booksyncWidgetEyebrowFamily = EpdFontFamily(&booksyncWidgetEyebrowSemiBold, &booksyncWidgetEyebrowSemiBold)
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetActionSemiBold(&booksync_widget_action_semibold);
 EpdFontFamily booksyncWidgetActionFamily = EpdFontFamily(&booksyncWidgetActionSemiBold, &booksyncWidgetActionSemiBold)
-                                               .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncWidgetLabelBold(&booksync_widget_label_bold);
 EpdFontFamily booksyncWidgetLabelFamily = EpdFontFamily(&booksyncWidgetLabelBold, &booksyncWidgetLabelBold)
-                                              .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
+                                            .withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
 EpdFont booksyncSerifRegular(&booksync_serif_regular);
-EpdFontFamily booksyncSerifFamily =
-    EpdFontFamily(&booksyncSerifRegular).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
+EpdFontFamily booksyncSerifFamily = EpdFontFamily(&booksyncSerifRegular).withFallbackFonts(&ui12RegularFont, &ui12BoldFont);
 EpdFont booksyncSurfaceCaptionRegular(&booksync_surface_caption_regular),
     booksyncSurfaceCaptionBold(&booksync_surface_caption_bold);
-EpdFontFamily booksyncSurfaceCaptionFamily = EpdFontFamily(&booksyncSurfaceCaptionRegular, &booksyncSurfaceCaptionBold)
-                                                 .withFallbackFonts(&smallFont, &smallFont);
+EpdFontFamily booksyncSurfaceCaptionFamily =
+    EpdFontFamily(&booksyncSurfaceCaptionRegular, &booksyncSurfaceCaptionBold).withFallbackFonts(&smallFont, &smallFont);
 EpdFont booksyncSurfaceRegular(&booksync_surface_regular), booksyncSurfaceBold(&booksync_surface_bold);
 EpdFontFamily booksyncSurfaceFamily =
     EpdFontFamily(&booksyncSurfaceRegular, &booksyncSurfaceBold).withFallbackFonts(&ui10RegularFont, &ui10BoldFont);
@@ -2265,12 +2265,6 @@ void loop() {
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }
-#if CROSSINK_APP_CAP_TOUCH
-  {
-    float tapX = 0.0f, tapY = 0.0f;
-    if (gpio.wasTouchTap(tapX, tapY)) LOG_INF("PERF", "Tap x=%d y=%d", int(tapX * 1000), int(tapY * 1000));
-  }
-#endif
   // Reminder activity is a fresh interaction, not the release half of a
   // dismissal, a held contact, sensor polling or arriving background work.
   bool reminderFreshInput = gpio.wasAnyPressed();
@@ -2502,10 +2496,6 @@ void loop() {
 #endif
 
   const unsigned long loopDuration = millis() - loopStartTime;
-  if (loopDuration > 250) {
-    // Screen-switch ledger: a stalled main loop delays every input behind it.
-    LOG_INF("PERF", "Stall loop=%lu act=%lu", loopDuration, activityDuration);
-  }
 #ifdef SIMULATOR
   // A large boot maximum must not hide later foreground reader stalls.
   static bool readerLoopMonitorActive = false;
