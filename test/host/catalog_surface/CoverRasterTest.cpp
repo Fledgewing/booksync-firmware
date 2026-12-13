@@ -84,3 +84,33 @@ TEST(CoverRaster, RejectsOversizedTwoBitPayloadWithoutGrowingStorage) {
   bitmap.bitsPerPixel = 4;
   EXPECT_FALSE(cover::valid(bitmap));
 }
+
+// The identity fast path must equal the general area filter at 1:1 scale.
+TEST(CoverRaster, IdentityFastPathMatchesAreaFilter) {
+  const auto areaFilter = [](const CoverBitmap& b, unsigned x, unsigned y, cover::Size t) {
+    uint64_t sum = 0;
+    for (unsigned sy = 0; sy < b.height; ++sy)
+      for (unsigned sx = 0; sx < b.width; ++sx) {
+        const uint64_t wx = cover::overlap(x * b.width, (x + 1) * b.width, sx, t.width);
+        const uint64_t wy = cover::overlap(y * b.height, (y + 1) * b.height, sy, t.height);
+        if (sx * t.width < (x + 1) * b.width && (sx + 1) * t.width > x * b.width &&
+            sy * t.height < (y + 1) * b.height && (sy + 1) * t.height > y * b.height)
+          sum += cover::pixel(b, sx, sy) * wx * wy;
+      }
+    const uint64_t area = uint64_t(b.width) * b.height;
+    return uint8_t((sum + area / 2) / area);
+  };
+  for (const uint8_t bits : {uint8_t(1), uint8_t(2)}) {
+    CoverBitmap bitmap;
+    bitmap.width = 13;
+    bitmap.height = 7;
+    bitmap.bitsPerPixel = bits;
+    for (size_t i = 0; i < 64; ++i) bitmap.pixels[i] = uint8_t(i * 37 + 11);
+    for (unsigned y = 0; y < bitmap.height; ++y)
+      for (unsigned x = 0; x < bitmap.width; ++x) {
+        const cover::Size same{bitmap.width, bitmap.height};
+        EXPECT_EQ(cover::gray(bitmap, x, y, same), areaFilter(bitmap, x, y, same));
+        EXPECT_EQ(cover::gray(bitmap, x, y, same), cover::pixel(bitmap, x, y));
+      }
+  }
+}
