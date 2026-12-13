@@ -481,8 +481,14 @@ class AdapterTests(unittest.TestCase):
                     patch.object(m, "written_by_011", return_value=True),
                     patch.object(m, "drive", side_effect=drive),
                     patch.object(m, "replace_saved_wifi_with_missing_ap") as no_wifi,
+                    patch.object(m, "synthetic_copy_port", return_value=41000) as synthetic,
                 ):
                     m.run_all(ns, output, root / "states")
+                # The cloned synthetic state passes the origin/key checks before
+                # it regains the marker that lets the hub be screenshotted.
+                synthetic.assert_called_once_with(root / "states" / only, "x3", allow_x3=True,
+                                                  require_marker=False)
+                self.assertTrue((root / "states" / only / "x3" / "test-only").is_file())
                 summary = json.loads((output / "summary.json").read_text())
                 self.assertEqual([x["scenario"] for x in summary["scenarios"]], ["full-refresh", only])
                 self.assertIn((only, [only]), steps)

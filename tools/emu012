@@ -1953,6 +1953,12 @@ def run_all(ns, output, states):
                     if not first or not first["ok"]:
                         raise r.LoopFailure("first-full-refresh-required")
                     clone(states / "full-refresh" / device, state / device)
+                    if capture:
+                        # clone() omits trust markers. A synthetic library state
+                        # regains its marker only after the same origin/key checks
+                        # clone_synthetic uses, so its hub can be screenshotted.
+                        synthetic_copy_port(state, device, allow_x3=True, require_marker=False)
+                        (state / device / "test-only").touch()
                 elif scenario in ("upgrade", "full-refresh"):
                     if signed:
                         clone(signed_snapshot(device), state / device)
@@ -2329,14 +2335,14 @@ def run_all(ns, output, states):
     return 0 if summary["ok"] and ns.only is None else 1
 
 
-def synthetic_copy_port(state, device, *, allow_x3=False):
+def synthetic_copy_port(state, device, *, allow_x3=False, require_marker=True):
     from urllib.parse import urlsplit
 
     try:
         state = state.resolve()
         if (device != "x4pro" and not (allow_x3 and device == "x3")) or not state.is_relative_to((BASE / "emu-runs").resolve()):
             raise ValueError()
-        if not (state / device / "test-only").is_file():
+        if require_marker and not (state / device / "test-only").is_file():
             raise ValueError()
         if host_diag._wireguard_key(state / device / "flash.bin") is not None:
             raise ValueError()
