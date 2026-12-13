@@ -71,7 +71,7 @@ using MappedInputManager=Input;
 namespace homecards {
 struct Box {int x,y,width,height;};
 struct Plan {};
-inline int hit(WidgetKind,Box b,int x,int y){
+inline int cardHit(WidgetKind,Box b,int x,int y){
  if(x<b.x||x>=b.x+b.width||y<b.y||y>=b.y+b.height)return -2;
  return (y-52)/44;
 }
