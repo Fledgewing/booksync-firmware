@@ -1179,16 +1179,12 @@ def tour_or_stress(session, output, steps):
         return {"screensVerified": True, "cycles": cycles}
     missing = []
     try:
-        if touch:
-            # The Library tab opens the catalog hub in one tap.
-            session.command("do", *nav["library"])
-            screen(session, output, "library", r"Authors.*Series.*On card")
-            session.command("do", *nav["on_card"])
-            screen(session, output, "on-card", r"On card")
-        else:
-            # X3: the side Up button opens the Library tab in one press.
-            session.command("do", *nav["library"])
-            screen(session, output, "library", r"On card")
+        # The Library tab opens the catalog hub in one tap (X3: the side Up
+        # button); its On card tile lists the seeded tour book.
+        session.command("do", *nav["library"])
+        screen(session, output, "library", r"Authors.*Series.*On card")
+        session.command("do", *nav["on_card"])
+        screen(session, output, "on-card", r"On card")
         session.command("do", *nav["detail"])
         screen(session, output, "book-detail", r"Details|Read now|Download")
         session.command("do", "heap:detail")

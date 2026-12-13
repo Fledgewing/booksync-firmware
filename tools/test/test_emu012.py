@@ -1396,5 +1396,16 @@ class AdapterTests(unittest.TestCase):
                     self.assertIn("matching-signed-in-baseline-unavailable", first["reasons"])
 
 
+    def test_every_device_tour_reaches_book_details_through_on_card(self):
+        # The tour opens the Library hub, then its On card tile, then a book;
+        # each device's nav file must carry every step it uses.
+        import json, re
+        used = set(re.findall(r'nav\["(\w+)"\]', (ROOT / "tools/emu012").read_text()))
+        self.assertIn("on_card", used)
+        for device in ("x4pro", "x3"):
+            nav = json.loads((ROOT / "tools/emu012-data" / (device + ".json")).read_text())
+            self.assertEqual(used - set(nav), set(), device)
+            self.assertTrue(nav["on_card"], device)
+
 if __name__ == "__main__":
     unittest.main()
