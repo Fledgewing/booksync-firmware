@@ -2312,7 +2312,12 @@ void workLocalLibrary() {
   }
   if (selectedRemote() && state.remote->index().ready() && !scanning && !state.openReady && !state.linkedReady &&
       !state.linkedFailed && !(state.directory && !state.directory->ready() && !state.directory->failed())) {
-    auto& index = state.remote->index();
+    auto& store = *state.remote;
+    auto& index = store.index();
+    // One read lease per slice, released before returning to input: reopening
+    // the index and pack for every row cost ~31 SD ops/row and held Home or
+    // Library for ~200 ms per 16 rows (20+ s after a Full refresh landed).
+    const bool lease = !store.readsRetained() && store.retainReads();
     for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
       if (!index.read({index.provenance(), state.linkedOrdinal}, *state.openRecord)) {
         LOG_ERR("BSC", "Linked catalog count interrupted");
@@ -2322,6 +2327,10 @@ void workLocalLibrary() {
       if (storage::valid(state.openRecord->source) && state.openRecord->path[0] &&
           Storage.exists(state.openRecord->path.data()))
         ++state.linkedCount;
+    }
+    if (lease && !store.retainReads(false)) {
+      LOG_ERR("BSC", "Linked catalog reader release failed");
+      state.linkedFailed = true;
     }
     if (!state.linkedFailed && state.linkedOrdinal == index.count()) {
       state.linkedReady = true;
