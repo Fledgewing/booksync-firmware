@@ -1160,7 +1160,7 @@ TEST(LayoutPresets, EveryDefaultPageFitsOneCardHomeScreenOnBothReaders) {
     // X4 Pro 480x800 and X3 528x792 panels inside the default viewable insets
     // (9 top, 3 elsewhere); the whole page shows without scrolling.
     for (const auto& screen : {homecards::Box{3, 9, 474, 788}, homecards::Box{3, 9, 522, 780}}) {
-      const auto area = homecards::content(screen.x, screen.y, screen.width, screen.y + screen.height);
+      const auto area = homecards::cardsArea(screen.x, screen.y, screen.width, screen.y + screen.height);
       const auto plan = homecards::plan(kinds, page.count, 0, area);
       EXPECT_EQ(plan.next, page.count) << "page " << int(i) << " width " << screen.width;
       for (uint8_t s = 0; s < plan.count; ++s)

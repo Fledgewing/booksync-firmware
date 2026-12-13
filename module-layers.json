@@ -15381,6 +15381,10 @@
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
       "role": "ui"
     },
+    "src/booksync/ui/HomeCards.h": {
+      "rationale": "Card Home geometry: status bar, card heights and tab bar boxes for the X4 Pro and X3 screens; pure layout values only, no I/O or painting.",
+      "role": "ui"
+    },
     "src/booksync/ui/HomeGesture.h": {
       "includes": [
         "cstdint"

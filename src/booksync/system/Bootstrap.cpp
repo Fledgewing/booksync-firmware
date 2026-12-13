@@ -479,7 +479,7 @@ class ShellActivity final : public Activity {
   }
   homecards::Box cardArea() const {
     const auto s = cardScreen();
-    return homecards::content(s.x, s.y, s.width, s.y + s.height);
+    return homecards::cardsArea(s.x, s.y, s.width, s.y + s.height);
   }
   homecards::Plan cardPlan(uint8_t first = UINT8_MAX) const {
     if (!widgets) return {};
@@ -514,7 +514,7 @@ class ShellActivity final : public Activity {
   uint8_t cardItems(uint8_t index) const {
     if (!widgets || index >= widgets->page().count) return 1;
     const auto kind = widgets->page().widgets[index].kind;
-    switch (homecards::shape(kind)) {
+    switch (homecards::cardShape(kind)) {
       case homecards::Shape::Menu:
         return homecards::menuItems(kind);
       case homecards::Shape::List:
@@ -527,7 +527,7 @@ class ShellActivity final : public Activity {
   int cardDispatchItem(uint8_t index, int hit) const {
     const auto& page = widgets->page();
     const auto kind = page.widgets[index].kind;
-    if (homecards::shape(kind) != homecards::Shape::List) return hit < 0 ? 0 : hit;
+    if (homecards::cardShape(kind) != homecards::Shape::List) return hit < 0 ? 0 : hit;
     const bool rows = cardRows(index) > 0;
     if (kind == WidgetKind::Lists) return hit < 0 || !rows ? 0 : hit + 1;
     if (kind == WidgetKind::Browse) return 0;
@@ -705,7 +705,7 @@ class ShellActivity final : public Activity {
       return true;
     }
     for (uint8_t t = 0; t < homecards::TabCount; ++t)
-      if (homecards::tabBox(screen.x, screen.width, screen.y + screen.height, t, homecards::TabCount).contains(x, y)) {
+      if (homecards::tabBox(screen.x, screen.width, screen.y + screen.height, t, homecards::TabCount).encloses(x, y)) {
         LOG_INF("BSQI", "Input preparing=%u tab=%u", unsigned(library.catalogPreparation().preparingCatalog),
                 unsigned(t));
         openTab(homecards::TabOrder[t]);
@@ -715,7 +715,7 @@ class ShellActivity final : public Activity {
     const auto p = cardPlan();
     for (uint8_t s = 0; s < p.count; ++s) {
       const auto i = p.slots[s].widget;
-      const int hit = homecards::hit(widgets->page().widgets[i].kind, p.slots[s].box, x, y);
+      const int hit = homecards::cardHit(widgets->page().widgets[i].kind, p.slots[s].box, x, y);
       if (hit == -2) continue;
       activateCard(i, hit);
       return true;
@@ -746,7 +746,7 @@ class ShellActivity final : public Activity {
       unsigned row = 0;
       if (deviceHome()) {
         const auto box = cardBox(plan, i);
-        const int hit = homecards::hit(widgets->page().widgets[i].kind, box, x, y);
+        const int hit = homecards::cardHit(widgets->page().widgets[i].kind, box, x, y);
         if (hit == -2) continue;
         row = unsigned(std::max(0, hit));
       } else {
@@ -811,7 +811,8 @@ class ShellActivity final : public Activity {
                           : tab == homecards::Tab::Library ? tr(STR_LIBRARY)
                                                            : tr(STR_SETTINGS_SHORT);
       const int pages = widgets ? widgets->page().pages : 1;
-      const int labelH = active && pages > 1 ? b.height - 16 : b.height;
+      // Inset 4 px top and bottom so the label never runs off the screen edge.
+      const int labelH = (active && pages > 1 ? b.height - 16 : b.height) - 8;
       // Active tab: black text on white with a thick bar on top. Inverted
       // labels ghost on a fast e-ink refresh, so no tab is drawn white on black.
       if (active) renderer.fillRect(b.x + 8, b.y, b.width - 16, 6, true);
@@ -1023,7 +1024,7 @@ class ShellActivity final : public Activity {
         const auto b = p.slots[s].box;
         const auto i = p.slots[s].widget;
         const auto kind = widgets->page().widgets[i].kind;
-        const auto shape = homecards::shape(kind);
+        const auto shape = homecards::cardShape(kind);
         const bool wholeFocus =
             cardFocused(i) && cardItems(i) == 1 && !(shape == homecards::Shape::List && cardRows(i));
         renderer.drawRoundedRect(b.x, b.y, b.width, b.height, wholeFocus ? 4 : 2, 12, true);
@@ -5770,8 +5771,12 @@ class ShellActivity final : public Activity {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
     char pageIndicator[24]{};
-#if CROSSINK_APP_CAP_HOME_EDITOR
+#if CROSSINK_APP_CAP_HOME_EDITOR && defined(SIMULATOR)
     const bool editing = editor.panel() != EditorAddRemove::Panel::Closed;
+#elif CROSSINK_APP_CAP_HOME_EDITOR
+    // On a device the card Home returned above, so only the open editor
+    // reaches the grid frame; the constant lets the old grid Home drop out.
+    constexpr bool editing = true;
 #else
     constexpr bool editing = false;
 #endif

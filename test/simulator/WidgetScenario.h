@@ -93,7 +93,6 @@ inline bool tick() {
   // The device Home is the widget grid wherever the grid is compiled in; only
   // the X3 (C3) shows the native card stack.
   const bool nativeLayout = std::getenv("BOOKSYNC_WIDGET_NATIVE") != nullptr;
-  const bool cardHome = BOOKSYNC_WIDGET_C3 && nativeLayout;
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
   if (frame++ == 0) {
@@ -121,17 +120,19 @@ inline bool tick() {
   }
   // Grid specimens include the Book list's All action. The native device
   // list starts on its first book, so its second book takes one fewer move.
-  // X3 starts on a shelf too: grid includes All, native starts on book one.
+  // X3 card Home starts on its first card, so its second book is two moves
+  // away in both layouts.
   if (scene == 0) {
-    if (fixture.page.textOnly ? (frame == 15 || (!cardHome && frame == 18))
-                              : (frame >= 15 && frame <= (cardHome ? 30u : 33u) && (frame - 15) % 3 == 0))
+    if (fixture.page.textOnly ? (frame == 15 || frame == 18)
+                              : (frame >= 15 && frame <= (nativeLayout ? 27u : 30u) && (frame - 15) % 3 == 0))
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (frame == (fixture.page.textOnly ? 23u : 36u))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   }
-  // Keep the specimen at Sync now (four moves from Continue), before the
-  // independent second-book navigation assertion moves into Also reading.
-  const bool knownCapture = scene == 0 && !fixture.page.textOnly && frame == 26;
+  // Keep the specimen at Sync now (three moves from Continue: streak, week,
+  // sync), before the independent second-book navigation assertion moves
+  // into Also reading.
+  const bool knownCapture = scene == 0 && !fixture.page.textOnly && frame == 23;
   if (frame < 40 && !knownCapture) return true;
   if (scene == 0 && !knownCapture && (!fixture.secondShelfBook || fixture.opened != fixture.secondShelfBook)) {
     LOG_ERR("BSW", "Shelf focus selected %u instead of second book %u", unsigned(fixture.opened),

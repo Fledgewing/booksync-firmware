@@ -55,17 +55,24 @@ with tempfile.TemporaryDirectory(prefix='device-look-') as d:
    assert items(labels)==expected, items(labels)
   if scene=='home':
    assert 'Could not load this widget' not in labels, labels
-   # Footer: only the page name, centred; never Back or tap/button hints.
-   foot=[x for x in boxes(scene) if x[1]>=H-50]
-   assert [x[4] for x in foot]==['Home'], foot
-   centre=foot[0][0]+foot[0][2]/2
-   assert abs(centre-W/2)<=4, (centre,W)
+   # Footer: the three one-press tabs, each centred in its third of the
+   # screen; never Back or tap/button hints.
+   foot=sorted((x for x in boxes(scene) if x[1]>=H-60), key=lambda x: x[0])
+   assert [x[4] for x in foot]==['Home','Library','Settings'], foot
+   for i,tab in enumerate(foot):
+    centre=tab[0]+tab[2]/2
+    assert abs(centre-(i+0.5)*W/3)<=8, (tab,W)
    assert 'Time not established.' not in labels, labels
    if name=='default':
     assert 'C3 widget data PASS' in run.stdout+run.stderr
     assert 'Paper Horizons' in labels and 'The Orchard Map' in labels, labels
    else:
-    assert 'READING' in labels and 'Resume' in labels and 'Also reading' in labels, labels
+    # Card Home: the continue card names its book, the list card shows real
+    # books, and the status bar carries a clock and a battery percentage.
+    lines=labels.splitlines()
+    assert 'Continue Reading' in lines and 'The Orchard Map' in lines, labels
+    assert 'Also reading' in lines and 'Paper Horizons' in lines, labels
+    assert any(re.fullmatch(r'\d{1,2}:\d\d',x) for x in lines) and any(re.fullmatch(r'\d{1,3}%',x) for x in lines), labels
   if scene=='device-settings':
    assert 'Screen and display' in labels and 'Button shortcuts' in labels, labels
    assert '…' not in labels, labels

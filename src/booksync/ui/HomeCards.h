@@ -20,7 +20,7 @@ constexpr int MaxRows = 3;     // rows shown per list card
 constexpr int MaxSlots = 8;
 
 enum class Shape : uint8_t { Hero, Stat, Action, List, Menu, Plain };
-constexpr Shape shape(WidgetKind kind) {
+constexpr Shape cardShape(WidgetKind kind) {
   switch (kind) {
     case WidgetKind::Continue:
       return Shape::Hero;
@@ -59,7 +59,7 @@ constexpr int menuItems(WidgetKind kind) { return kind == WidgetKind::Light ? 2 
 // a card never changes size between Loading and its real value (no jumps on
 // the e-ink panel when data arrives). Lists always reserve MaxRows rows.
 constexpr int height(WidgetKind kind) {
-  switch (shape(kind)) {
+  switch (cardShape(kind)) {
     case Shape::Hero:
       return 160;
     case Shape::Stat:
@@ -76,48 +76,48 @@ constexpr int height(WidgetKind kind) {
 }
 struct Box {
   int x = 0, y = 0, width = 0, height = 0;
-  constexpr bool contains(int px, int py) const { return px >= x && px < x + width && py >= y && py < y + height; }
+  constexpr bool encloses(int px, int py) const { return px >= x && px < x + width && py >= y && py < y + height; }
 };
-struct Slot {
+struct CardSlot {
   Box box;
   uint8_t widget = 0;
 };
 struct Plan {
-  Slot slots[MaxSlots]{};
+  CardSlot slots[MaxSlots]{};
   uint8_t count = 0;
   uint8_t first = 0, next = 0;  // widgets [first, next) are on this screen
 };
 // Content area between the status bar and the tab bar.
-constexpr Box content(int left, int top, int width, int bottom) {
+constexpr Box cardsArea(int left, int top, int width, int floor) {
   return Box{left + Margin, top + StatusPixels + Margin, width - 2 * Margin,
-             bottom - TabPixels - Margin - (top + StatusPixels + Margin)};
+             floor - TabPixels - Margin - (top + StatusPixels + Margin)};
 }
 constexpr Plan plan(const WidgetKind* kinds, uint8_t count, uint8_t first, Box area) {
-  Plan result{};
-  result.first = result.next = first;
+  Plan planned{};
+  planned.first = planned.next = first;
   int y = area.y;
   uint8_t i = first;
-  while (i < count && result.count < MaxSlots) {
-    const bool pair = shape(kinds[i]) == Shape::Stat && i + 1 < count && shape(kinds[i + 1]) == Shape::Stat &&
-                      result.count + 1 < MaxSlots;
+  while (i < count && planned.count < MaxSlots) {
+    const bool pair = cardShape(kinds[i]) == Shape::Stat && i + 1 < count && cardShape(kinds[i + 1]) == Shape::Stat &&
+                      planned.count + 1 < MaxSlots;
     const int h = height(kinds[i]);
     // The first card always shows, clipped to the area, so a page can never
     // be stuck on an empty screen.
-    if (result.count && y + h > area.y + area.height) break;
+    if (planned.count && y + h > area.y + area.height) break;
     const int clipped = y + h > area.y + area.height ? area.y + area.height - y : h;
     if (pair) {
       const int half = (area.width - Gap) / 2;
-      result.slots[result.count++] = {Box{area.x, y, half, clipped}, i};
-      result.slots[result.count++] = {Box{area.x + area.width - half, y, half, clipped}, uint8_t(i + 1)};
+      planned.slots[planned.count++] = {Box{area.x, y, half, clipped}, i};
+      planned.slots[planned.count++] = {Box{area.x + area.width - half, y, half, clipped}, uint8_t(i + 1)};
       i += 2;
     } else {
-      result.slots[result.count++] = {Box{area.x, y, area.width, clipped}, i};
+      planned.slots[planned.count++] = {Box{area.x, y, area.width, clipped}, i};
       ++i;
     }
     y += clipped + Gap;
   }
-  result.next = i;
-  return result;
+  planned.next = i;
+  return planned;
 }
 // First widget of the screen before `first` (screens are recomputed from 0).
 constexpr uint8_t previousFirst(const WidgetKind* kinds, uint8_t count, uint8_t first, Box area) {
@@ -131,9 +131,9 @@ constexpr uint8_t previousFirst(const WidgetKind* kinds, uint8_t count, uint8_t 
 }
 // Touch hit inside a card. -1 is the card's heading (open the whole list);
 // 0.. is the row or tile under the finger; -2 misses every target.
-constexpr int hit(WidgetKind kind, Box card, int px, int py) {
-  if (!card.contains(px, py)) return -2;
-  switch (shape(kind)) {
+constexpr int cardHit(WidgetKind kind, Box card, int px, int py) {
+  if (!card.encloses(px, py)) return -2;
+  switch (cardShape(kind)) {
     case Shape::List: {
       if (py < card.y + CardTitle) return -1;
       const int row = (py - card.y - CardTitle) / RowPixels;
@@ -163,8 +163,8 @@ constexpr Box listRow(Box card, int row) {
 enum class Tab : uint8_t { Home, Library, Settings };
 constexpr Tab TabOrder[] = {Tab::Home, Tab::Library, Tab::Settings};
 constexpr uint8_t TabCount = sizeof(TabOrder) / sizeof(TabOrder[0]);
-constexpr Box tabBox(int left, int width, int bottom, uint8_t index, uint8_t count) {
+constexpr Box tabBox(int left, int width, int floor, uint8_t index, uint8_t count) {
   const int w = width / count;
-  return Box{left + index * w, bottom - TabPixels, index + 1 == count ? width - index * w : w, TabPixels};
+  return Box{left + index * w, floor - TabPixels, index + 1 == count ? width - index * w : w, TabPixels};
 }
 }  // namespace booksync::homecards

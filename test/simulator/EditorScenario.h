@@ -552,7 +552,9 @@ inline bool tick() {
   }
   if (f == 50 || f == 72 || f == 120) {
     const unsigned revision = f == 50 ? 2 : f == 72 ? 3 : 4;
-    const unsigned count = f == 50 ? 4 : f == 120 && !fixture.page.textOnly ? 6 : 3;
+    // Reset restores the default Home: five cards on X4 (continue, streak,
+    // week, sync, also reading; docs/booksync/x4-redesign.md), three on X3.
+    const unsigned count = f == 50 ? 4 : f == 120 && !fixture.page.textOnly ? 5 : 3;
     if (fixture.page.revision != revision || fixture.page.count != count ||
         fixture.reply.status != LayoutEditStatus::Saved) {
       LOG_ERR("BSE", "Editor scenario frame %u revision=%u count=%u status=%u", f, fixture.page.revision,

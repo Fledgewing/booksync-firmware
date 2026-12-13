@@ -6,8 +6,8 @@ using namespace booksync::homecards;
 namespace {
 // Portrait panels minus the default viewable insets (ScreenInsets: 9 top, 3
 // on the other edges), which UITheme::getScreenSafeArea removes on device.
-constexpr Box x4Area = content(3, 9, 474, 800 - 3);
-constexpr Box x3Area = content(3, 9, 522, 792 - 3);
+constexpr Box x4Area = cardsArea(3, 9, 474, 800 - 3);
+constexpr Box x3Area = cardsArea(3, 9, 522, 792 - 3);
 }  // namespace
 
 TEST(HomeCards, ChromeIsLargeEnoughToReadAndTouch) {
@@ -62,15 +62,15 @@ TEST(HomeCards, CardHeightNeverDependsOnLoadState) {
 
 TEST(HomeCards, TouchHitsMatchPaintedRowsAndTiles) {
   const Box card{12, 100, 456, height(WidgetKind::Shelf)};
-  EXPECT_EQ(hit(WidgetKind::Shelf, card, 40, 110), -1);
+  EXPECT_EQ(cardHit(WidgetKind::Shelf, card, 40, 110), -1);
   const auto row1 = listRow(card, 1);
-  EXPECT_EQ(hit(WidgetKind::Shelf, card, row1.x + 5, row1.y + 5), 1);
-  EXPECT_EQ(hit(WidgetKind::Shelf, card, 40, 99), -2);
+  EXPECT_EQ(cardHit(WidgetKind::Shelf, card, row1.x + 5, row1.y + 5), 1);
+  EXPECT_EQ(cardHit(WidgetKind::Shelf, card, 40, 99), -2);
   const Box menu{12, 100, 456, height(WidgetKind::Library)};
   for (int item = 0; item < 4; ++item) {
     const auto tile = menuTile(menu, item);
     EXPECT_GE(tile.height, 56);
-    EXPECT_EQ(hit(WidgetKind::Library, menu, tile.x + tile.width / 2, tile.y + tile.height / 2), item);
+    EXPECT_EQ(cardHit(WidgetKind::Library, menu, tile.x + tile.width / 2, tile.y + tile.height / 2), item);
   }
 }
 
