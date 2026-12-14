@@ -11,7 +11,7 @@ See BUILD.json for source hashes and SHA256SUMS for bundle checksums.
 ## Package selection
 
 The loader check follows KOReader's own hard-float firmware detection, inspected
-locally in `/Users/temporalis/GitHub/Orbify/upstream/koreader` at commit
+in pinned source at commit
 `9192014d8bd82a91dc1012473be0f238dedfdb54`:
 
 - [`isHardFP`, lines 44–47](https://github.com/koreader/koreader/blob/9192014d8bd82a91dc1012473be0f238dedfdb54/frontend/device/kindle/device.lua#L44)
@@ -21,11 +21,11 @@ locally in `/Users/temporalis/GitHub/Orbify/upstream/koreader` at commit
   Otherwise it checks Wario-or-newer hardware before selecting `kindlepw2`;
   other devices use different packages.
 
-The shell existence check therefore justifies kindlehf on the intended models.
-A missing loader alone does not justify kindlepw2. In that case the owner sends
-the kernel result and Settings → Device info firmware version for selection.
-The previous git-rev check is removed. Package selection does not prove the
-kernel can run Tailscale or that a model has passed device acceptance.
+INSTALL uses `ls /lib/ld-linux-armhf.so.3`: present selects kindlehf; absent
+selects kindlepw2 for the intended PW11/Oasis/Paperwhite target families. Other
+Kindle families can require KOReader's `kindle` or `kindle-legacy` packages and
+are outside these two bundles. The old git-rev check is removed. Package
+selection does not prove kernel/Tailscale or device acceptance.
 
 ## Current pairing integration
 
@@ -79,7 +79,10 @@ resent. Oversized captures are refused without truncation or eviction.
 Downloads have one active operation. Its current handle is retained per account
 across restart; a new operation replaces it. Partial and completed files survive.
 An explicitly resumed partial may restart from zero because cross-restart HTTP
-range validators are not retained. Advanced operations return `unsupported`.
+range validators are not retained. Advanced operations return `unsupported`. Sync setup uses `login.save` / `login.remove`
+for the sync slot; it never claims a full account session. Account-token login,
+account/local statistics and full annotation/statistics lifecycle delivery remain
+unavailable. Native reading sidecars are preserved.
 
 Uninstall removes installed code and launcher, restores an earlier plugin
 backup when present, and preserves unknown plugin files. Books, KOReader settings,

@@ -28,6 +28,8 @@ add_library(kindle_runtime
   ${REPO_ROOT}/src/booksync/storage/PositionStore.cpp
   ${REPO_ROOT}/src/booksync/storage/LocalReading.cpp
   ${REPO_ROOT}/src/booksync/services/Queries.cpp
+  ${REPO_ROOT}/src/booksync/services/QueryDirectory.cpp
+  ${REPO_ROOT}/src/booksync/storage/BrowseIndex.cpp
   ${REPO_ROOT}/src/booksync/services/PositionPolicy.cpp
   ${REPO_ROOT}/src/booksync/services/ProgressView.cpp
   runtime/Vault.cpp runtime/Http.cpp runtime/Library.cpp

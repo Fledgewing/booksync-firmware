@@ -1,1 +1,0 @@
-{["state"]={["signedIn"]=false,["account"]={["set"]=false},["sync"]={["set"]=false,["available"]=false},["opds"]={["set"]=false,["available"]=false},["catalog"]={["canWriteStatus"]=false,["cachedDetail"]=false,["canRefresh"]=false}}}

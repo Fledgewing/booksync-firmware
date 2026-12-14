@@ -260,9 +260,9 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
     process = launch()
     try:
         assert library("state")["signedIn"] is False
-        library("command", "account.signIn", dict(server="https://fixture.invalid", username="fixture-user", password="fixture-password"))
+        library("command", "login.save", dict(kind="sync",server="https://fixture.invalid", username="fixture-user", password="fixture-password"))
         state = library("state")
-        assert state["signedIn"] is True
+        assert state["sync"]["available"] is True
         library("command", "catalog.control", dict(owner=state["owner"], action="full", manual=True))
         query = library("read", "window", dict(query={"text": "Fixture"}))
         assert len(query["items"]) == 1
@@ -294,6 +294,12 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
         read_progress = library("command", "sync.read", dict(document=document))
         assert read_progress["position"] == capture["position"] and read_progress["timestamp"] == 1700000010
         assert "at" not in read_progress
+        # Closing after a confirmed save captures the same native place again.
+        # This fresh no-op must retire without another PUT or blocking the queue.
+        same = dict(capture, captured_at=1700000011)
+        assert library("command", "sync.capture", same)["queued"] is True
+        assert library("command", "sync.drain")["remaining"] == 0
+        assert len(progress_writes) == 1
         # The server commits the next PUT but deliberately loses its reply.
         capture.update(position="/body/DocFragment[1]/body/p[8].0", percentage=0.5, captured_at=1700000020)
         library("command", "sync.capture", capture)
@@ -312,7 +318,7 @@ with tempfile.TemporaryDirectory(prefix="d-", dir=base) as folder:
         halt(process)
         # Stale socket is validated and reused; vault restores with no new login.
         process = launch()
-        assert library("state")["signedIn"] is True
+        assert library("state")["sync"]["available"] is True
         recovered = library("command", "catalog.action", dict(owner=state["owner"], action="download.status", id=job["id"]))
         assert recovered["state"] == "complete" and recovered["id"] == job["id"]
         assert library("read", "reader", dict(path=str(files[0])))["items"][0]["local_path"] == str(files[0])

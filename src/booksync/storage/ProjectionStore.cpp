@@ -11,6 +11,8 @@
 #if defined(ARDUINO) && !defined(SIMULATOR)
 #include <Arduino.h>
 #include <mbedtls/sha256.h>
+#elif defined(BOOKSYNC_POSIX)
+#include <wolfssl/wolfcrypt/sha256.h>
 #elif defined(__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
 #else
@@ -72,6 +74,14 @@ struct FingerprintHash {
   bool begin() { return mbedtls_sha256_starts(&state, 0) == 0; }
   bool add(const void* p, size_t n) { return mbedtls_sha256_update(&state, static_cast<const uint8_t*>(p), n) == 0; }
   bool finish(uint8_t* p) { return mbedtls_sha256_finish(&state, p) == 0; }
+#elif defined(BOOKSYNC_POSIX)
+  wc_Sha256 state{};
+  ~FingerprintHash() { wc_Sha256Free(&state); }
+  bool begin() { return wc_InitSha256(&state) == 0; }
+  bool add(const void* p, size_t n) {
+    return n <= UINT32_MAX && wc_Sha256Update(&state, static_cast<const uint8_t*>(p), static_cast<word32>(n)) == 0;
+  }
+  bool finish(uint8_t* p) { return wc_Sha256Final(&state, p) == 0; }
 #elif defined(__APPLE__)
   CC_SHA256_CTX state{};
   bool begin() { return CC_SHA256_Init(&state) == 1; }

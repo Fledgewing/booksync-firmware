@@ -21,18 +21,19 @@ For other results, continue once I've confirmed which bundle to use.
 
 ## 2. Copy the folder
 
-PW11/Oasis on recent firmware normally use `kindlehf`. In the Kindle terminal, run:
+For the PW11/Oasis and older Paperwhite targets in this bundle, check the
+loader in the Kindle terminal:
 
 ```sh
-if [ -e /lib/ld-linux-armhf.so.3 ]; then echo kindlehf; else echo "Ask which folder to use"; fi
+ls /lib/ld-linux-armhf.so.3
 ```
 
-If it prints `kindlehf`, use that folder. Otherwise, send me your `uname -r`
-result and the firmware version shown in **Settings → Device info**. I'll pick
-the folder; supported older Paperwhites may need `kindlepw2`.
+If the file exists, use `kindlehf`. If it is missing, use `kindlepw2`.
+This follows KOReader's own loader check; it does not establish support for
+older Kindle families or override the kernel check above.
 
 Copy the complete chosen folder to the Kindle's USB drive and rename it
-`booksync-r1`. It should contain `install.sh` directly inside it.
+`booksync-r2`. It should contain `install.sh` directly inside it.
 Safely eject the Kindle and disconnect USB.
 
 ## 3. Install
@@ -40,7 +41,7 @@ Safely eject the Kindle and disconnect USB.
 Exit KOReader completely. Open the terminal and run:
 
 ```sh
-cd /mnt/us/booksync-r1
+cd /mnt/us/booksync-r2
 sh install.sh
 ```
 
@@ -50,7 +51,8 @@ If it reports an error, stop and send me the message.
 
 Turn on Wi-Fi and open KOReader → BookSync → Settings → **Private connection**.
 Scan the QR code with your phone and finish connecting Tailscale. Then return
-to BookSync and sign in with your KOReader sync credentials.
+to BookSync and open **Your server → Sync login** and save your KOReader sync credentials.
+Full server-account sign-in and statistics are not available in this test build.
 
 ## 5. Try it
 
@@ -64,9 +66,9 @@ the Kindle to sleep and waking it. Tell me what worked and any error you saw.
 Exit KOReader completely, then run:
 
 ```sh
-cd /mnt/us/booksync-r1
+cd /mnt/us/booksync-r2
 sh uninstall.sh
 ```
 
 Your books, settings and reading data stay on the Kindle. You can then delete
-the `booksync-r1` folder from the USB drive.
+the `booksync-r2` folder from the USB drive.

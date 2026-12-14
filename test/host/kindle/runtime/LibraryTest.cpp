@@ -231,9 +231,9 @@ int main(int argc, char** argv) {
     return out;
   };
   assert(exchange("state-signed-out", "{\"kind\":\"state\"}").find("[\"signedIn\"]=false") != std::string::npos);
-  assert(command("account.signIn",
-                 "{\"server\":\"synthetic-service\",\"username\":\"fixture\",\"password\":\"transient-fixture\"}")
-             .find("[\"signedIn\"]=true") != std::string::npos);
+  assert(command("login.save",
+                 "{\"kind\":\"sync\",\"server\":\"synthetic-service\",\"username\":\"fixture\",\"password\":\"transient-fixture\"}")
+             .find("[\"available\"]=true") != std::string::npos);
   auto state = exchange("state-signed-in", "{\"kind\":\"state\"}");
   auto owner = field(state, "owner");
   auto control = [&](std::string action) {
@@ -372,8 +372,8 @@ int main(int argc, char** argv) {
   assert(!bridge->exchange("{\"kind\":\"state\",\"kind\":\"command\"}", response));
   assert(!bridge->exchange(std::string(8193, 'x'), response));
   assert(!bridge->exchange("{\"kind\":\"state\",\"x\":01}", response));
-  command("account.signIn",
-          "{\"server\":\"synthetic-service\",\"username\":\"second-fixture\",\"password\":\"transient-fixture\"}",
+  command("login.save",
+          "{\"kind\":\"sync\",\"server\":\"synthetic-service\",\"username\":\"second-fixture\",\"password\":\"transient-fixture\"}",
           "account-switch");
   command("sync.activate", "{\"quiesced\":true,\"epoch\":\"second-reader-owner\"}", "activate-switched-owner");
   command("sync.pull", syncArgs, "pull-switched-owner");
@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
                               ",\"token\":" + quoted(syncToken) + ",\"yes\":true}",
                           "answer-wrong-owner");
   assert(rejected.find("[\"stale\"]=true") != std::string::npos);
-  command("account.signOut");
+  command("login.remove", "{\"kind\":\"sync\"}");
   assert(library->owner().empty());
   bridge.reset();
   library.reset();

@@ -15,7 +15,7 @@ add_library(kindle_foundation
   ${REPO_ROOT}/src/booksync/services/Clock.cpp
   ${REPO_ROOT}/src/booksync/services/SyncOwner.cpp
   ${REPO_ROOT}/src/booksync/services/Finish.cpp)
-target_include_directories(kindle_foundation PUBLIC ${REPO_ROOT}/host/kindle/platform ${REPO_ROOT}/host/kindle/ipc ${REPO_ROOT}/src)
+target_include_directories(kindle_foundation PUBLIC ${REPO_ROOT}/host/kindle/platform ${REPO_ROOT}/host/kindle/ipc ${REPO_ROOT}/src ${REPO_ROOT}/lib/Memory)
 target_compile_definitions(kindle_foundation PRIVATE BOOKSYNC_POSIX=1)
 target_compile_options(kindle_foundation PRIVATE -Wall -Wextra -Werror -pedantic -fno-exceptions)
 add_executable(FoundationTest FoundationTest.cpp)

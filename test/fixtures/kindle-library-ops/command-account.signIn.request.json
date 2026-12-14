@@ -1,1 +1,0 @@
-{"kind":"command","op":"account.signIn","args":{"server":"synthetic-service","username":"fixture","password":"transient-fixture"}}

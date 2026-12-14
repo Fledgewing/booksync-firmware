@@ -1,5 +1,5 @@
 {
-  "contract_sha256": "1af75369f1738b808d419e04a2ee4620cbc0089b559da657ee1a61688870cc2c",
+  "contract_sha256": "bcbc61f6409875e589a28420feb5f9dffee8b18843c8d641d5f8fa7f1ccc93d3",
   "operations": [
     {
       "layer": "read",
@@ -229,22 +229,22 @@
     {
       "layer": "command",
       "op": "account.signIn",
-      "phase": "BASIC"
+      "phase": "LATER"
     },
     {
       "layer": "command",
       "op": "account.signOut",
-      "phase": "BASIC"
+      "phase": "LATER"
     },
     {
       "layer": "command",
       "op": "login.save",
-      "phase": "LATER"
+      "phase": "BASIC"
     },
     {
       "layer": "command",
       "op": "login.remove",
-      "phase": "LATER"
+      "phase": "BASIC"
     },
     {
       "layer": "command",

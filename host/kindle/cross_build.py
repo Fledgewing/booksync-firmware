@@ -55,6 +55,8 @@ cxx = [
         "src/booksync/storage/PositionStore.cpp",
         "src/booksync/storage/LocalReading.cpp",
         "src/booksync/services/Queries.cpp",
+        "src/booksync/services/QueryDirectory.cpp",
+        "src/booksync/storage/BrowseIndex.cpp",
         "src/booksync/services/PositionPolicy.cpp",
         "src/booksync/services/ProgressView.cpp",
         "host/kindle/runtime/Vault.cpp",

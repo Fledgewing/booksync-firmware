@@ -113,7 +113,7 @@ class RefreshControl {
     if (!load(f)) return false;
     return !(f & Active) || !decodeNamespace || decodeNamespace == first || decodeNamespace == second;
   }
-  static bool quarantine(bool active) { return change(Quarantine | (active ? Active : 0)); }
+  static bool quarantine(bool active) { return change(Quarantine | (active ? uint32_t(Active) : 0u)); }
   static bool boot(bool panic) {
     resumedBoot = false;
     guardBoot = true;
@@ -124,7 +124,7 @@ class RefreshControl {
       return false;
     }
     resumedBoot = f & (Pending | Requested);  // Continue an interrupted explicit refresh as well as a warm restart.
-    if (panic && (f & (Worker | Decode))) f |= Quarantine | ((f & Decode) ? Active : 0);
+    if (panic && (f & (Worker | Decode))) f |= Quarantine | ((f & Decode) ? uint32_t(Active) : 0u);
     if (f & Pending) f |= Spent | Requested;
     f &= ~(Pending | Worker | Decode);
     guardBoot = true;

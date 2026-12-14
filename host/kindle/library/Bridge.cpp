@@ -60,7 +60,8 @@ Id Bridge::freshness(bool saved) {
 Id Bridge::account() {
   bool ready = library_.accountView().syncReady;
   auto n = output_.object();
-  output_.set(n, "signedIn", output_.boolean(ready));
+  output_.set(n, "signedIn", output_.boolean(false));
+  output_.set(n, "accountSignIn", output_.boolean(false));
   if (ready) output_.set(n, "owner", output_.text(library_.owner()));
   auto account = output_.object();
   output_.set(account, "set", output_.boolean(false));
@@ -800,12 +801,17 @@ Id Bridge::action(std::string_view op, Id args) {
 }
 Id Bridge::command(std::string_view op, Id args) {
   if (op == "network.pair" || op == "network.status") return tailnet_.command(op, output_);
-  if (op == "account.signIn") {
+  if (op == "login.save") {
+    if (input_.str(input_.get(args, "kind")) != "sync") return error("unsupported");
     AccountEntry entry;
     bool valid = textField(input_.str(input_.get(args, "server")), entry.server.data(), entry.server.size()) &&
                  textField(input_.str(input_.get(args, "username")), entry.user.data(), entry.user.size()) &&
                  textField(input_.str(input_.get(args, "password")), entry.password.data(), entry.password.size());
-    if (!valid || library_.submitAccount({}, entry) != CommandStatus::Accepted) {
+    if (!valid) {
+      wipe(&entry, sizeof(entry));
+      return error("invalid");
+    }
+    if (library_.submitAccount({}, entry) != CommandStatus::Accepted) {
       wipe(&entry, sizeof(entry));
       return error("unavailable");
     }
@@ -813,7 +819,8 @@ Id Bridge::command(std::string_view op, Id args) {
     output_.set(n, "state", account());
     return n;
   }
-  if (op == "account.signOut") {
+  if (op == "login.remove") {
+    if (input_.str(input_.get(args, "kind")) != "sync") return error("unsupported");
     if (!library_.signOut()) return error("storage");
     auto n = output_.object();
     output_.set(n, "state", account());

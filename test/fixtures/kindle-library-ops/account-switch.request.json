@@ -1,1 +1,1 @@
-{"kind":"command","op":"account.signIn","args":{"server":"synthetic-service","username":"second-fixture","password":"transient-fixture"}}
+{"kind":"command","op":"login.save","args":{"kind":"sync","server":"synthetic-service","username":"second-fixture","password":"transient-fixture"}}

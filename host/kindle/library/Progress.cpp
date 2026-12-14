@@ -433,6 +433,11 @@ PhaseOutcome Progress::phase(const SyncWriterToken& token, const PhaseRequest& r
     if (current.evaluate(record_.token, geometry, payload_.str(payload_.get(input, "moment")), decision, applied) !=
         PositionResult::Saved)
       return PhaseOutcome::NotCommitted;
+    // A fresh, never-dispatched snapshot already at the observed place is a
+    // policy no-op. Retaining it would block all later reader captures. This
+    // branch is after the reconcile rejection: GET equality never acknowledges
+    // a write with an unknown outcome.
+    if (decision.action == PositionAction::Same) return PhaseOutcome::Confirmed;
     if (!current.mayDeliver(fraction, capturedAt)) return PhaseOutcome::NotCommitted;
   }
   ProgressPoint desired;

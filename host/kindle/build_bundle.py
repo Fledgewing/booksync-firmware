@@ -13,6 +13,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build-root', type=Path, required=True)
+parser.add_argument('--build-suffix', default='-r1')
 parser.add_argument('--toolchains', type=Path, required=True)
 parser.add_argument('--plugin-worktree', type=Path, required=True)
 parser.add_argument('--plugin-ref', default='HEAD', help='committed plugin revision to archive')
@@ -32,6 +33,9 @@ with tarfile.open(fileobj=io.BytesIO(archive), mode='r:') as tar:
         relative = member.name[len(prefix):]
         assert relative and not relative.startswith('/') and '..' not in Path(relative).parts
         plugin_files[relative] = tar.extractfile(member).read()
+# Match the normal plugin packager's shared resources from the same commit.
+for source, name in [('android/koreader/LICENSE', 'LICENSE'), ('shared/settings/schema.json', 'settings_schema.json'), ('shared/about/credits.json', 'about_credits.json'), ('shared/ui/battery.json', 'battery.json')]:
+    plugin_files[name] = subprocess.check_output(['git', '-C', str(args.plugin_worktree), 'show', head + ':' + source])
 assert 'main.lua' in plugin_files
 # Normal paired-version stamping is done only in the output copy. Orbify is
 # read-only; its committed source SHA and the exact changed file are recorded.
@@ -44,7 +48,7 @@ assert hashlib.sha256(archive_path.read_bytes()).hexdigest() == '6ecc5b5f00c904f
 contract_sha = hashlib.sha256((args.plugin_worktree / 'docs/kindle/library-ops.md').read_bytes()).hexdigest()
 summary = []
 for target in ('kindlehf', 'kindlepw2'):
-    build = args.build_root / (target + '-r1')
+    build = args.build_root / (target + args.build_suffix)
     report = json.loads((build / 'build.json').read_text())
     assert report['target'] == target and report['static']
     assert 'INTERP' not in (build / 'elf.txt').read_text()

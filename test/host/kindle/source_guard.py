@@ -21,7 +21,7 @@ for path in files:
     assert not re.search(r"#\s*include.*(?:Arduino|freertos|esp_|nvs)", text, re.I), (
         path
     )
-# The only firmware change must be behind the POSIX build define.
+# Kindle publication changes must remain behind the POSIX build define.
 source = (root / "src/booksync/storage/FilePublish.cpp").read_text()
 assert (
     "#ifdef BOOKSYNC_POSIX\n  return Storage.syncParent(current);\n#elif defined(SIMULATOR)"
@@ -29,13 +29,14 @@ assert (
 )
 print(f"guarded {len(files)} platform/IPC files")
 
-# Prove the sole shared-source change emits identical firmware tokens. Neither
+# Compare against the merged immutable device baseline, including its fixes.
+# Prove the shared-source POSIX change emits identical firmware tokens. Neither
 # SIMULATOR nor BOOKSYNC_POSIX is defined in physical-device FilePublish builds.
 base = subprocess.check_output(
     [
         "git",
         "show",
-        "8f09e6dbccdabfcf1bf4a8fbbe567542da372dce:src/booksync/storage/FilePublish.cpp",
+        "7ce8b9f5abc0b3917c37d42431bc49f3cbd6168f:src/booksync/storage/FilePublish.cpp",
     ],
     cwd=root,
     text=True,
@@ -70,7 +71,7 @@ for path in sorted((root / "host/kindle/runtime").glob("*")):
         ), path
 memory = (root / "lib/Memory/Memory.h").read_text()
 original_memory = subprocess.check_output(
-    ["git", "show", "e70f4ab8c:lib/Memory/Memory.h"], cwd=root, text=True
+    ["git", "show", "7ce8b9f5abc0b3917c37d42431bc49f3cbd6168f:lib/Memory/Memory.h"], cwd=root, text=True
 )
 # Compare the actual embedded branch, not merely absence of object-file deltas.
 mem_args = [
