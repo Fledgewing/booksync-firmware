@@ -119,8 +119,12 @@ bool stop(void*) {
     LOG_ERR("ADMISSION", "Wi-Fi teardown incomplete");
     return false;
   }
+#ifdef SIMULATOR
+  return true;
+#else
   // Dead TCP state and its timer must be gone before the frame is reclaimed.
   return HalSyncNetwork::releaseTcp();
+#endif
 }
 }  // namespace
 Admission& networkAdmission() {
