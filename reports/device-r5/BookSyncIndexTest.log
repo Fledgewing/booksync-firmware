@@ -1,0 +1,146 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 61 tests from 6 test suites.
+[----------] Global test environment set-up.
+[----------] 46 tests from IndexTest
+[ RUN      ] IndexTest.TenThousandBooksAndWarmWindowNeverLoadCatalog
+[       OK ] IndexTest.TenThousandBooksAndWarmWindowNeverLoadCatalog (14 ms)
+[ RUN      ] IndexTest.RejectBudgetBeforeAnyReadAndChargeFailures
+[       OK ] IndexTest.RejectBudgetBeforeAnyReadAndChargeFailures (0 ms)
+[ RUN      ] IndexTest.InterruptedGenerationKeepsPublishedSnapshot
+[       OK ] IndexTest.InterruptedGenerationKeepsPublishedSnapshot (0 ms)
+[ RUN      ] IndexTest.PublicationCutsRecoverCompleteGeneration
+[       OK ] IndexTest.PublicationCutsRecoverCompleteGeneration (0 ms)
+[ RUN      ] IndexTest.InvalidationAndSubscriptionDoNotRepaintOrRead
+[       OK ] IndexTest.InvalidationAndSubscriptionDoNotRepaintOrRead (0 ms)
+[ RUN      ] IndexTest.StaleGenerationAndAccountCannotResolveOpen
+[       OK ] IndexTest.StaleGenerationAndAccountCannotResolveOpen (0 ms)
+[ RUN      ] IndexTest.FailedOrOversizedScanDoesNotPublishEmptySuccess
+[       OK ] IndexTest.FailedOrOversizedScanDoesNotPublishEmptySuccess (0 ms)
+[ RUN      ] IndexTest.WorkerColdAndWarmScansBoundEveryTick
+[       OK ] IndexTest.WorkerColdAndWarmScansBoundEveryTick (27 ms)
+[ RUN      ] IndexTest.FullOrReadOnlyCardPreservesCurrent
+[       OK ] IndexTest.FullOrReadOnlyCardPreservesCurrent (0 ms)
+[ RUN      ] IndexTest.MissingDataSelectsBackupWithoutMutation
+[       OK ] IndexTest.MissingDataSelectsBackupWithoutMutation (0 ms)
+[ RUN      ] IndexTest.FiftyThousandHistoryVisitsUse197BoundedWindowsAndPublishOnce
+[       OK ] IndexTest.FiftyThousandHistoryVisitsUse197BoundedWindowsAndPublishOnce (15 ms)
+[ RUN      ] IndexTest.FreshWriterRecoversBeforeChoosingInactiveSlot
+[       OK ] IndexTest.FreshWriterRecoversBeforeChoosingInactiveSlot (0 ms)
+[ RUN      ] IndexTest.AccountInvalidationErasesRowsAndOldLifetimeStaysRetired
+[       OK ] IndexTest.AccountInvalidationErasesRowsAndOldLifetimeStaysRetired (0 ms)
+[ RUN      ] IndexTest.SourceErrorCannotPublishPartialOrEmptySuccess
+[       OK ] IndexTest.SourceErrorCannotPublishPartialOrEmptySuccess (0 ms)
+[ RUN      ] IndexTest.SamePathCannotOverlayDifferentEdition
+[       OK ] IndexTest.SamePathCannotOverlayDifferentEdition (0 ms)
+[ RUN      ] IndexTest.RealLibraryPaintIsIoFreeAndOpenResolvesInWorker
+[       OK ] IndexTest.RealLibraryPaintIsIoFreeAndOpenResolvesInWorker (0 ms)
+[ RUN      ] IndexTest.CrossAccountHistoryRejectedBeforeProviderRead
+[       OK ] IndexTest.CrossAccountHistoryRejectedBeforeProviderRead (0 ms)
+[ RUN      ] IndexTest.BatchedWindowsShareOneRowByteBudgetAndGeneration
+[       OK ] IndexTest.BatchedWindowsShareOneRowByteBudgetAndGeneration (12 ms)
+[ RUN      ] IndexTest.BatchErrorIsConfinedToItsWindow
+[       OK ] IndexTest.BatchErrorIsConfinedToItsWindow (0 ms)
+[ RUN      ] IndexTest.ReusedSameLengthSlotCannotMasqueradeAsBackupGeneration
+[       OK ] IndexTest.ReusedSameLengthSlotCannotMasqueradeAsBackupGeneration (0 ms)
+[ RUN      ] IndexTest.DamagedCurrentReselectsBackupBeforeReusingSlot
+[       OK ] IndexTest.DamagedCurrentReselectsBackupBeforeReusingSlot (0 ms)
+[ RUN      ] IndexTest.UncertainFinalBarrierReconcilesVisibleGenerationBeforeRetry
+[       OK ] IndexTest.UncertainFinalBarrierReconcilesVisibleGenerationBeforeRetry (0 ms)
+[ RUN      ] IndexTest.RegisteredBookListSharesOneSnapshotWithNativeAndPagesItsOwnMembership
+[       OK ] IndexTest.RegisteredBookListSharesOneSnapshotWithNativeAndPagesItsOwnMembership (0 ms)
+[ RUN      ] IndexTest.PublishedBookListYearSurvivesTheWindowAndRetiresWithItsSource
+[       OK ] IndexTest.PublishedBookListYearSurvivesTheWindowAndRetiresWithItsSource (0 ms)
+[ RUN      ] IndexTest.ChangedOrMalformedSourceClearsItsPageWithoutSuppressingNativeSibling
+[       OK ] IndexTest.ChangedOrMalformedSourceClearsItsPageWithoutSuppressingNativeSibling (0 ms)
+[ RUN      ] IndexTest.WidgetBatchPreservesIndependentContinueMissingShelfAndLocalFailure
+[       OK ] IndexTest.WidgetBatchPreservesIndependentContinueMissingShelfAndLocalFailure (0 ms)
+[ RUN      ] IndexTest.QuerySnapshotUsesLibrarySubscriptionAndDoesNoPaintIo
+[       OK ] IndexTest.QuerySnapshotUsesLibrarySubscriptionAndDoesNoPaintIo (0 ms)
+[ RUN      ] IndexTest.PersonalBudgetCountsFourDiscoverRowsAndRejectsBeforeStorage
+[       OK ] IndexTest.PersonalBudgetCountsFourDiscoverRowsAndRejectsBeforeStorage (0 ms)
+[ RUN      ] IndexTest.NewPersonalRequestsStayOffOnX3
+[       OK ] IndexTest.NewPersonalRequestsStayOffOnX3 (0 ms)
+[ RUN      ] IndexTest.CompactNativeBookListUsesBoundedProjectionAndFullListRemainsUnchanged
+[       OK ] IndexTest.CompactNativeBookListUsesBoundedProjectionAndFullListRemainsUnchanged (0 ms)
+[ RUN      ] IndexTest.FailedPreviewWorkspaceLeavesContinueSiblingUsable
+[       OK ] IndexTest.FailedPreviewWorkspaceLeavesContinueSiblingUsable (0 ms)
+[ RUN      ] IndexTest.X3RejectsRawBatteryBatchesWithoutSourceReads
+[       OK ] IndexTest.X3RejectsRawBatteryBatchesWithoutSourceReads (0 ms)
+[ RUN      ] IndexTest.LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork
+[       OK ] IndexTest.LocalEligibilityRequestIsRejectedOnX3BeforeAnyStorageWork (0 ms)
+[ RUN      ] IndexTest.PersonalWidgetBatchKeepsOversizeSiblingAndOwnerRetirementIndependent
+[       OK ] IndexTest.PersonalWidgetBatchKeepsOversizeSiblingAndOwnerRetirementIndependent (0 ms)
+[ RUN      ] IndexTest.DiscoverAllUsesItsFrozenSourceAndNeverNativeOrAnotherPresetMembership
+[       OK ] IndexTest.DiscoverAllUsesItsFrozenSourceAndNeverNativeOrAnotherPresetMembership (0 ms)
+[ RUN      ] IndexTest.PersonalWidgetRejectsForeignAndDuplicatePreparedRows
+[       OK ] IndexTest.PersonalWidgetRejectsForeignAndDuplicatePreparedRows (0 ms)
+[ RUN      ] IndexTest.SavedListMembershipCannotQueryAnUnrelatedIndexAccount
+[       OK ] IndexTest.SavedListMembershipCannotQueryAnUnrelatedIndexAccount (0 ms)
+[ RUN      ] IndexTest.LibraryNativeCapacityAndCountDoNotInventAnAccountTotal
+[       OK ] IndexTest.LibraryNativeCapacityAndCountDoNotInventAnAccountTotal (0 ms)
+[ RUN      ] IndexTest.LibraryCapacityFailureStaysUnknownAndCannotReviveMissingAccountFields
+[       OK ] IndexTest.LibraryCapacityFailureStaysUnknownAndCannotReviveMissingAccountFields (0 ms)
+[ RUN      ] IndexTest.LibraryKeepsResolvedFieldsUntilLocalEvidenceExistsAndHonorsOff
+[       OK ] IndexTest.LibraryKeepsResolvedFieldsUntilLocalEvidenceExistsAndHonorsOff (0 ms)
+[ RUN      ] IndexTest.NamedListOnlyProviderPreservesIdentityAcrossPreviewFullPageAndRetirement
+[       OK ] IndexTest.NamedListOnlyProviderPreservesIdentityAcrossPreviewFullPageAndRetirement (0 ms)
+[ RUN      ] IndexTest.LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwners
+[       OK ] IndexTest.LibraryAcquisitionQueuesExactSavedOrdinalAndRejectsRetiredOwners (0 ms)
+[ RUN      ] IndexTest.LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens
+[       OK ] IndexTest.LibraryRemovalQueuesWorkAndPublishesCachedOpaqueTokens (0 ms)
+[ RUN      ] IndexTest.DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo
+[       OK ] IndexTest.DetailEmptyMetadataPagesUseTheSavedProjectionAndDoNoPaintIo (0 ms)
+[ RUN      ] IndexTest.NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsOldCompletion
+[       OK ] IndexTest.NativeOpenFacadeDistinguishesMissingAndParseFailureAndRejectsOldCompletion (0 ms)
+[ RUN      ] IndexTest.DetailActionsUseJournaledStatusAndProtectedRemovalProducers
+[       OK ] IndexTest.DetailActionsUseJournaledStatusAndProtectedRemovalProducers (0 ms)
+[----------] 46 tests from IndexTest (73 ms total)
+
+[----------] 1 test from LibraryUpgradeNotice
+[ RUN      ] LibraryUpgradeNotice.CachedReadsNeverCheckpointAndDismissalRunsOnlyOnWorker
+[       OK ] LibraryUpgradeNotice.CachedReadsNeverCheckpointAndDismissalRunsOnlyOnWorker (0 ms)
+[----------] 1 test from LibraryUpgradeNotice (0 ms total)
+
+[----------] 10 tests from ReadModel
+[ RUN      ] ReadModel.StatsBatchChargesItsFixedPayloadAndRejectsUnknownKinds
+[       OK ] ReadModel.StatsBatchChargesItsFixedPayloadAndRejectsUnknownKinds (0 ms)
+[ RUN      ] ReadModel.CombinedStatsAndPersonalChargeBothConcretePayloads
+[       OK ] ReadModel.CombinedStatsAndPersonalChargeBothConcretePayloads (0 ms)
+[ RUN      ] ReadModel.TimeChargesItsPayloadAlongsidePersonalAndStats
+[       OK ] ReadModel.TimeChargesItsPayloadAlongsidePersonalAndStats (0 ms)
+[ RUN      ] ReadModel.BatteryAndStatsShareTheFixedByteBudget
+[       OK ] ReadModel.BatteryAndStatsShareTheFixedByteBudget (0 ms)
+[ RUN      ] ReadModel.AccountAwardsChargeTheirOwnPayloadAlongsideStatistics
+[       OK ] ReadModel.AccountAwardsChargeTheirOwnPayloadAlongsideStatistics (0 ms)
+[ RUN      ] ReadModel.LocalEligibilityChargesItsOwnBytesAlongsideEveryOtherPayload
+[       OK ] ReadModel.LocalEligibilityChargesItsOwnBytesAlongsideEveryOtherPayload (0 ms)
+[ RUN      ] ReadModel.WordChargesItsFixedPayloadAlongsideStats
+[       OK ] ReadModel.WordChargesItsFixedPayloadAlongsideStats (0 ms)
+[ RUN      ] ReadModel.BuddyChargesItsFixedPayloadAlongsideTheStatsBatch
+[       OK ] ReadModel.BuddyChargesItsFixedPayloadAlongsideTheStatsBatch (0 ms)
+[ RUN      ] ReadModel.ChapterSummaryChargesItsOwnFixedPayloadAlongsideStatistics
+[       OK ] ReadModel.ChapterSummaryChargesItsOwnFixedPayloadAlongsideStatistics (0 ms)
+[ RUN      ] ReadModel.IntegratedDeviceSyncAndBatteryChargeEveryPayload
+[       OK ] ReadModel.IntegratedDeviceSyncAndBatteryChargeEveryPayload (0 ms)
+[----------] 10 tests from ReadModel (0 ms total)
+
+[----------] 1 test from ContinueBudget
+[ RUN      ] ContinueBudget.SummaryAndContextAreChargedToCaller
+[       OK ] ContinueBudget.SummaryAndContextAreChargedToCaller (0 ms)
+[----------] 1 test from ContinueBudget (0 ms total)
+
+[----------] 2 tests from WordLibrary
+[ RUN      ] WordLibrary.MissingAndRetiredPublicationHasNoPaintIOOrLookupAuthority
+[       OK ] WordLibrary.MissingAndRetiredPublicationHasNoPaintIOOrLookupAuthority (0 ms)
+[ RUN      ] WordLibrary.X3RefusesNewWidgetRequests
+[       OK ] WordLibrary.X3RefusesNewWidgetRequests (0 ms)
+[----------] 2 tests from WordLibrary (0 ms total)
+
+[----------] 1 test from LibrarySync
+[ RUN      ] LibrarySync.IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublication
+[       OK ] LibrarySync.IntentUsesRegisteredSchedulerAndPersistsChoiceBeforePublication (0 ms)
+[----------] 1 test from LibrarySync (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 61 tests from 6 test suites ran. (73 ms total)
+[  PASSED  ] 61 tests.

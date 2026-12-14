@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 35, in <module>
+    else:globals()[a.check](labels)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/test/host/layout/refresh_presentation_test.py", line 24, in memory
+    assert text in flat, text
+           ^^^^^^^^^^^^
+AssertionError: Refresh paused to free memory. Nothing is lost.

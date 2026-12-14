@@ -30,6 +30,11 @@ for sequence in (('sleep', 'cold'), ('return',)):
             with zipfile.ZipFile(sd / 'Books/Synthetic.epub', 'w', zipfile.ZIP_DEFLATED) as book:
                 for entry in source.infolist():
                     data = source.read(entry.filename)
+                    if entry.filename == 'OEBPS/chapter1.xhtml':
+                        # The sequence turns to a second real page. Keep that
+                        # precondition independent of the installed reader face.
+                        data = data.replace(b'</body>',
+                            b'<p>Synthetic sleep resume anchor on a later page.</p>' * 80 + b'</body>')
                     if entry.filename == 'OEBPS/content.opf':
                         data = data.replace(b'</metadata>', b'<meta name="cover" content="cover"/></metadata>')
                         data = data.replace(b'<manifest>', b'<manifest><item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>')

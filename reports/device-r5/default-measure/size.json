@@ -1,0 +1,10 @@
+{
+  "environment": "default",
+  "device": "X3 / C3 X4",
+  "bin_bytes": 6373088,
+  "app_slot_bytes": 6553600,
+  "free_bytes": 180512,
+  "minimum_free_bytes": 131072,
+  "static_ram_bytes": 100300,
+  "budget_pass": true
+}

@@ -74,8 +74,14 @@ bool BookSyncFile::write(const std::string& cachePath, const BookSyncFile& recor
   return ok;
 }
 
-std::string BookSyncFile::documentId(const std::string& bookPath) {
+std::string BookSyncFile::documentId(const std::string& bookPath, const bool persistSyncState) {
   const auto method = KOREADER_STORE.getMatchMethod();
+  // Reading intervals need identity only. Publishing the position index and
+  // cache here would force SD durability writes while the render lock is held.
+  if (!persistSyncState) {
+    return method == DocumentMatchMethod::FILENAME ? KOReaderDocumentId::calculateFromFilename(bookPath)
+                                                   : KOReaderDocumentId::calculate(bookPath);
+  }
   const std::string cachePath = cachePathFor(bookPath);
   BookSyncFile record;
   const bool known = read(cachePath, record);

@@ -101,3 +101,26 @@ TEST(AbsoluteGrayscale, NonDitheredPngQuantizationUsesFourEvenLevels) {
   EXPECT_EQ(quantizeGrayTo4Level(192), 3);
   EXPECT_EQ(quantizeGrayTo4Level(255), 3);
 }
+
+TEST(AbsoluteGrayscale, RegionReplayMatchesCompletePlanesAndRestoresTheOriginalBwMask) {
+  constexpr unsigned count = 32;
+  uint8_t levels[count], base[count], current[count], expected[count];
+  for (unsigned i = 0; i < count; ++i) {
+    // Text/borders outside a gray rectangle are exclusively black or white.
+    levels[i] = i >= 8 && i < 24 ? i % 4 : (i % 2 ? 3 : 0);
+    base[i] = current[i] = levels[i] < 3 ? 0 : 1;
+  }
+  for (bool msb : {false, true}) {
+    for (unsigned i = 0; i < count; ++i) {
+      const auto pixel = grayPlanePixel(levels[i], msb, true);
+      ASSERT_TRUE(pixel.write);
+      expected[i] = !pixel.black;
+      if (i >= 8 && i < 24) current[i] = !pixel.black;
+    }
+    for (unsigned i = 0; i < count; ++i) EXPECT_EQ(current[i], expected[i]) << i;
+  }
+  // BW image replay only sets non-white pixels; white is already white in MSB.
+  for (unsigned i = 8; i < 24; ++i)
+    if (levels[i] < 3) current[i] = 0;
+  for (unsigned i = 0; i < count; ++i) EXPECT_EQ(current[i], base[i]) << i;
+}

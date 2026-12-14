@@ -141,6 +141,18 @@ struct Fixture : Library {
     ++reads;
     out = members;
   }
+  // The X3 Library reads its five-row page; a larger page is Unavailable.
+  void readCompactQuery(CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    static_cast<QueryResultInfo&>(out) = members;
+    if (members.count > out.entries.size()) {
+      out.clear();
+      out.availability = Availability::Unavailable;
+      return;
+    }
+    for (uint16_t i = 0; i < members.count; ++i) out.entries[i] = members.entries[i];
+  }
   bool requestSeries(SeriesRequest request) override {
     ++writes;
     plan.clear();
@@ -489,14 +501,32 @@ inline bool tick() {
     RenderLock lock;
     if (groups.reads != reads || groups.writes != writes || groups.connects || !catalogSceneController() ||
         catalogSceneController()->catalogPanel() != CatalogSurface::Panel::Groups ||
-        catalogSceneController()->catalogVisibleRows() != 2)
+        catalogSceneController()->catalogVisibleRows() != 2) {
+      LOG_ERR("BSS", "Group context assertion: reads=%u/%u writes=%u/%u connects=%u panel=%d rows=%u",
+              groups.reads, reads, groups.writes, writes, groups.connects,
+              catalogSceneController() ? int(catalogSceneController()->catalogPanel()) : -1,
+              catalogSceneController() ? unsigned(catalogSceneController()->catalogVisibleRows()) : 0);
+      std::fflush(nullptr);
       std::_Exit(39);
-    if (!seriesScenarioInvariant()) std::_Exit(36);
-    const auto geometry = std::filesystem::path(directory) / "series-group-context.geometry.json";
-    seriesScenarioGeometry(geometry.c_str());
-    if (catalogSceneController()->catalogGroupPreviewCount(0) != 4 ||
-        catalogSceneController()->catalogGroupPreviewCount(1) != 4)
+    }
+    // The X3 (no PSRAM) Library has no cover window: Series is its plain
+    // grouped list, with no book previews under each series. That list is
+    // the Library's own renderer, so its text geometry is checked by
+    // catalog_surface.py, not by the Series painter's recorder here.
+    const uint8_t previews = catalogSceneController()->catalogShelves() ? 4 : 0;
+    if (previews) {
+      if (!seriesScenarioInvariant()) std::_Exit(36);
+      const auto geometry = std::filesystem::path(directory) / "series-group-context.geometry.json";
+      seriesScenarioGeometry(geometry.c_str());
+    }
+    if (catalogSceneController()->catalogSeriesGroups() != (previews != 0) ||
+        catalogSceneController()->catalogGroupPreviewCount(0) != previews ||
+        catalogSceneController()->catalogGroupPreviewCount(1) != previews) {
+      LOG_ERR("BSS", "Group preview counts: %u/%u", unsigned(catalogSceneController()->catalogGroupPreviewCount(0)),
+              unsigned(catalogSceneController()->catalogGroupPreviewCount(1)));
+      std::fflush(nullptr);
       std::_Exit(39);
+    }
     rawCapture(directory, "series-group-context", renderer.getScreenWidth(), renderer.getScreenHeight());
     if (fixture.opens || groups.opens) std::_Exit(35);
   }
@@ -504,7 +534,10 @@ inline bool tick() {
   if (f == contextFrame + 20) {
     RenderLock lock;
     beforeEntryPaints = seriesPaints();
-    catalogSceneEnterSeries(0);
+    if (catalogSceneController()->catalogSeriesGroups())
+      catalogSceneEnterSeries(0);
+    else
+      catalogSceneController()->catalogSeries(0);  // the plain list's row 0
   }
   if (f == contextFrame + 27 && (groups.seriesEntries != 1 || seriesPaints() <= beforeEntryPaints || groups.opens))
     std::_Exit(40);
@@ -515,8 +548,9 @@ inline bool tick() {
   if (f == contextFrame + 40) {
     RenderLock lock;
     const auto* parent = catalogSceneController();
-    if (!parent || !parent->catalogSeriesGroups() || parent->catalogFocus() != 0 ||
-        parent->catalogGroupPreviewCount(0) != 4 || fixture.opens || groups.opens || groups.connects)
+    const bool cards = parent && parent->catalogShelves();
+    if (!parent || parent->catalogSeriesGroups() != cards || parent->catalogFocus() != 0 ||
+        parent->catalogGroupPreviewCount(0) != (cards ? 4 : 0) || fixture.opens || groups.opens || groups.connects)
       std::_Exit(41);
     groups.headerStatusKnown = false;
   }

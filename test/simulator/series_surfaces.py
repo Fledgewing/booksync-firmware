@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
     negative_log = negative.stdout + negative.stderr
     (out/'geometry-negative.log').write_text(negative_log)
     if negative.returncode != 36 or 'Overlapping text geometry:' not in negative_log:
-        raise SystemExit(f'geometry regression probe failed to reject the former title spacing: {profile}\n{negative_log[-2500:]}')
+        raise SystemExit(f'geometry regression probe failed to reject the former title spacing: {profile} (exit {negative.returncode})\n{negative_log[-2500:]}')
     result=subprocess.run([str(root/'.pio/build'/profile/'program')],cwd=directory,env=env,capture_output=True,text=True,timeout=180)
     log=result.stdout+result.stderr;(out/'scenario.log').write_text(log)
     if result.returncode or 'BookSync F36c surfaces PASS' not in log:
@@ -37,10 +37,13 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
         raise SystemExit('missing per-state Series Back proof')
     unknown = json.loads((out/'status-unknown.json').read_text())
     assert unknown and not any(b['text'] in ('22:00', '100%') for b in unknown)
-    if log.count('Series text geometry PASS:') != 32:
+    # The X3 Library has no Series cards: its plain grouped list is the
+    # Library renderer, whose geometry catalog_surface.py checks.
+    geometry_states = 31 if profile == 'simulator-X3' else 32
+    if log.count('Series text geometry PASS:') != geometry_states:
         raise SystemExit('missing geometry proof for one or more Series states')
     geometry_files = sorted(out.glob('*.geometry.json'))
-    if len(geometry_files) != 32: raise SystemExit('missing per-state text geometry')
+    if len(geometry_files) != geometry_states: raise SystemExit('missing per-state text geometry')
     for geometry in geometry_files:
         boxes = json.loads(geometry.read_text())
         if not boxes: raise SystemExit(f'empty text geometry: {geometry.name}')
@@ -55,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
             assert number['x'] == 188 and reading['x'] == 206, (profile, capture.stem, number, reading)
         check_header(capture, boxes)
         check_emphasis(capture, boxes, profile)
-        check_footer(capture.stem, boxes, profile)
+        check_footer(capture.stem, boxes, profile, capture)
         check_download_layout(capture, boxes)
         for index, a in enumerate(boxes):
             assert a['width'] > 0 and a['height'] > 0, (geometry.name, a)
@@ -74,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-series-') as directory:
     captures=list(out.glob('*.pgm'))
     if len(captures)!=32:raise SystemExit(f'expected 31 Series states and one Library context: {len(captures)}')
 (out/'metrics.json').write_text(json.dumps({'profile':profile,'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'program_sha256':hashlib.sha256((root/'.pio/build'/profile/'program').read_bytes()).hexdigest(),'series_captures':31,'library_group_context_captures':1,
-    'entry_back_navigation_passed':True,'geometry_negative_probe_rejected':True,'geometry_states_checked':32,'text_box_overlaps':0,'clipped_text_boxes':0,'paint_library_reads':0,'implicit_reader_opens':0,'physical_heap_stack':'Unavailable in native simulator; hardware acceptance remains separate.'},indent=2)+'\n')
+    'entry_back_navigation_passed':True,'geometry_negative_probe_rejected':True,'geometry_states_checked':geometry_states,'text_box_overlaps':0,'clipped_text_boxes':0,'paint_library_reads':0,'implicit_reader_opens':0,'physical_heap_stack':'Unavailable in native simulator; hardware acceptance remains separate.'},indent=2)+'\n')
 print(f'BookSync F36c {profile}: 31 Series states + full Library group context PASS')
 
 # Independently measured mockup element boxes/density; inspect actual pixels.

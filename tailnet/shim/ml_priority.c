@@ -78,6 +78,23 @@ void tailnet_ml_request_handshake(microlink_t *ml, uint32_t vpn_ip) {
 
 bool tailnet_ml_tunnel_up(microlink_t *ml, uint32_t vpn_ip) { return ml && ml_wg_mgr_peer_is_up(ml, vpn_ip); }
 
+/* recovery_sources.py adds this to the pinned wireguardif.c. */
+uint32_t wireguardif_peer_quiet_ms(struct netif *netif, u8_t peer_index, bool reprove);
+
+/* How long ago the peer last proved it holds our WireGuard session (UINT32_MAX:
+ * never, or no such peer). A session can be valid by our clock and already
+ * dropped by the peer; only something it sent proves it is not. With
+ * `reprove`, also ask it for a new handshake: ML_PEER_REQ_HANDSHAKE cannot,
+ * wg_mgr skips peers whose session is up. */
+uint32_t tailnet_ml_peer_quiet_ms(const microlink_t *ml, uint32_t vpn_ip, bool reprove) {
+    for (int i = 0; ml && ml->wg_netif && vpn_ip && i < ML_MAX_PEERS; i++) {
+        const ml_peer_t *p = &ml->peers[i];
+        if (p->active && p->vpn_ip == vpn_ip && p->wg_peer_index >= 0)
+            return wireguardif_peer_quiet_ms((struct netif *)ml->wg_netif, (u8_t)p->wg_peer_index, reprove);
+    }
+    return UINT32_MAX;
+}
+
 /* The path to a peer for a log line, from WireGuard's own endpoint (where
  * its packets go now): "direct a.b.c.d:port" or "DERP region R". The rtt is
  * the last DISCO pong's when our side confirmed that direct path, else the

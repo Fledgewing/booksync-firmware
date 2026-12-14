@@ -548,6 +548,9 @@ class GfxRenderer {
   // redraw the full screen; it cannot fail (no allocation involved).
   void releaseFrameBufferForBuild();
   bool restoreFrameBufferAfterBuild();
+  // Caller holds the render lock across display storage release/adoption.
+  void detachFrameBufferBinding();
+  bool restoreFrameBufferBinding();
   bool hasFrameBuffer() const { return frameBuffer != nullptr; }
   // RenderLock protects the counter. Every loan returns blank storage, so
   // incremental callers compare it to detect destruction of the visible page.

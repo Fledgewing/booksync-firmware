@@ -43,7 +43,7 @@ class SettingsSecurityActivity final : public Activity {
   SecurityView memo{};
   uint8_t focus = 0;
   const bool gate;
-  kit::Frame securityFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame securityFrame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   bool entry() const {
     return memo.scene == Scene::Choose || memo.scene == Scene::Repeat || memo.scene == Scene::Unlock;
   }
@@ -239,13 +239,6 @@ class SettingsSecurityActivity final : public Activity {
     for (uint8_t i = 0; i < 16; ++i) securityTargets[i] = securityValidFocus(i) ? securityControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(memo.scene == Scene::Repeat     ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
-                          : memo.scene == Scene::Forgot   ? StrId::STR_CONNECTION_WIFI_CAPTIVE_CAPTION
-                          : entry()                       ? StrId::STR_CONNECTION_WIFI_HIDDEN_CAPTION
-                          : memo.scene == Scene::Remove   ? StrId::STR_CONNECTION_WIFI_SAVE_CAPTION
-                          : memo.scene == Scene::Settings ? StrId::STR_ACCOUNT_READY
-                                                          : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, securityLayout().titleY, c.width, f.unit(100)},
                    I18N.get(securityCopy[unsigned(memo.scene)].title), kit::Type::Title);
     // Flow measures the same body used for painting and Back hit testing.

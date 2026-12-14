@@ -39,7 +39,7 @@ class StorageActivity final : public Activity {
   bool blocksGlobalInput() const override { return true; }
   void loop() override {
     int x = 0, y = 0;
-    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto f = kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
     const auto back = f.back();
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
         (mappedInput.wasScreenTapped(x, y) && x >= back.x && x < back.x + back.width && y >= back.y &&
@@ -48,13 +48,11 @@ class StorageActivity final : public Activity {
   }
   void render(RenderLock&&) override {
     renderer.clearScreen();
-    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    const auto f = kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
     const auto c = f.content();
     kit::header(renderer, f, tr(STR_SETTINGS_TITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(cached.needsAttention ? StrId::STR_RECOVERY_EXPORT_FAILED_CAP : StrId::STR_ACCOUNT_READY));
-    kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(26), c.width, f.unit(60)},
-                   tr(STR_RECOVERY_EXPORT_FAILED_ACTION_1), kit::Type::Title);
+    kit::paragraph(renderer, f, Rect{c.x, c.y, c.width, f.unit(60)}, tr(STR_RECOVERY_EXPORT_FAILED_ACTION_1),
+                   kit::Type::Title);
     const auto card = cached.card == StorageCard::Ready     ? StrId::STR_STORAGE_CARD_READY
                       : cached.card == StorageCard::Missing ? StrId::STR_STORAGE_CARD_MISSING
                                                             : StrId::STR_RECOVERY_UNAVAILABLE;

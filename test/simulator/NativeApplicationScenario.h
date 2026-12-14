@@ -19,6 +19,17 @@
 inline void runNativeApplicationScenario() {
   const char* mode = std::getenv("BOOKSYNC_NATIVE_APPLICATION_SCENARIO");
   if (!mode) return;
+  if (std::getenv("BOOKSYNC_NATIVE_APPLICATION_GUARD")) {
+    // Let the host snapshot authority after ordinary boot recovery, immediately
+    // before this scenario can touch it. No authority file is excluded.
+    auto ready = Storage.open("/native-app.guard-ready", O_WRONLY | O_CREAT | O_TRUNC);
+    if (!ready || !ready.close()) std::_Exit(1);
+    const auto started = millis();
+    while (!Storage.exists("/native-app.guard-continue")) {
+      if (uint32_t(millis() - started) >= 30000) std::_Exit(1);
+      delay(1);
+    }
+  }
   using namespace booksync;
   using namespace booksync::server;
   using namespace booksync::storage;

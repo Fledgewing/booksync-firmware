@@ -1,6 +1,20 @@
 #include <gtest/gtest.h>
 #include <limits>
+#include "booksync/system/ClockLabel.h"
+#include <ctime>
+#include <cstdlib>
+#include <CrossPointSettings.h>
 #include "booksync/services/Clock.h"
+#include "booksync/system/ClockRuntime.h"
+TestClockSettings testClockSettings;
+booksync::ClockStatus publishedClock;
+namespace booksync { void publishClockStatus(ClockStatus value){publishedClock=value;} }
+time_t testClockEpoch=1796540040;
+extern "C" time_t time(time_t* out)
+#if defined(__linux__)
+noexcept
+#endif
+{ if(out)*out=testClockEpoch;return testClockEpoch; }
 using namespace booksync;
 // Independent UTC fixtures: 2026-11-27 14:32:00 and 2028-02-29 00:00:00.
 constexpr int64_t November = 1795789920, Leap = 1835395200;
@@ -43,4 +57,40 @@ TEST(ClockValues, InvalidEpochAndMismatchedDateCannotOverflowOrPublish) {
     EXPECT_FALSE(projectClock(ClockEvidence::LiveRtc, bad, {2026, 11, 27}).known());
   EXPECT_FALSE(projectClock(ClockEvidence::LiveRtc, November, {2028, 2, 29}).known());
   EXPECT_FALSE(projectClock(static_cast<ClockEvidence>(255), November, {2026, 11, 27}).known());
+}
+
+TEST(ClockValues, ConfiguredOffsetAppliesToUtcRatherThanProcessTimezone) {
+  setenv("TZ", "UTC0", 1);tzset();
+  testClockSettings.clockUtcOffsetQ = 16;
+  sampleRuntimeClock();
+  const auto value = publishedClock;
+  EXPECT_EQ(value.local.year, 2026);
+  EXPECT_EQ(value.local.month, 12);
+  EXPECT_EQ(value.local.day, 5);
+  EXPECT_EQ(value.local.hour, 22);
+  EXPECT_EQ(value.local.minute, 54);
+  EXPECT_EQ(value.utcOffsetSeconds, -28800);
+}
+
+TEST(ClockValues, HeaderUsesTheSamePublishedLocalTimeAndFormatAsWidgets) {
+  char text[9];
+  auto clock = projectClock(ClockEvidence::Synchronized, 1796540040, {2026, 12, 5, 0, 22, 54, 0});
+  ASSERT_TRUE(clockLabel(clock, text, sizeof(text), false)); EXPECT_STREQ(text, "22:54");
+  ASSERT_TRUE(clockLabel(clock, text, sizeof(text), true)); EXPECT_STREQ(text, "10:54 PM");
+  ASSERT_FALSE(clockLabel({}, text, sizeof(text), false)); EXPECT_STREQ(text, "");
+}
+
+TEST(ClockValues, ExplicitPacificOffsetsAcrossDstTransitionsKeepUtcUnchanged) {
+  struct Row {time_t utc;uint8_t offset;uint8_t hour,minute;};
+  for (const auto row : {Row{1772963940,16,1,59}, Row{1772964000,20,3,0},
+                         Row{1793523540,20,1,59}, Row{1793523600,16,1,0}}) {
+    testClockEpoch = row.utc;
+    testClockSettings.clockUtcOffsetQ = row.offset;
+    sampleRuntimeClock();
+    EXPECT_EQ(publishedClock.utcSeconds, row.utc);
+    EXPECT_EQ(publishedClock.local.hour, row.hour);
+    EXPECT_EQ(publishedClock.local.minute, row.minute);
+    EXPECT_EQ(publishedClock.utcOffsetSeconds, (int(row.offset)-48)*900);
+  }
+  testClockEpoch = 1796540040;
 }

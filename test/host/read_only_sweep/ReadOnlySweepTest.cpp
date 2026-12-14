@@ -61,6 +61,21 @@ struct ReadOnlySweepTest : testing::Test {
   }
 };
 }  // namespace
+TEST_F(ReadOnlySweepTest, BorrowedMemoNeedsNoInlinePayloadAndCanRetireItsWorkspace) {
+  static_assert(sizeof(ReadOnlyCache) < 1024);
+  cache.workspace(scratch.data(), scratch.size());
+  ASSERT_TRUE(cache.save(source, true, "projection"));
+  std::string_view value;
+  ASSERT_TRUE(cache.load(source, true, value));
+  EXPECT_EQ(value, "projection");
+  cache.workspace(nullptr, 0);
+  EXPECT_FALSE(cache.load(source, true, value));
+  EXPECT_TRUE(value.empty());
+  EXPECT_FALSE(cache.save(source, true, "changed"));
+  cache.workspace(scratch.data(), scratch.size());
+  ASSERT_TRUE(cache.load(source, true, value));
+  EXPECT_EQ(value, "projection");
+}
 TEST_F(ReadOnlySweepTest, NBooksFetchOnceAndReuseProjectionInEitherTraversalWithoutAcknowledgements) {
   ASSERT_EQ(journal.recover(), storage::JournalResult::Ok);
   uint64_t id = 0;

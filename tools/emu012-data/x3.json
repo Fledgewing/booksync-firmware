@@ -1,0 +1,32 @@
+{
+  "settings": [
+    "press:down"
+  ],
+  "device": [
+    "press:right",
+    "press:right",
+    "press:confirm"
+  ],
+  "back": [
+    "press:back"
+  ],
+  "library_page": [],
+  "library": [
+    "press:up"
+  ],
+  "on_card": [
+    "press:right",
+    "press:right",
+    "press:right",
+    "press:confirm"
+  ],
+  "detail": [
+    "press:confirm:1200"
+  ],
+  "refresh": [
+    "press:right",
+    "press:right",
+    "press:right",
+    "press:confirm"
+  ]
+}

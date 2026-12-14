@@ -7,9 +7,29 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+
+#include "CatalogClock.h"
 namespace booksync::server {
 namespace {
+uint64_t cursorHash(const std::array<char, 1025>& value) {
+  uint64_t hash = 14695981039346656037ull;
+  for (const unsigned char c : value) {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  return hash;
+}
+
 bool digit(int c) { return c >= '0' && c <= '9'; }
+void displayEllipsis(char* text, size_t capacity) {
+  constexpr std::string_view suffix = " …";
+  const size_t size = std::strlen(text);
+  if (size >= suffix.size() && std::string_view(text + size - suffix.size()) == suffix) return;
+  size_t kept = std::min(size, capacity - suffix.size() - 1);
+  while (kept && (static_cast<unsigned char>(text[kept]) & 0xc0) == 0x80) --kept;
+  std::memcpy(text + kept, suffix.data(), suffix.size());
+  text[kept + suffix.size()] = 0;
+}
 int hex(int c) {
   if (digit(c)) return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -23,10 +43,14 @@ bool bounded(std::string_view value, char* out, size_t capacity) {
   return true;
 }
 }  // namespace
-bool Catalog::fail(CatalogError error) {
+bool Catalog::fail(CatalogError error, unsigned site) {
   if (error_ == CatalogError::None) {
+    if (transport_.canceled()) error = CatalogError::Canceled;
     error_ = error;
-    LOG_ERR("BSC", "Catalog stopped: %u", unsigned(error));
+    if (error == CatalogError::Canceled)
+      LOG_INF("BSC", "Catalog canceled");
+    else
+      LOG_ERR("BSC", "Catalog stopped: %u site=%u", unsigned(error), site);
   }
   if (open_) {
     transport_.close();
@@ -45,8 +69,64 @@ void Catalog::cancel() {
   }
   if (!done_ && error_ == CatalogError::None) error_ = CatalogError::Canceled;
 }
+bool Catalog::readClock(uint64_t& milliseconds) {
+  cancel();
+  error_ = CatalogError::None;
+  done_ = false;
+  open_ = true;
+  bytes_ = pos_ = available_ = rowStart_ = 0;
+  if (!status(transport_.open("/koreader/plugin/catalog/dashboard"))) return false;
+  bool found = false, ok = expect('{');
+  uint64_t clock = 0;
+  while (ok) {
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!string()) {
+      ok = false;
+      break;
+    }
+    const bool wanted = !strcmp(text_.data(), "generatedAt");
+    if (!expect(':')) {
+      ok = false;
+      break;
+    }
+    if (wanted) {
+      ok = !found && string() && catalogClock({text_.data(), length_}, clock);
+      found = true;
+    } else
+      ok = skip();
+    space();
+    if (peek() == '}') {
+      take();
+      break;
+    }
+    if (!expect(',')) {
+      ok = false;
+      break;
+    }
+    space();
+    if (peek() == '}') {
+      ok = false;
+      break;
+    }
+  }
+  space();
+  ok = ok && found && peek() < 0 && error_ == CatalogError::None && status(transport_.finish());
+  transport_.close();
+  open_ = false;
+  done_ = true;
+  if (ok) milliseconds = clock;
+  return ok;
+}
 bool Catalog::start(CatalogRequest request) {
   cancel();
+  saved_ = nullptr;
+  save_ = nullptr;
+  saveContext_ = nullptr;
+  needPage_ = false;
   error_ = CatalogError::None;
   done_ = false;
   count_ = 0;
@@ -54,6 +134,11 @@ bool Catalog::start(CatalogRequest request) {
   lastId_ = 0;
   cursor_.fill(0);
   feed_ = request.feed;
+  since_ = request.since;
+  updatedThrough_ = 0;
+  previousClock_ = UINT64_MAX;
+  overlapPassed_ = false;
+  if (!bounded(request.ids, cursor_.data(), cursor_.size())) return fail(CatalogError::Oversized);
   page_ = 1;
   expectedTotal_ = 0;
   if (!bounded(request.device, device_.data(), device_.size()) ||
@@ -63,6 +148,40 @@ bool Catalog::start(CatalogRequest request) {
   if (!request.variant.empty() && request.variant != "original" && request.variant != "audioless_epub")
     return fail(CatalogError::Invalid);
   return openPage();
+}
+bool Catalog::resume(CatalogRequest request, CatalogCheckpoint& cp, bool (*save)(void*, const CatalogCheckpoint&),
+                     void* context) {
+  cancel();
+  error_ = CatalogError::None;
+  totals_ = {};
+  done_ = cp.complete;
+  needPage_ = false;
+  if (!bounded(request.device, device_.data(), device_.size()) ||
+      !bounded(request.variant, variant_.data(), variant_.size()) ||
+      (!request.variant.empty() && request.variant != "original" && request.variant != "audioless_epub") ||
+      cp.rows > storage::Index::MaxBooks || !cp.page || !memchr(cp.cursor.data(), 0, cp.cursor.size()))
+    return fail(CatalogError::Invalid);
+  saved_ = &cp;
+  save_ = save;
+  saveContext_ = context;
+  feed_ = request.feed;
+  since_ = 0;
+  updatedThrough_ = cp.updatedThrough;
+  previousClock_ = UINT64_MAX;
+  overlapPassed_ = false;
+  cursor_.fill(0);
+  count_ = cp.rows;
+  lastId_ = cp.lastId;
+  page_ = cp.page;
+  expectedTotal_ = cp.total;
+  cursor_ = cp.cursor;
+  return done_ || openPage();
+}
+bool Catalog::checkpoint() {
+  if (error_ != CatalogError::None) return false;
+  if (!array_ || needPage_ || done_) return true;
+  space();
+  return peek() != ']' || finishPage();
 }
 bool Catalog::openPage() {
   // URL encode all untrusted query values. Reuse token scratch before parsing.
@@ -89,15 +208,19 @@ bool Catalog::openPage() {
     }
     return true;
   };
-  if (feed_ == CatalogFeed::Metadata) {
+  if (feed_ != CatalogFeed::Inventory) {
     char page[16];
     std::snprintf(page, sizeof(page), "%u", page_);
     if (!add("/koreader/plugin/catalog/books?size=100&page=") || !add(page)) return fail(CatalogError::Oversized);
+    if (feed_ == CatalogFeed::Recent && !add("&sort=recently_updated&order=desc")) return fail(CatalogError::Oversized);
+    if (feed_ == CatalogFeed::Selected && (!cursor_[0] || !query("&ids=", cursor_.data())))
+      return fail(CatalogError::Invalid);
   } else if (!add("/koreader/plugin/catalog/manifest?size=200"))
     return fail(CatalogError::Oversized);
   if (feed_ == CatalogFeed::Inventory && (!query("&deviceId=", device_.data()) ||
                                           !query("&variant=", variant_.data()) || !query("&cursor=", cursor_.data())))
     return fail(CatalogError::Oversized);
+  requestCursorHash_ = cursorHash(cursor_);
   open_ = true;  // Even failed open may hold a transport/session resource.
   if (!status(transport_.open({text_.data(), n}))) return false;
   bytes_ = pos_ = available_ = rowStart_ = 0;
@@ -105,7 +228,7 @@ bool Catalog::openPage() {
   total_ = 0;
   array_ = more_ = restart_ = false;
   first_ = true;
-  nextCursor_.fill(0);
+  cursor_.fill(0);
   return true;
 }
 int Catalog::peek() {
@@ -313,7 +436,10 @@ bool Catalog::copy(char* out, size_t capacity, bool truncate, bool* truncated) {
     while (n && (static_cast<unsigned char>(text_[n]) & 0xc0) == 0x80) --n;
   memcpy(out, text_.data(), n);
   out[n] = 0;
-  if (truncated) *truncated = n != length_;
+  if (truncated)
+    *truncated = n != length_;
+  else if (truncate && n != length_)
+    displayEllipsis(out, capacity);
   return true;
 }
 bool Catalog::unsignedNumber(uint64_t& result) {
@@ -382,7 +508,7 @@ bool Catalog::identifier(char* out, size_t capacity, uint64_t* id) {
   if (id) *id = value;
   return true;
 }
-bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count) {
+bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count, bool displayOnly) {
   if (!expect('[')) return false;
   count = 0;
   space();
@@ -391,9 +517,16 @@ bool Catalog::strings(char* base, size_t stride, size_t capacity, uint8_t& count
     return true;
   }
   do {
-    if (count == capacity) return fail(CatalogError::Oversized);
-    if (!copy(base + count * stride, stride)) return false;
-    ++count;
+    if (count == capacity) {
+      if (!displayOnly) return fail(CatalogError::Oversized);
+      // Author names are presentation summaries, never identity/transfer proof.
+      // Consume and validate every omitted name without enlarging the row.
+      if (!string()) return false;
+      displayEllipsis(base + (capacity - 1) * stride, stride);
+    } else {
+      if (!copy(base + count * stride, stride, displayOnly)) return false;
+      ++count;
+    }
     space();
     if (peek() == ']') {
       take();
@@ -598,10 +731,10 @@ bool Catalog::row(CatalogRow& out) {
         ok = peek() == 'n' ? literal("null") : copy(out.title.data(), out.title.size(), true, &out.titleTruncated);
         break;
       case Authors:
-        ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount);
+        ok = strings(out.authors[0].data(), out.authors[0].size(), out.authors.size(), out.authorCount, true);
         break;
       case Series:
-        ok = peek() == 'n' ? literal("null") : copy(out.series.data(), out.series.size());
+        ok = peek() == 'n' ? literal("null") : copy(out.series.data(), out.series.size(), true);
         break;
       case Sequence:
         if (peek() == 'n')
@@ -687,7 +820,19 @@ bool Catalog::row(CatalogRow& out) {
   } while (true);
   rowStart_ = 0;
   if (!(seen & 2u) || (feed_ == CatalogFeed::Inventory && id <= lastId_)) return fail(CatalogError::Invalid);
+  const auto priorId = lastId_;
   lastId_ = id;
+  if (feed_ != CatalogFeed::Inventory) {
+    uint64_t clock = 0;
+    const bool valid = catalogClock(out.updated.data(), clock);
+    if (feed_ == CatalogFeed::Recent) {
+      if (!valid || clock > previousClock_ || (clock == previousClock_ && id <= priorId))
+        return fail(CatalogError::Invalid);
+      previousClock_ = clock;
+      overlapPassed_ |= clock < since_;
+    }
+    if (valid) updatedThrough_ = std::max(updatedThrough_, clock);
+  }
   if (++count_ > storage::Index::MaxBooks || ++pageRows_ > (feed_ == CatalogFeed::Inventory ? 200u : 100u))
     return fail(CatalogError::Oversized);
   return true;
@@ -725,7 +870,7 @@ bool Catalog::envelope(bool initial) {
         if (!boolean(more_)) return false;
         break;
       case Cursor:
-        if (!(peek() == 'n' ? literal("null") : copy(nextCursor_.data(), nextCursor_.size()))) return false;
+        if (!(peek() == 'n' ? literal("null") : copy(cursor_.data(), cursor_.size()))) return false;
         break;
       case Restart:
         if (!boolean(restart_)) return false;
@@ -867,66 +1012,82 @@ bool Catalog::dashboardTotals() {
 CatalogStep Catalog::next(CatalogRow& out) {
   if (error_ != CatalogError::None) return CatalogStep::Error;
   if (done_) return CatalogStep::End;
-  if (!array_ && !envelope(true)) return CatalogStep::Error;
-  if (array_) {
-    space();
-    if (peek() != ']') {
-      if (!first_ && !expect(',')) return CatalogStep::Error;
-      first_ = false;
-      if (!row(out)) return CatalogStep::Error;
-      return CatalogStep::Record;
-    }
-    take();
-    array_ = false;
-    space();
-    if (peek() == ',') {
-      take();
-      if (!envelope(false)) return CatalogStep::Error;
-    } else if (!expect('}'))
-      return CatalogStep::Error;
+  if (needPage_) {
+    needPage_ = false;
+    if (!openPage()) return CatalogStep::Error;
   }
+  if (!array_ && !envelope(true)) return CatalogStep::Error;
+  space();
+  if (peek() == ']') {
+    if (!finishPage()) return CatalogStep::Error;
+    return done_ ? CatalogStep::End : next(out);
+  }
+  if (!first_ && !expect(',')) return CatalogStep::Error;
+  first_ = false;
+  return row(out) ? CatalogStep::Record : CatalogStep::Error;
+}
+bool Catalog::publishCheckpoint() {
+  if (!saved_) return true;
+  saved_->rows = count_;
+  saved_->page = page_;
+  saved_->lastId = lastId_;
+  saved_->cursor = cursor_;
+  saved_->updatedThrough = updatedThrough_;
+  saved_->total = feed_ != CatalogFeed::Inventory ? uint32_t(expectedTotal_) : uint32_t(total_);
+  saved_->complete = done_;
+  if (save_ && !save_(saveContext_, *saved_)) return fail(CatalogError::Unavailable);
+  return true;
+}
+bool Catalog::finishPage() {
+  take();
+  array_ = false;
+  space();
+  if (peek() == ',') {
+    take();
+    if (!envelope(false)) return false;
+  } else if (!expect('}'))
+    return false;
   space();
   if (peek() >= 0) {
     fail(CatalogError::Invalid);
-    return CatalogStep::Error;
+    return false;
   }
-  if (error_ != CatalogError::None || !status(transport_.finish())) return CatalogStep::Error;
+  if (error_ != CatalogError::None || !status(transport_.finish())) return false;
   transport_.close();
   open_ = false;
   if (restart_) {
     fail(CatalogError::RestartRequired);
-    return CatalogStep::Error;
+    return false;
   }
-  if (feed_ == CatalogFeed::Metadata) {
+  if (feed_ != CatalogFeed::Inventory) {
     if (!(seen_ & 2) || !(seen_ & 32) || (page_ > 1 && total_ != expectedTotal_) || count_ > total_ ||
         pageRows_ != std::min(uint64_t(100), total_ - uint64_t(page_ - 1) * 100)) {
       fail(CatalogError::Invalid);
-      return CatalogStep::Error;
+      return false;
     }
     expectedTotal_ = total_;
-    if (count_ == total_) {
+    if (count_ == total_ || (feed_ == CatalogFeed::Recent && overlapPassed_)) {
       // Optional normalized summary: older servers can still sync books. Never
       // adopt a summary whose book total disagrees with this enumeration.
-      if (!dashboardTotals()) totals_ = {};
+      if (feed_ == CatalogFeed::Metadata && !dashboardTotals()) totals_ = {};
       done_ = true;
-      return CatalogStep::End;
+      return publishCheckpoint();
     }
     ++page_;
-    if (!openPage()) return CatalogStep::Error;
-    return next(out);
+    needPage_ = true;
+    return publishCheckpoint();
   }
-  if (!(seen_ & 2) || !(seen_ & 4) || (more_ && (!pageRows_ || !nextCursor_[0] || cursor_ == nextCursor_)) ||
-      (!more_ && nextCursor_[0])) {
+  if (!(seen_ & 2) || !(seen_ & 4) ||
+      (more_ && (!pageRows_ || !cursor_[0] || requestCursorHash_ == cursorHash(cursor_))) || (!more_ && cursor_[0])) {
     fail(CatalogError::Invalid);
-    return CatalogStep::Error;
+    return false;
   }
   if (!more_) {
     done_ = true;
-    return CatalogStep::End;
+    return publishCheckpoint();
   }
-  cursor_ = nextCursor_;
-  if (!openPage()) return CatalogStep::Error;
-  return next(out);  // Only after a nonempty page; at most one new page per row call.
+  needPage_ = true;
+  return publishCheckpoint();
 }
 }  // namespace booksync::server
 

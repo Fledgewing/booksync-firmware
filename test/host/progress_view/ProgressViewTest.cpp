@@ -88,3 +88,27 @@ TEST_F(ProgressViewTest, MissingProgressRetainsLocalAndFinishedIsIndependent) {
   EXPECT_FALSE(row.progressKnown);
   bindCompletionReader(nullptr);
 }
+
+TEST_F(ProgressViewTest, SmallOwnerHandlesMissingThenGrowingAndShrinkingRecords) {
+  static_assert(sizeof(ProgressView) < 2048, "Empty Home must not retain a maximum position payload");
+  view.apply(scope, source, "/book.epub", row, 100);
+  EXPECT_FALSE(row.progressKnown);
+  EXPECT_EQ(row.page, 90u);
+  save();
+  view.apply(scope, source, "/book.epub", row, 100);
+  EXPECT_TRUE(row.progressKnown);
+  EXPECT_EQ(row.progressPercent, 20);
+  const std::string large(storage::PositionStore::MaxRaw, 'x');
+  record.remote.raw = large;
+  record.remote.percentage = .7;
+  save();
+  view.apply(scope, source, "/book.epub", row, 100);
+  EXPECT_TRUE(row.progressKnown);
+  EXPECT_EQ(row.progressPercent, 70);
+  record.remote.raw = "small";
+  record.remote.percentage = .3;
+  save();
+  view.apply(scope, source, "/book.epub", row, 100);
+  EXPECT_TRUE(row.progressKnown);
+  EXPECT_EQ(row.progressPercent, 30);
+}

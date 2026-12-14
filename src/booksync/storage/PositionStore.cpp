@@ -256,9 +256,18 @@ bool PositionStore::validateFile(FsFile& file, void*) {
   WireValidator validator{file, static_cast<size_t>(size - Header), true, static_cast<uint8_t>(header[3] - '0')};
   return validator.record();
 }
+size_t PositionStore::workspaceSize() {
+  const auto selected = FilePublish::select(paths_, validateFile);
+  if (selected == PublishedFile::Missing || selected == PublishedFile::Unreadable) return 0;
+  auto file = Storage.open(selected == PublishedFile::Current ? paths_.current : paths_.backup, O_RDONLY);
+  if (!file) return 0;
+  const auto bytes = file.fileSize();
+  const bool closed = file.close();
+  return closed && bytes <= MaxBytes ? size_t(bytes) : 0;
+}
 PositionLoad PositionStore::load(ScopeView scope, const SourceIdentity& source, PositionRecord& out, char* scratch,
                                  size_t capacity) {
-  if (!scratch || capacity < MaxBytes) {
+  if (!scratch || !capacity) {
     LOG_ERR("BSP", "Position read workspace unavailable");
     return PositionLoad::Unreadable;
   }

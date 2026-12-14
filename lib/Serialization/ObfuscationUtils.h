@@ -46,6 +46,11 @@ std::string deobfuscateFromBase64(const char* encoded, size_t maxPlaintextLength
 // values and ordinary multiline credentials are never accepted by this API.
 std::string deobfuscateScopedTokenFromBase64(const char* encoded, size_t maxPlaintextLength, DecodeStatus* status);
 
+// Wi-Fi passwords are bounded octet strings. 0.11 (1010 writer, kept by Orbify
+// 0091) saved checksum-validated non-text bytes; the radio uses the C-string
+// prefix. CPV1 octets are accepted; legacy (unmarked) values still need text.
+std::string deobfuscateWifiPasswordFromBase64(const char* encoded, size_t maxPlaintextLength, DecodeStatus* status);
+
 // Self-test: verifies round-trip obfuscation with hardware key. Logs PASS/FAIL.
 void selfTest();
 

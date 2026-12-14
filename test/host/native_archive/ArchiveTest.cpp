@@ -2,6 +2,14 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <new>
+
+namespace {
+bool denyHistoryScratch = false;
+}
+void* operator new[](size_t bytes, const std::nothrow_t&) noexcept {
+  return denyHistoryScratch && bytes == 5504 ? nullptr : ::operator new[](bytes);
+}
 
 #include "booksync/services/NativeHistory.h"
 #include "booksync/storage/NativeArchive.h"
@@ -25,6 +33,38 @@ struct ArchiveTest : testing::Test {
   }
 };
 }  // namespace
+TEST_F(ArchiveTest, EmptyHistoryNeedsNoRowScratchAndFailedAdmissionCanRetry) {
+  static_assert(sizeof(booksync::NativeHistory) < 1024);
+  booksync::NativeHistory history;
+  denyHistoryScratch = true;
+  const bool emptyStarted = history.start();
+  denyHistoryScratch = false;
+  ASSERT_TRUE(emptyStarted);
+  booksync::ReadingVisit visit;
+  auto source = history.source();
+  EXPECT_EQ(source.next(source.context, visit), booksync::HistoryStep::End);
+  LifecycleJournal live(
+      {"/.booksync/reader.journal", "/.booksync/reader.journal.tmp", "/.booksync/reader.journal.bak"});
+  ASSERT_EQ(live.recover(), JournalResult::Ok);
+  booksync::reader::Capture capture(live);
+  ASSERT_EQ(capture.open("/retained.epub", 1), JournalResult::Ok);
+  booksync::reader::Sample sample;
+  sample.page = 3;
+  ASSERT_EQ(capture.update(sample, true), JournalResult::Ok);
+  const auto bytes = card.files;
+  denyHistoryScratch = true;
+  const bool admitted = history.start();
+  denyHistoryScratch = false;
+  EXPECT_FALSE(admitted);
+  EXPECT_EQ(card.files, bytes);
+  ASSERT_TRUE(history.start());
+  ASSERT_EQ(source.next(source.context, visit), booksync::HistoryStep::Record);
+  EXPECT_EQ(visit.path, "/retained.epub");
+  EXPECT_EQ(visit.sample.page, 3u);
+  EXPECT_EQ(source.next(source.context, visit), booksync::HistoryStep::End);
+  EXPECT_TRUE(visit.path.empty());  // No view into the retired allocation.
+  EXPECT_EQ(card.files, bytes);
+}
 TEST_F(ArchiveTest, ArchivesGenerationsAndKeepsMonotonicSourceIds) {
   const auto a = add("first");
   ASSERT_EQ(archive.preserve(producer, scratch.data(), scratch.size()), JournalResult::Ok);

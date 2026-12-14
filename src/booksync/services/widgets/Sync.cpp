@@ -24,8 +24,7 @@ void projectSyncWidget(SyncInput input, TimeProjection options, SyncWidget& out)
     out.issue = SyncIssue::SignInRequired;
     return;
   }
-  if (connected && (input.issue == SyncIssue::Unreachable || input.issue == SyncIssue::ServerBusy ||
-                    input.issue == SyncIssue::ConnectingTunnel)) {
+  if (connected && (syncRetryAvailable(input.issue) || input.issue == SyncIssue::ConnectingTunnel)) {
     out.status.state = TimeCardState::Empty;
     out.issue = input.issue;
     out.canSync = input.issue != SyncIssue::ConnectingTunnel;

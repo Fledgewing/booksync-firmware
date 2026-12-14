@@ -557,11 +557,29 @@ TEST_F(PhaseHttpTest, CompleteEmptyMatchLookupIsAbsentWithoutInventingABinding) 
     EXPECT_EQ(reply.result, MatchResult::Ok);
     EXPECT_EQ(reply.count, 0u);
     EXPECT_TRUE(wire.matchAbsent());
+    EXPECT_TRUE(reply.absent);
   });
   http.complete = false;
   token([&](const SyncWriterToken& t) {
-    EXPECT_EQ(wire.check(t, {Hash}, true).result, MatchResult::Uncertain);
+    const auto reply = wire.check(t, {Hash}, true);
+    EXPECT_EQ(reply.result, MatchResult::Uncertain);
     EXPECT_FALSE(wire.matchAbsent());
+    EXPECT_FALSE(reply.absent);
+  });
+}
+TEST_F(PhaseHttpTest, ExplicitUnmatchedHashIsTypedAbsenceButHttpFailureIsNot) {
+  http.response = std::string("{\"matches\":[],\"unmatched\":[\"") + std::string(Hash) + "\"]}";
+  token([&](const SyncWriterToken& t) {
+    const auto reply = wire.check(t, {Hash}, false);
+    EXPECT_EQ(reply.result, MatchResult::Unavailable);
+    EXPECT_EQ(reply.count, 0u);
+    EXPECT_TRUE(reply.absent);
+  });
+  http.status = 503;
+  token([&](const SyncWriterToken& t) {
+    const auto reply = wire.check(t, {Hash}, true);
+    EXPECT_EQ(reply.result, MatchResult::Uncertain);
+    EXPECT_FALSE(reply.absent);
   });
 }
 TEST_F(PhaseHttpTest, WrongUnmatchedHashAndMissingMatchArrayCannotProveAbsence) {

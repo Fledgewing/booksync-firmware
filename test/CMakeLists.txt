@@ -25,10 +25,13 @@ FetchContent_MakeAvailable(googletest)
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 add_library(crosspoint_test_common INTERFACE)
+find_package(OpenSSL REQUIRED)
+target_link_libraries(crosspoint_test_common INTERFACE OpenSSL::Crypto)
 target_include_directories(crosspoint_test_common INTERFACE
   ${REPO_ROOT}
   ${REPO_ROOT}/lib
   ${REPO_ROOT}/lib/MemoryBudget
+  ${REPO_ROOT}/lib/Memory
 )
 target_compile_options(crosspoint_test_common INTERFACE
   -Wall
@@ -42,6 +45,8 @@ include(GoogleTest)
 add_subdirectory(streaming_json_parser)
 add_subdirectory(release_json_parser)
 add_subdirectory(differential_rounding)
+add_subdirectory(switch_clock)
+add_subdirectory(home_unwind)
 add_subdirectory(hyphenation_eval)
 add_subdirectory(utf8_compose)
 add_subdirectory(unique_codepoint_set)
@@ -221,6 +226,12 @@ add_test(NAME BookmarkListMemoryRegression
 add_subdirectory(bookmark_store)
 add_test(NAME UpstreamPortRegressions
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_upstream_ports.py)
+add_test(NAME ListTimingBudget
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_list_timing.py)
+add_test(NAME ListRouteTimingBudget
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/tools/test/test_emu012_routes_timing.py)
+add_test(NAME ScalableAssetCompression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_scalable_asset_compression.py)
 add_test(NAME SharedBuiltinFontTables
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_shared_builtin_font_tables.py)
 add_subdirectory(gif_support)
@@ -255,8 +266,11 @@ add_test(NAME EegoPanelIdleRegression
 add_subdirectory(host/reader_baseline)
 
 add_subdirectory(host/file_publish)
+add_subdirectory(host/segment_slots)
 add_test(NAME NativeWritersRetired
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/test_native_writers_retired.py)
+add_test(NAME BookSyncClockAfterWifi
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/host/test_clock_after_wifi.py)
 
 add_subdirectory(host/lifecycle_journal)
 add_subdirectory(host/tailnet)
@@ -410,3 +424,11 @@ add_test(NAME SleepArtCaptions
 include(ProgressSupport.cmake)
 
 add_subdirectory(host/device_gestures)
+
+add_subdirectory(host/gzip)
+
+add_test(NAME SimulatorRendererFallback
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_simulator_renderer.py)
+
+add_test(NAME ReaderRefreshStorageRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_reader_refresh_storage.py ${REPO_ROOT})

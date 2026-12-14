@@ -1659,7 +1659,7 @@ void setup() {
   // Convert the RTC's UTC calendar without depending on the display timezone.
   uint16_t rtcYear;
   uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;
-  if (halClock.getReadingDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
+  if (halClock.readRtcDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
     int year = rtcYear - (rtcMonth <= 2);
     const int era = year / 400;
     const unsigned yoe = year - era * 400;
@@ -1764,6 +1764,7 @@ void setup() {
       activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
     return;
   }
+  booksync::prepareLibraryRefreshBoot(rebootedFromPanic);
   if (!booksync::reader::recoverCompletion()) LOG_ERR("MAIN", "Completion recovery remains pending");
   booksync::prepareDustCaptureBoot();
   booksync::prepareUpgradeDetection();
@@ -1957,6 +1958,8 @@ void setup() {
     activityManager.replaceActivity(
         std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
 #endif
+  } else if (booksync::libraryRefreshBootPending()) {
+    activityManager.goHome();
   } else if (rebootedFromPanic) {
     // Preserve the saved reader target but avoid automatically repeating a crash.
     // Reports are user-opened from Home Settings; no crash overlay interrupts reading.
@@ -2251,8 +2254,10 @@ void loop() {
   // Check for any user activity (button press or release) or active background work
   static unsigned long lastActivityTime = millis();
   const bool transitionWasAborted = storageTransitionAborted.exchange(false, std::memory_order_relaxed);
-  if (userInputReceived || activityManager.preventAutoSleep() || transitionWasAborted || sleepAttemptEnded ||
-      usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
+  // A refresh can run behind Home and its final publication outlives the
+  // network task. Keep that owner awake until it has joined and settled.
+  if (userInputReceived || activityManager.preventAutoSleep() || booksync::librarySyncBusy() || transitionWasAborted ||
+      sleepAttemptEnded || usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     sleepAttemptEnded = false;
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
@@ -2491,6 +2496,16 @@ void loop() {
 #endif
 
   const unsigned long loopDuration = millis() - loopStartTime;
+#ifdef SIMULATOR
+  // A large boot maximum must not hide later foreground reader stalls.
+  static bool readerLoopMonitorActive = false;
+  const bool readerLoopActive = activityManager.isReaderActivity();
+  if (readerLoopActive && !readerLoopMonitorActive) LOG_DBG("LOOP", "Reader loop monitor armed");
+  readerLoopMonitorActive = readerLoopActive;
+  if (readerLoopActive && loopDuration > 50) {
+    LOG_DBG("LOOP", "Reader loop duration: %lu ms (activity: %lu ms)", loopDuration, activityDuration);
+  }
+#endif
   if (loopDuration > maxLoopDuration) {
     maxLoopDuration = loopDuration;
     if (maxLoopDuration > 50) {

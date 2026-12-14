@@ -34,6 +34,7 @@ struct LiveAdapter::Cursor final : CatalogTransport {
   int read(char* out, size_t count) override { return http.read(out, count); }
   int finish() override { return http.finish(); }
   void close() override { http.close(); }
+  bool canceled() const override { return http.canceled(); }
 };
 LiveAdapter::LiveAdapter(HttpPort& http, SyncRunner runner, CopyFactory copies, StatusFactory status)
     : statusFactory_(status), copyFactory_(copies), http_(http), runner_(runner) {}
@@ -53,7 +54,7 @@ AuthReply LiveAdapter::stage(LoginKind kind, std::string_view origin, std::strin
   // <=3 KiB per present connector, at most ten. Credentials must survive boot
   // restore's erased buffers; stack cannot own them and absent slots cost only a
   // pointer. No allocation per request, catalog row or retry.
-  candidate_ = makeUniqueNoThrow<HttpLogin>();
+  candidate_.init();
   if (!candidate_) {
     LOG_ERR("BSA", "Cannot retain private connector (%u bytes)", unsigned(sizeof(HttpLogin)));
     return {};
@@ -72,7 +73,7 @@ void LiveAdapter::finishAuth(bool accept) {
   if (candidate_ && accept) {
     for (auto& login : logins_) {
       if (!login) {
-        login = std::move(candidate_);
+        login.swap(candidate_);
         break;
       }
     }
@@ -136,7 +137,7 @@ bool LiveAdapter::selectSyncSession(uint32_t owner) {
         // <=5 KiB parser/cursor workspace, too large for the 6 KiB worker stack.
         // Allocate once per worker session, reuse for all pages, release before
         // returning network ownership so reading retains no parser workspace.
-        cursor_ = makeUniqueNoThrow<Cursor>(http_);
+        cursor_.init(http_);
         if (!cursor_) {
           LOG_ERR("BSC", "Cannot allocate catalog cursor (%u bytes)", unsigned(sizeof(Cursor)));
           return false;
@@ -207,13 +208,14 @@ SyncWorkResult LiveAdapter::synchronize(Account& account, const SyncWorkRequest&
   if (rejected) http_.rejectAuthentication();
   const auto result = runner_(*this, account, http_, *selected_, request, publication);
   const auto stopped = http_.stopped();
+  const bool memoryFailure = http_.resourceFailure();
   if ((stopped == 401 || stopped == 403) && !rejected && !rejection->reject())
     LOG_ERR("BSA", "Authentication rejected; durable rejection not confirmed");
   endSyncSession();
   if (stopped <= 0 && !request.permitted()) return SyncWorkResult::Unavailable;
   return stopped == 401 || stopped == 403    ? SyncWorkResult::SignInRequired
          : stopped == 429                    ? SyncWorkResult::RateLimited
-         : stopped == SyncHttp::LocalFailure ? SyncWorkResult::Unavailable
+         : stopped == SyncHttp::LocalFailure ? (memoryFailure ? SyncWorkResult::Memory : SyncWorkResult::Unavailable)
          : stopped < 0                       ? SyncWorkResult::Unreachable
          : stopped >= 500 && stopped <= 599  ? SyncWorkResult::ServerBusy
                                              : result;
@@ -224,8 +226,21 @@ void LiveAdapter::endSyncSession() {
   http_.release();
   selected_ = nullptr;
 }
-bool LiveAdapter::startCatalog(std::string_view device) {
+bool LiveAdapter::resumeCatalog(std::string_view device, CatalogFeed feed, CatalogCheckpoint& cp,
+                                bool (*save)(void*, const CatalogCheckpoint&), void* context) {
+  return selected_ && cursor_ && cursor_->catalog.resume({device, "original", feed}, cp, save, context);
+}
+void LiveAdapter::refreshCatalogAchievements() {
   if (selected_ && cursor_ && selected_->awardsWanted) refreshAchievementSummary();
+}
+bool LiveAdapter::readCatalogClock(uint64_t& milliseconds) {
+  return selected_ && cursor_ && cursor_->catalog.readClock(milliseconds);
+}
+bool LiveAdapter::startCatalogFeed(CatalogRequest request) {
+  return selected_ && cursor_ && cursor_->catalog.start(request);
+}
+bool LiveAdapter::startCatalog(std::string_view device) {
+  refreshCatalogAchievements();
   return selected_ && cursor_ && cursor_->catalog.start({device, "original", CatalogFeed::Inventory});
 }
 bool LiveAdapter::startMetadata(std::string_view device) {

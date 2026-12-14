@@ -1,0 +1,32 @@
+{
+  "tour-home": [
+    "Home",
+    "Library",
+    "Settings",
+    "Continue Reading|Also reading|Reading streak"
+  ],
+  "settings": [
+    "Home widgets",
+    "Reminders",
+    "Device settings",
+    "Full refresh",
+    "Saved changes",
+    "Storage"
+  ],
+  "device-settings": [
+    "Screen and display",
+    "Button shortcuts"
+  ],
+  "library": [
+    "Library",
+    "Authors",
+    "Series",
+    "On card"
+  ],
+  "book-detail": [
+    "Details|Read now|Download"
+  ],
+  "refresh-progress": [
+    "Refreshing|Preparing|Step|working memory"
+  ]
+}

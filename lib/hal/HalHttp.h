@@ -10,6 +10,8 @@
 #include <string>
 #include <string_view>
 
+#include "HalHttpEncoding.h"
+
 struct HalHttpHeader {
   std::string_view name, value;
 };
@@ -19,6 +21,9 @@ struct HalHttpOptions {
   bool (*progress)(void*, size_t bytes) = nullptr;
   bool captureEvidence = false;
   uint16_t timeoutMs = 15000;
+  uint16_t bodyIdleMs = 0;       // Zero inherits connection/header timeout.
+  bool captureEncoding = false;  // Retain only a fixed encoding enum.
+  bool reuse = false;            // Caller retains immutable trust/ownership until close().
 };
 struct HalHttpUpload {
   size_t size = 0;
@@ -57,6 +62,9 @@ class HalHttp final {
     if (!http_->begin(url)) return 0;
     http_->setCACert(roots);
     http_->setTimeout(15000);
+#if defined(FREEINK_NET_BODY_IDLE_TIMEOUT) && FREEINK_NET_BODY_IDLE_TIMEOUT
+    http_->setBodyIdleTimeout(0);
+#endif
     http_->setFollowRedirects(0);
     http_->setReuse(false);
     http_->setUserAgent("BookSync");
@@ -76,6 +84,7 @@ class HalHttp final {
     http_->begin("");
     return complete ? status : 0;
   }
+  HalHttpEncoding encoding() const { return encoding_; }
   bool resourceFailure() const { return resourceFailure_; }
   bool requestStarted() const { return requestStarted_; }
   int responseStatus() const { return responseStatus_; }
@@ -88,17 +97,43 @@ class HalHttp final {
     return bytes;
   }
   int finish() const { return complete_ && body_ && read_ == size_ ? status_ : 0; }
-  void close() {
-    body_.close();
+  // Keep only an entirely consumed, successful response. Explicit close/reset
+  // always tears down TLS before its borrowed trust owner can be released.
+  bool closeResponse() {
+    if (reusable_ && !complete_ && !body_) return true;
+    const bool keep =
+        reusable_ && complete_ && status_ >= 200 && status_ < 300 && read_ == size_ && permitted_ && permitted_();
+    const bool closed = body_.close();
+    if (!closed) LOG_ERR("HTTP", "Response cursor close failed");
+    if (!keep || !closed) {
+      close();
+      return false;
+    }
+    http_->begin("");  // Clear copied private request headers, retain clean socket.
+    complete_ = false;
+    status_ = 0;
+    read_ = size_ = 0;
+    permitted_ = nullptr;
+    return true;
+  }
+  void disconnect() {
+    reusable_ = false;
+    retainedRoots_ = nullptr;
+    retainedPermit_ = nullptr;
     if (http_) {
       http_->end();
       http_->begin("");
     }
+  }
+  void close() {
+    disconnect();
+    body_.close();
     complete_ = false;
     status_ = 0;
     read_ = size_ = 0;
     permitted_ = nullptr;
     responseStatus_ = 0;
+    encoding_ = HalHttpEncoding::Identity;
     htmlResponse_ = hostnameMismatch_ = false;
   }
   void reset() {
@@ -111,7 +146,11 @@ class HalHttp final {
   FsFile body_;
   Permitted permitted_ = nullptr;
   int status_ = 0, responseStatus_ = 0;
+  HalHttpEncoding encoding_ = HalHttpEncoding::Identity;
   bool htmlResponse_ = false, hostnameMismatch_ = false;
+  const char* retainedRoots_ = nullptr;
+  Permitted retainedPermit_ = nullptr;
+  bool reusable_ = false;
   bool complete_ = false, requestStarted_ = false, resourceFailure_ = false;
   size_t read_ = 0, size_ = 0;
 };

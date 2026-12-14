@@ -21,10 +21,10 @@ Rect choiceTargets[4];
 class ServiceChoiceActivity final : public Activity {
   ServiceChoice choice;
   Library& library;
-  kit::Frame presentation() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame presentation() const { return kit::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   int titleTop() const {
     const auto f = presentation();
-    return f.content().y + f.unit(26);
+    return f.content().y;
   }
   int bodyTop() const {
     const auto f = presentation();
@@ -117,7 +117,6 @@ class ServiceChoiceActivity final : public Activity {
     const auto f = presentation();
     const auto c = f.content();
     kit::header(renderer, f, tr(STR_ACCOUNT_SETUP_CONTEXT));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, tr(STR_ACCOUNT_READY));
     kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(100)}, tr(STR_ACCOUNT_CHOOSE_SERVICE),
                    kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(80)}, tr(STR_ACCOUNT_SETUP_LATER));

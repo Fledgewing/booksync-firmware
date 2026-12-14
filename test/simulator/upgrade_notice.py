@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[2]
 profile = sys.argv[1]
 assert profile in ('x4-pro-simulator', 'x4-classic-simulator', 'simulator-X3')
 for choice in ('now', 'later', 'back'):
-    out = root / 'reports' / profile / 'upgrade-notice' / choice
+    out = Path(os.environ.get('BOOKSYNC_TEST_OUTPUT', str(root / 'reports'))) / profile / 'upgrade-notice' / choice
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='booksync-notice-') as directory:
         sd = Path(directory) / 'fs_'

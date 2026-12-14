@@ -95,7 +95,15 @@ bool CrossPointState::loadFromFile() {
     JsonDocument doc;
     if (PersistableStoreBase::readDocFromFile(STATE_FILE_JSON, doc)) {
       std::lock_guard<std::mutex> stateLock(_mutex);
-      return fromJson(doc.as<JsonVariantConst>());
+      if (!fromJson(doc.as<JsonVariantConst>())) return false;
+      // Remember the verified disk document, not the normalized in-memory state.
+      // Unchanged reader entry then avoids a synchronous durability write;
+      // migrations and normalization still differ and are saved normally.
+      StateCrcWriter checksum;
+      serializeJson(doc, checksum);
+      lastSavedCrc = checksum.crc;
+      lastSavedCrcValid = true;
+      return true;
     }
     if (hasStoreFile(STATE_FILE_JSON)) return false;
   }

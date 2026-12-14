@@ -56,7 +56,7 @@ inline bool pressControl(unsigned index) {
     static bool holding = false;
     static unsigned long started = 0;
 #if CROSSINK_APP_CAP_TOUCH
-    const auto back = BookSyncPresentation::frame(renderer, true, false).back();
+    const auto back = BookSyncPresentation::settingsFrame(renderer, true, false).back();
 #endif
     if (!holding) {
 #if CROSSINK_APP_CAP_TOUCH
@@ -179,7 +179,8 @@ inline bool tick() {
         int x = 0, y = 0;
         require(settingsSecurityControlCenter(0, x, y), "recovery retains Back");
         require(!settingsSecurityControlCenter(1, x, y), "physical recovery text has no action target");
-        const auto frame = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+        const auto frame =
+            BookSyncPresentation::settingsFrame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
 #if CROSSINK_APP_CAP_SETTINGS_CODE_USB_RECOVERY
         const auto* body = tr(STR_C4_PIN_RECOVERY_USB_BODY);
         require(std::strstr(body, "On this reader you can also use USB drive mode."), "Pro USB recovery note");

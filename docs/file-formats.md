@@ -3535,3 +3535,153 @@ locally without repeating a known successful write. No checkpoint is produced
 for uncertain transport outcomes. Authoritative F20 PositionStore records retain
 their existing format. The private position Lua file is an atomic derived cache,
 not an independent source of consent authority.
+### Resumable catalog publication (BCP5 / BSI3 / BCS1)
+
+Catalog row streams use BCP5 and catalog indexes use BSI3/BSD3. Field widths and
+row checksums are retained; the committed index count bounds the logical end.
+These versions permit an uncommitted physical tail after a resumed checkpoint.
+Older BCP2–4 / BSI2 streams still require their original exact length.
+
+A BCS1 checkpoint is a fixed 1,408-byte checksummed record alongside each scoped
+projection. It stores the exact scope, generation, durable row count, next page,
+numeric alias, total, completion bit and bounded opaque cursor. Both data streams
+are synced before the checkpoint's atomic publication. Resume verifies the prefix
+and overwrites only the unpublished slot from that boundary. The complete index
+remains the only public generation pointer. Completed checkpoints are retired only
+after both inventory and metadata publication complete.
+
+BRC2 is a separate 32-byte physical recovery record. It records one spent/pending
+warm restart, worker/decode guards and stage/active quarantine. Its bypass is read
+before index or checkpoint decoding. A separate physical block marker keeps a torn
+repair fail-closed. Start over retires quarantined pointers before clearing bypass;
+valid same-owner stages remain resumable. Native books and reading journals are
+never deleted by this recovery protocol.
+
+BRC2 also records the exact projection namespace before decode. A different account cannot clear an active-generation quarantine by repairing its own unrelated catalog.
+
+### Compact catalog generations (BCP6 / BSI4 / BSD4 / BCS2)
+
+BCP6 catalog metadata retains the exact scope header and totals, and selects one
+of two append-only payload packs. BSI4/BSD4 generation maps contain 32-byte checked
+references: pack offset (high bit selects the pack), numeric alias, catalog and
+index checksums, encoded length, and reference checksum. Payloads encode bounded
+length-prefixed strings and only populated author/format/file entries, with
+independent index and catalog checksums. Unchanged rows reuse an existing checked
+payload after byte comparison; a new generation writes only its small reference
+map plus changed payloads. The old manifest remains authoritative until commit.
+BCS2 additionally persists the durable pack end and selected pack for page resume.
+Durable pack ends are padded to a 512-byte sector boundary before checkpoint or
+commit, so subsequent appends do not rewrite a sector containing published data.
+A pack above 32 MiB is compacted into the other pack while the published pack is
+kept intact. At most one bounded generation is appended past that threshold.
+BCP2–5 and BSI2–3 remain readable; an interrupted BCS1 generation completes with
+its original fixed-width writer before its next refresh migrates to BCP6.
+
+### Delta catalog watermark (BCP7 / BSI5 / BSD5 / BCS2)
+
+BCP7 retains the BCP6 scope and pack-selection header. Its catalog trailer adds
+an eight-byte little-endian server UTC millisecond watermark before the known
+flags and checksum (44 bytes total). Rows, derived memberships, tombstones by
+omission, counts and watermark share the BSI5 commit pointer. BCP2–6 remain
+readable; an absent watermark requires a complete baseline before a delta.
+BCS2 checkpoints use bytes 1344–1351 for the full enumeration's start watermark;
+old zero-filled checkpoints remain valid and cannot invent a delta boundary.
+A resumed old-generation trailer retains its original format.
+
+Delta reference rewrites keep the existing pack append-only even above 32 MiB;
+manual Full refresh retains the existing pack compaction path. No old payload
+is reclaimed or overwritten while named by the published generation. Interruption
+before pointer publication leaves the previous watermark and record set selected.
+
+BSI5/BSD5 retain the compact headers with reference width 96. Each reference
+contains offset/u64 (0), alias/u64 (8), catalog FNV/u32 (16), index FNV/u32 (20),
+encoded payload length/u32 (24), inventory SHA-256 (28), metadata SHA-256 (60),
+and FNV/u32 of bytes 0–91 (92). The digests cover the canonical row encoding
+with separate versioned domains: inventory contains the manifest fields; metadata
+contains list-row fields with file hints omitted. Digests are comparison summaries,
+never identity or publication authority. Payload checksums remain checked when
+a payload is read. BSI4/BSD4 remain readable and resumable; one complete baseline
+creates fingerprints before the first fast delta. Worker-only fallible 512-byte
+transfer buffers coalesce reference I/O and retire on generation transitions.
+
+BRC2 flag bit 7 (`Full`) preserves explicit Full refresh intent across warm restart. Completion and cancellation clear it; quick requests never set it. All existing recovery bits retain their meanings.
+
+
+### Disposable primary browse directories (BSG2 / BSM1)
+
+`/.booksync/browse-<projection-namespace>-A` and `-S` are derived primary-author
+and primary-series directories. They do not change BCP/BSI publication layouts.
+Their 80-byte little-endian BSG2 header contains magic (0), generation u32 (4),
+account epoch u32 (8), owner u64 (12), capture u64 (20), source books u32 (28),
+group count u32 (32), QueryGroup u8 (36), zero reserved bytes (37–43), metadata
+signature[32] (44), and FNV-1a u32 over bytes 0–75 (76). BSG1 is rebuilt.
+
+Each 176-byte record contains terminated label[96] (0), series key[64] (96),
+preview source ordinal u32 (160), book count u32 (164), flags u8 (168: missing=1,
+merge-run-end=2), zero reserved bytes (169–171), and FNV-1a u32 over bytes 0–171
+(172). Ordinals and counts are checked against the current source catalog.
+Labels retain the existing case-folded byte ordering, distinct case variants and
+series identities, with byte-preserving Unicode labels.
+
+A nonzero metadata signature proves unchanged ordered aliases and metadata across
+a no-op generation; the reader hydrates current-provenance book keys. Otherwise
+all provenance fields must match exactly. The signature chains SHA-256 over the
+16 ASCII bytes `BSGI metadata v1`, previous digest[32] (initially zeros), alias
+u64 little endian, and each checked reference's metadata SHA-256[32], in ordinal
+order. An unknown legacy fingerprint disables this reuse proof. Inventory-only
+changes do not change group membership; visible rows still use current metadata.
+
+`browse-<namespace>.signature` is an optional 68-byte BSM1 sidecar: magic (0),
+generation u32 (4), epoch u32 (8), owner u64 (12), capture u64 (20), source count
+u32 (28), signature[32] (32), FNV-1a u32 over bytes 0–63 (64). It must match the
+selected index exactly. Ordinary writers compute it while appending references;
+older or resumed generations can reconstruct it from checked references. It is
+derived comparison evidence, never a catalog publication or authorization pointer.
+
+S3 recovery can bulk-read checked references and stream immutable pack metadata
+through a 32 KiB PSRAM window, sorting compact 100/164-byte seeds in transient
+PSRAM. The 12,000-book admission limit and a free/largest-block check retain
+headroom; larger/low-memory cases use bounded sorted runs and external merge
+scratch files with suffixes run-a–run-f (distinct from A/S on FAT). A complete `.tmp` file is synced
+and closed before replacement. Interrupted replacement can discard only derived
+data; source catalog publication is independent and recovery repairs the cache.
+Scratch files are cleaned after preparation. Matching headers/signatures allow
+constant-size recovery checks and page reads proportional to visible records.
+Constrained X3 native On-card browsing uses its existing device index and does
+not prepare the remote author/series directories.
+
+
+### Disposable saved-query directory (BQD1)
+
+PSRAM readers may store `/.booksync/query-<namespace>.dir` to avoid decoding every
+saved metadata record after each Home entry. This is a disposable query accelerator,
+not catalog authority. A missing, stale, malformed or truncated directory rebuilds
+from the checked projection. No transfer inventory or account credentials appear
+in it. A `.tmp` sibling is replaced only after the completed cache is synced.
+
+The little-endian 80-byte header contains magic `BQD1`, version 2 (u32 at 4),
+book count (u32 at 8), row width 56 (u32 at 12), used string bytes (u32 at 16),
+namespace (u64 at 20), source-binding fingerprint (u64 at 28),
+body fingerprint (u64 at 36), reserved zeros, and header fingerprint (u64 at 72).
+Fingerprints use FNV-1a 64 for accidental corruption and cache identity, not
+security. Source binding covers namespace, generation, account epoch, native capture,
+book count and the projection's checked canonical metadata signature. Sources
+without that signature retain the full ordered-reference proof. Every hydrated
+visible row still passes the original reference and payload checksum checks.
+Version 1 used full ordered references for every source; it rebuilds normally.
+
+The body holds count 56-byte rows followed by a NUL-terminated string pool.
+Each row contains five u32 offsets (title, primary series, primary series key,
+added, last opened), eight u32 author offsets, then four bytes: author count,
+reading-state enum, title-truncated boolean and local-path candidate boolean.
+Offsets, string bounds, enums and boolean encodings are validated in bounded
+slices before publication. Native status/file existence is still checked live.
+The directory never grants unsupported scope, search or series capabilities.
+
+Preparation closes every file handle between UI turns. Reference proof, metadata
+construction, restore, validation and optional persistence all run in bounded
+slices. Readiness is published after the optional cache writer closes, so a Home
+replacement cannot discard the only prepared copy. A cold scan also counts
+verified local paths from its already checked index records; a warm restore keeps
+live device checks. Legacy sources without compact fingerprinted references retain
+the existing query implementation. Failed allocation also retains that path.

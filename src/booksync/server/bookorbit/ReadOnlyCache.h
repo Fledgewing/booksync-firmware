@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <memory>
+
 #include "LifecycleProgress.h"
 #include "LifecycleState.h"
 #include "booksync/storage/SourcePaths.h"
@@ -13,6 +15,7 @@ class ReadOnlyCache {
     run_ = run;
   }
   void workspace(char* bytes, size_t size) {
+    borrowed_ = true;
     scratch_ = bytes;
     capacity_ = size;
   }
@@ -23,9 +26,13 @@ class ReadOnlyCache {
   storage::ScopeView scope_{};
   std::array<uint8_t, 16> run_{};
   storage::SourcePaths paths_;
-  std::array<char, 2048> bytes_{};
-  char* scratch_ = bytes_.data();
-  size_t capacity_ = bytes_.size();
+  // Production phases supply an existing bounded buffer. Standalone memo
+  // users allocate the 2 KiB default only on first use, not throughout catalog.
+  std::unique_ptr<char[]> owned_;
+  char* scratch_ = nullptr;
+  size_t capacity_ = 0;
+  bool borrowed_ = false;
+  bool prepare();
 };
 class MemoProgress final : public ProgressTransport {
  public:

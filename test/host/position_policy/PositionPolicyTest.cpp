@@ -3,6 +3,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <vector>
 
 #include "booksync/services/PositionPolicy.h"
 using namespace booksync;
@@ -481,4 +482,32 @@ TEST_F(PositionStateTest, EqualNonresetObservationEndsTheOldResetDecline) {
   ASSERT_EQ(sync.observe(record.scope, source, reset), PositionResult::Saved);
   ASSERT_EQ(sync.evaluate(record.token, i, "open", d, a), PositionResult::Saved);
   EXPECT_EQ(d.action, PositionAction::Follow);
+}
+
+TEST_F(PositionStateTest, ExactValidatedSizeReplacesMaximumWorkspaceRequirement) {
+  record.remote = remote();
+  ASSERT_TRUE(store.save(record));
+  const auto bytes = store.workspaceSize();
+  ASSERT_GT(bytes, 0u);
+  ASSERT_LT(bytes, PositionStore::MaxBytes);
+  std::vector<char> exact(bytes);
+  PositionRecord decoded;
+  ASSERT_EQ(store.load(record.scope, source, decoded, exact.data(), exact.size()), PositionLoad::Ready);
+  EXPECT_EQ(decoded.remote.raw, record.remote.raw);
+  decoded.token = 91;
+  EXPECT_EQ(store.load(record.scope, source, decoded, exact.data(), exact.size() - 1), PositionLoad::Unreadable);
+  EXPECT_EQ(decoded.token, 91u);
+  card.files["/place.bak"] = card.files["/place"];
+  card.files.erase("/place");
+  EXPECT_EQ(store.workspaceSize(), bytes);
+  EXPECT_EQ(store.load(record.scope, source, decoded, exact.data(), exact.size()), PositionLoad::Ready);
+}
+TEST_F(PositionStateTest, MissingOrUnreadableDataCannotRequestWorkspace) {
+  EXPECT_EQ(store.workspaceSize(), 0u);
+  record.remote = remote();
+  ASSERT_TRUE(store.save(record));
+  card.files["/place"][0] = 'X';
+  const auto before = card.files;
+  EXPECT_EQ(store.workspaceSize(), 0u);
+  EXPECT_EQ(card.files, before);
 }

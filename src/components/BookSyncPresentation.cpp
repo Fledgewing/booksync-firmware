@@ -96,6 +96,9 @@ unsigned prefix(const GfxRenderer& r, int id, const char* label, char (&out)[128
 }  // namespace
 #ifdef SIMULATOR
 void setGeometrySink(GeometrySink sink) { geometrySink = sink; }
+void auditText(Rect bounds, const char* label) {
+  if (geometrySink && label && *label) geometrySink(bounds, label, true);
+}
 #endif
 EpdFontFamily::Style weight(Type type) {
   return type == Type::Body || type == Type::Value || type == Type::Caption || type == Type::CoverCaption ||
@@ -103,14 +106,13 @@ EpdFontFamily::Style weight(Type type) {
              ? EpdFontFamily::REGULAR
              : EpdFontFamily::BOLD;
 }
-Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(74)}; }
+Rect Frame::header() const { return Rect{area.x, area.y, area.width, unit(kHeaderPixels)}; }
 Rect Frame::back() const {
-  return Rect{area.x + unit(12), std::max(area.y + unit(7), int(safeTop)), unit(92),
+  return Rect{area.x + unit(12), std::max(area.y + unit(5), int(safeTop)), unit(92),
               booksync::DeviceMetrics::target(textDevice)};
 }
 Rect Frame::backLink() const {
-  return Rect{area.x + unit(12), area.y + unit(3), booksync::DeviceMetrics::target(textDevice),
-              booksync::DeviceMetrics::target(textDevice)};
+  return Rect{area.x + unit(12), area.y + unit(3), unit(kBackLinkPixels), booksync::DeviceMetrics::target(textDevice)};
 }
 Rect Frame::icon() const {
   const int size = booksync::DeviceMetrics::target(textDevice);
@@ -118,13 +120,13 @@ Rect Frame::icon() const {
 }
 
 Rect Frame::footer() const {
-  if (touch) return Rect{area.x, safeBottom, area.width, 0};
+  if (touch && !navigationFooter) return Rect{area.x, safeBottom, area.width, 0};
   return Rect{area.x, area.y + area.height - unit(footerPixels), area.width, unit(footerPixels)};
 }
 Rect Frame::content() const {
-  const int left = std::max(area.x + unit(18), int(safeLeft));
-  const int right = std::min(area.x + area.width - unit(18), int(safeRight));
-  const int top = std::max(header().y + header().height + unit(16), int(safeTop));
+  const int left = std::max(area.x + unit(kMarginPixels), int(safeLeft));
+  const int right = std::min(area.x + area.width - unit(kMarginPixels), int(safeRight));
+  const int top = std::max(header().y + header().height + unit(kContentGap), int(safeTop));
   return Rect{left, top, right - left, footer().y - top - unit(textDevice ? 22 : 26)};
 }
 Rect Frame::row(int y, int height) const {
@@ -132,7 +134,7 @@ Rect Frame::row(int y, int height) const {
 }
 TouchActionButtons::Layout Frame::actions(int y, uint8_t count, bool stacked) const {
   const auto c = content();
-  const int h = booksync::DeviceMetrics::target(textDevice), gap = unit(14);
+  const int h = booksync::DeviceMetrics::target(textDevice), gap = unit(kActionGap);
   const Rect bounds{c.x, y, c.width, stacked ? h * count + gap * (count ? count - 1 : 0) : h};
   return stacked ? TouchActionButtons::vertical(bounds, count, h, gap)
                  : TouchActionButtons::horizontal(bounds, count, gap);
@@ -148,11 +150,72 @@ Frame frame(const GfxRenderer& r, bool touch, bool textDevice) {
           int16_t(safe.x)};
 }
 int font(Type type, bool textDevice) {
+  if (type == Type::WidgetLabel || type == Type::WidgetTitle || type == Type::WidgetAction ||
+      type == Type::WidgetEyebrow || type == Type::WidgetCount || type == Type::Clock || type == Type::Serif ||
+      type == Type::CoverCaption)
+    return widgetFont(type);
+  if (type == Type::Display) return BOOKSYNC_TITLE_FONT_ID;
   if (type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle) return UI_12_FONT_ID;
   return UI_10_FONT_ID;
 }
 
+int widgetFont(Type type) {
+  switch (type) {
+    case Type::Body:
+      return BOOKSYNC_BODY_FONT_ID;
+    case Type::Value:
+      return BOOKSYNC_VALUE_FONT_ID;
+    case Type::Caption:
+      return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::Button:
+      return BOOKSYNC_LABEL_FONT_ID;
+    case Type::Back:
+      return BOOKSYNC_BACK_FONT_ID;
+    case Type::CoverCaption:
+      return BOOKSYNC_COVER_CAPTION_FONT_ID;
+#if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    case Type::WidgetLabel:
+      return BOOKSYNC_WIDGET_LABEL_FONT_ID;
+    case Type::WidgetTitle:
+      return BOOKSYNC_WIDGET_TITLE_FONT_ID;
+    case Type::WidgetEyebrow:
+      return BOOKSYNC_WIDGET_EYEBROW_FONT_ID;
+    case Type::WidgetAction:
+      return BOOKSYNC_WIDGET_ACTION_FONT_ID;
+    case Type::WidgetCount:
+      return BOOKSYNC_WIDGET_COUNT_FONT_ID;
+    case Type::Clock:
+      return BOOKSYNC_CLOCK_FONT_ID;
+    case Type::Serif:
+      return BOOKSYNC_SERIF_FONT_ID;
+#else
+    case Type::WidgetLabel:
+      return BOOKSYNC_LABEL_FONT_ID;
+    case Type::WidgetTitle:
+      return BOOKSYNC_BODY_FONT_ID;
+    case Type::WidgetEyebrow:
+    case Type::WidgetAction:
+    case Type::WidgetCount:
+      return BOOKSYNC_CAPTION_FONT_ID;
+    case Type::Clock:
+    case Type::Serif:
+      return UI_12_FONT_ID;
+#endif
+    default:
+      return font(type);
+  }
+}
+
 int lineHeight(Type type, bool textDevice) {
+  if (type == Type::WidgetLabel) return 19;
+  if (type == Type::WidgetTitle) return 24;
+  if (type == Type::WidgetAction) return 18;
+  if (type == Type::WidgetEyebrow) return 14;
+  if (type == Type::WidgetCount) return 13;
+  if (type == Type::Clock) return 37;
+  if (type == Type::Serif) return 26;
+  if (type == Type::CoverCaption) return 16;
+  if (type == Type::Display) return 43;
   return type == Type::Title || type == Type::Dialog || type == Type::SurfaceTitle ? 30 : 25;
 }
 
@@ -178,6 +241,7 @@ void nativeSmallText(int& id, int& scale, bool bold) {
   if ((id != UI_10_FONT_ID && id != SMALL_FONT_ID) || scale > 210) return;
   // Legacy widget adapters use 128 for micro captions and 144/160 for
   // provenance. These are role selectors, not the old 22px face's CSS size.
+  // Home widget captions stay pinned to the approved widget CSS sizes.
   const int pixels = scale <= 128 ? 10 : scale <= 160 ? 11 : id == SMALL_FONT_ID ? 12 : bold ? 15 : 14;
   if (pixels > 14) return;
   const auto face = sansFace(pixels, false, bold);
@@ -198,10 +262,16 @@ Frame surfaceFrame(const GfxRenderer& r, bool touch, bool textDevice) {
   f.surface = true;
   return f;
 }
+Frame screenFrame(const GfxRenderer& r, bool touch, bool textDevice) {
+  auto f = frame(r, touch, textDevice);
+  f.area.y += f.unit(kScreenTopGap);
+  f.area.height -= f.unit(kScreenTopGap);
+  return f;
+}
 Flow flow(const GfxRenderer& r, const Frame& f, const char* heading, const char* body, unsigned rows, int rowPixels) {
   Flow result{};
   const auto c = f.content();
-  result.titleY = c.y + f.unit(42);  // 15.6px caption + 12px title margin.
+  result.titleY = c.y;  // The page title leads the content directly under the header rule.
   result.bodyY = result.titleY + paragraphHeight(r, f, c.width, heading, Type::Title) + f.unit(16);
   result.rowsY = result.bodyY + (body && *body ? paragraphHeight(r, f, c.width, body) + f.unit(22) : 0);
   result.actionsY = result.rowsY + rows * std::max(f.unit(rowPixels), booksync::DeviceMetrics::target(f.textDevice)) +
@@ -260,16 +330,25 @@ void coverPlaceholder(const GfxRenderer& r, Rect b, Rect halo, bool gray) {
   r.fillRect(halo.x, halo.y, halo.width, halo.height, false);
 }
 namespace {
-int roleFont(Type type, const Frame& f) { return font(type, f.textDevice); }
+int roleFont(Type type, const Frame& f) {
+  // Surface captions and Back share the native UI face with every other
+  // screen; only cover captions keep their compact face under thumbnails.
+  if (f.surface && type == Type::CoverCaption) return widgetFont(type);
+  return font(type, f.textDevice);
+}
 
 }  // namespace
 void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool centered, bool black,
           bool reinforce) {
   if (!label || box.width <= 0 || box.height <= 0) return;
   reinforce = false;  // Native bold outlines already carry the intended weight.
-  const int id = roleFont(type, f);
+  int id = roleFont(type, f);
   const auto style = weight(type);
-  constexpr int8_t spacing = 0;
+  // Focus chevrons consume space on button-only readers. Retain the full
+  // existing action wording using its compact face before adding ellipsis.
+  if (f.surface && type == Type::SurfaceButton && r.getTextWidth(id, label, style) > box.width)
+    id = BOOKSYNC_SURFACE_BUTTON_FONT_ID;
+  const int8_t spacing = type == Type::Clock ? -87 : type == Type::WidgetEyebrow ? 35 : 0;
   char visible[128];
   unsigned n = prefix(r, id, label, visible, box.width, style, spacing);
   if (label[n]) {
@@ -303,7 +382,15 @@ void text(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Typ
   reinforce = reinforce || type == Type::Button || type == Type::SurfaceButton;
   draw(r, box, id, x, y, visible, style, black, spacing, reinforce);
 }
+// A page title that fits on one line is drawn at display size so it reads at
+// arm's length; longer or non-ASCII titles keep the wrapping title face.
+static bool displayTitle(const GfxRenderer& r, const char* label, int width) {
+  for (const char* p = label; *p; ++p)
+    if (static_cast<unsigned char>(*p) >= 0x80) return false;
+  return textWidth(r, font(Type::Display), label, weight(Type::Display), 0) <= width;
+}
 static int layoutParagraph(const GfxRenderer& r, const Frame& f, Rect box, const char* label, Type type, bool paint) {
+  if (type == Type::Title && label && displayTitle(r, label, box.width)) type = Type::Display;
   const int id = roleFont(type, f), line = f.unit(lineHeight(type, f.textDevice));
   int y = box.y;
   while (*label && y + line <= box.y + box.height) {
@@ -448,38 +535,47 @@ void headerAction(const GfxRenderer& r, const Frame& f, const char* label, bool 
 void backLink(const GfxRenderer& r, const Frame& f) {
   char label[128];
   std::snprintf(label, sizeof(label), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-  text(r, f, f.backLink(), label, Type::Caption, false, true, true);
+  text(r, f, f.backLink(), label, Type::Back, false, true);
 }
-void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
-            const char* backOverride, bool backEnabled, bool disabledBadge) {
 #ifdef SIMULATOR
+void auditFrame(const Frame& f) {
   if (const char* path = std::getenv("BOOKSYNC_KIT_GEOMETRY")) {
     if (FILE* log = std::fopen(path, "a")) {
       std::fprintf(log, "frame %d %d %d %d\n", f.area.x, f.area.y, f.area.width, f.area.height);
       std::fclose(log);
     }
   }
+}
+#endif
+void header(const GfxRenderer& r, const Frame& f, const char* subtitle, const char* iconLabel, bool pageTitle,
+            const char* backOverride, bool backEnabled, bool disabledBadge) {
+#ifdef SIMULATOR
+  auditFrame(f);
 #endif
   const auto h = f.header();
   const int right = iconLabel ? f.icon().x - f.unit(10) : h.x + h.width - f.unit(12);
   if (pageTitle) {
     backLink(r, f);
-    const int x = h.x + f.unit(74);
-    text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
-  } else {
-    auto b = f.back();
-    const auto backType = backEnabled || disabledBadge ? Type::Back : Type::Caption;
-    if (backOverride)
-      b.width = std::max(b.width, textWidth(r, font(backType), backOverride, weight(backType), 0) + f.unit(32));
-    if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
-    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
     char backLabel[128];
     std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
-    text(r, f, b, backOverride ? backOverride : backLabel, backType, true);
-    const int x = b.x + b.width + f.unit(14);
-    text(r, f, Rect{x, h.y + f.unit(8), right - x, lineHeight(Type::Brand, f.textDevice)}, tr(STR_BOOKSYNC_NAME),
-         Type::Brand);
-    text(r, f, Rect{x, h.y + f.unit(32), right - x, lineHeight(Type::Caption, f.textDevice)}, subtitle, Type::Caption);
+    const int linkWidth =
+        std::min(f.backLink().width, textWidth(r, font(Type::Back), backLabel, weight(Type::Back), 0));
+    const int x = f.backLink().x + linkWidth + f.unit(kActionGap);
+    text(r, f, Rect{x, h.y + f.unit(3), right - x, f.unit(50)}, subtitle, Type::SurfaceTitle);
+  } else {
+    // One header on every native screen: a large Back and nothing else. The
+    // page names itself once, in its own display-size title under the rule,
+    // so there is no brand line, no subtitle and no second heading. Screens
+    // without a Back still pass a label so the caller keeps a single call.
+    auto b = f.back();
+    const auto backType = backEnabled || disabledBadge ? Type::Label : Type::Caption;
+    char backLabel[128];
+    std::snprintf(backLabel, sizeof(backLabel), tr(STR_BOOKSYNC_BACK_FORMAT), tr(STR_BACK));
+    const char* label = backOverride ? backOverride : backLabel;
+    b.width = std::max(b.width, textWidth(r, font(backType), label, weight(backType), 0) + f.unit(36));
+    if (disabledBadge && !backEnabled) b.width = std::min(b.width, h.width / 2);
+    if (backEnabled || disabledBadge) r.drawRoundedRect(b.x, b.y, b.width, b.height, 2, b.height / 2, true);
+    text(r, f, b, label, backType, true);
   }
   if (iconLabel) {
     const auto i = f.icon();
@@ -495,7 +591,11 @@ void footer(const GfxRenderer& r, const Frame& f, const char*, const char* leadi
   char hint[128];
   std::snprintf(hint, sizeof(hint), "%s · %s", leading ? leading : tr(STR_BOOKSYNC_FOOTER_HINT),
                 trailing ? trailing : tr(STR_BOOKSYNC_FOOTER_BRAND));
-  text(r, f, Rect{b.x + 12, b.y, b.width - 24, b.height}, hint, Type::Caption, true);
+  const Rect line{b.x + 12, b.y, b.width - 24, b.height};
+  // A long button hint keeps every word: it falls back to the compact
+  // caption face rather than losing its tail to an ellipsis.
+  const bool fits = textWidth(r, roleFont(Type::Caption, f), hint, weight(Type::Caption), 0) <= line.width;
+  text(r, f, line, hint, fits || !f.surface ? Type::Caption : Type::CoverCaption, true);
 }
 void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool rounded) {
   TouchActionButtons::Layout layout;
@@ -510,6 +610,22 @@ void outline(const GfxRenderer& r, const Frame& f, Rect b, bool focused, bool ro
 void pill(const GfxRenderer& r, const Frame& f, Rect b, const char* label, bool focused) {
   outline(r, f, b, focused);
   text(r, f, b, label, Type::Value, true, true, true);
+}
+int pillWidth(const GfxRenderer& r, const Frame& f, const char* label, int minimum) {
+  return std::max(minimum, textWidth(r, font(Type::Value), label, weight(Type::Value), 0) + 2 * f.unit(16));
+}
+void pager(const GfxRenderer& r, const Frame& f, Rect b, unsigned page, unsigned pages) {
+  if (pages < 2) return;
+  const int side = std::min(b.width / 4, f.unit(96));
+  const Rect previous{b.x, b.y, side, b.height}, next{b.x + b.width - side, b.y, side, b.height};
+  // Both sides stay tappable; the chevron font matches the row chevron.
+  outline(r, f, previous);
+  text(r, f, previous, "\xE2\x80\xB9", Type::Label, true);
+  outline(r, f, next);
+  text(r, f, next, "\xE2\x80\xBA", Type::Label, true);
+  char label[24];
+  std::snprintf(label, sizeof(label), tr(STR_HOME_PAGE_FORMAT), page + 1, pages);
+  text(r, f, Rect{b.x + side, b.y, b.width - 2 * side, b.height}, label, Type::Value, true);
 }
 void section(const GfxRenderer& r, const Frame& f, Rect box, const char* label) {
   box.height = std::max(box.height, lineHeight(Type::Section, f.textDevice));

@@ -32,6 +32,11 @@ def main():
     unread = json.loads((out / 'status-unread.geometry.json').read_text())
     assert any(row['text'] == 'Unread' for row in unread), 'Unread confirmation must use the applied status'
     assert not any(row['text'].startswith('Finished') for row in unread), 'Unread confirmation cannot claim Finished'
+    # Missing fields are hidden, never listed ("Author not saved", "Rating not saved").
+    for geometry in sorted(out.glob('*.geometry.json')):
+        texts = [row['text'] for row in json.loads(geometry.read_text())]
+        noise = [t for t in texts if not t.startswith('@w:') and 'not saved' in t.lower()]
+        assert not noise, (geometry.name, noise)
     captures = sorted(out.glob('detail-*.pgm'))
     assert len(captures) == 30, captures
     changed = subprocess.check_output(['git', 'diff', '--name-only'], cwd=ROOT, text=True).splitlines()

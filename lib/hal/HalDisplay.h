@@ -1,6 +1,8 @@
 #pragma once
 #include <Arduino.h>
 #include <EInkDisplay.h>
+
+#include <atomic>
 #ifndef SIMULATOR
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -95,7 +97,9 @@ class HalDisplay {
 
   // Network phase only, caller holds RenderLock and has excluded all renderers.
   bool releaseNetworkBuffers();
-  bool restoreNetworkBuffers();
+  // Optionally preserve a contiguous internal-heap extent while placing the
+  // sole frame. Pending headroom keeps the display leased without an error.
+  bool restoreNetworkBuffers(size_t reserveInternalBytes = 0, bool* deferred = nullptr);
 
   // Access to frame buffer
   uint8_t* getFrameBuffer() const;
@@ -143,6 +147,14 @@ class HalDisplay {
   uint16_t getDisplayHeight() const;
   uint16_t getDisplayWidthBytes() const;
   uint32_t getBufferSize() const;
+
+  // Cumulative panel-activation clock for screen-switch diagnostics. Each
+  // blocking display call adds its wall time (including any SPI-bus wait).
+  struct PanelClock {
+    std::atomic<uint32_t> calls{0};
+    std::atomic<uint32_t> ms{0};
+  };
+  static PanelClock panelClock;
 
  private:
   void beginHardware();

@@ -1,0 +1,36 @@
+{
+  "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+  "uninterrupted": {
+    "books": 10020,
+    "passes": 3,
+    "requests": 459,
+    "manifestPages": 153,
+    "firstResumed": 4294967295,
+    "peakAppBytes": 44184,
+    "physicalWritesBytes": 653982591,
+    "readsBytes": 324303125,
+    "opens": 33305,
+    "barriers": 3650,
+    "cpuSeconds": 11.535,
+    "sdModelSeconds": 2192.818,
+    "totalModelSeconds": 2204.353
+  },
+  "interrupted_at_7600": {
+    "books": 10020,
+    "passes": 3,
+    "requests": 459,
+    "manifestPages": 153,
+    "firstResumed": 7600,
+    "peakAppBytes": 44184,
+    "physicalWritesBytes": 653982591,
+    "readsBytes": 406895725,
+    "opens": 33319,
+    "barriers": 3650,
+    "cpuSeconds": 11.89,
+    "sdModelSeconds": 2354.162,
+    "totalModelSeconds": 2366.052
+  },
+  "applicationCppAllocationCapBytes": 49152,
+  "pauseCapBytes": 24576,
+  "onePass": "books=10020 passes=1 requests=153 manifestPages=51 firstResumed=4294967295 peakAppBytes=44184 physicalWritesBytes=218001695 readsBytes=108099655 opens=11075 barriers=1213 cpuSeconds=3.569 sdModelSeconds=730.829 totalModelSeconds=734.398"
+}

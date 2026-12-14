@@ -69,28 +69,30 @@ struct QueueCodec {
     if (wire > 1) ok = false;
     value = wire == 1;
   }
-  template <size_t N>
-  void text(std::array<char, N>& value) {
+  // One checked wire writer/reader for every fixed field capacity.
+  __attribute__((noinline)) void text(char* value, size_t capacity) {
     if (reader) {
-      blob(value.data(), N);
-      ok = queueText(value) && ok;
+      blob(value, capacity);
+      ok = std::memchr(value, 0, capacity) && ok;
       return;
     }
-    const auto* end = static_cast<const char*>(std::memchr(value.data(), 0, N));
+    const auto* end = static_cast<const char*>(std::memchr(value, 0, capacity));
     if (!end) {
       ok = false;
       return;
     }
-    const auto length = size_t(end - value.data());
-    blob(value.data(), length);
+    const auto length = size_t(end - value);
+    blob(value, length);
     static constexpr uint8_t Zeros[64]{};
-    size_t remaining = N - length;
+    size_t remaining = capacity - length;
     while (remaining) {
       const size_t n = remaining < sizeof(Zeros) ? remaining : sizeof(Zeros);
       observe(Zeros, n);
       remaining -= n;
     }
   }
+  template <size_t N>
+  void text(std::array<char, N>& value) { text(value.data(), N); }
   void key(BookKey& key) {
     number(key.provenance.generation, 4);
     number(key.provenance.accountEpoch, 4);

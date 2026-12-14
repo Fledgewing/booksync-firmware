@@ -112,7 +112,7 @@ class SavedChangesActivity final : public Activity {
   SavedChangesScene initial;
   uint8_t focus = 0;
   bool wasReading = true, savedBooksOpened = false;
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   kit::Flow savedFlow() const {
     return kit::flow(renderer, frame(), I18N.get(title(controller.scene())), I18N.get(body(controller.scene())),
                      rows());
@@ -225,7 +225,6 @@ class SavedChangesActivity final : public Activity {
     const auto c = f.content();
     const auto scene = controller.scene();
     kit::header(renderer, f, tr(STR_SAVED_SUBTITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)}, I18N.get(caption(scene)));
     kit::paragraph(renderer, f, Rect{c.x, titleTop(), c.width, f.unit(150)}, I18N.get(title(scene)), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, bodyTop(), c.width, f.unit(180)}, I18N.get(body(scene)));
     for (int i = 0; i < rows(); ++i) {
@@ -245,7 +244,8 @@ class SavedChangesActivity final : public Activity {
     }
     const char* labels[] = {I18N.get(label(scene, 0)), I18N.get(label(scene, 1))};
     const auto controls = actionLayout();
-    kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus, kit::ActionAlignment::DeviceDefault, true);
+    kit::drawActions(renderer, f, controls, labels, 0, mappedInput.hasTouch() ? -1 : focus,
+                     kit::ActionAlignment::DeviceDefault, true);
     kit::footer(renderer, f, tr(STR_SAVED_CHANGES), f.touch ? nullptr : tr(STR_SAVED_BUTTON_HINT));
 #ifdef SIMULATOR
     ++paints;

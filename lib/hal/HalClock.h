@@ -40,31 +40,34 @@ class HalClock {
   // True if an RTC is present on this device
   bool isAvailable() const { return _available; }
 
-  // Get current hour (0-23) and minute (0-59).
-  // Returns false if RTC is not available.
+  // Get preferred UTC hour (0-23) and minute (0-59).
+  // Returns false when no usable clock is available.
   bool getTime(uint8_t& hour, uint8_t& minute) const;
 
   // Format time into a caller-provided buffer.
   // 24h mode produces "HH:MM" (needs >=6 bytes); 12h mode produces "H:MM AM"/"HH:MM PM" (needs >=9 bytes).
   // utcOffsetQuarterHoursBiased: biased quarter-hour offset (48 = UTC+0, 0 = UTC-12, 104 = UTC+14).
   // use12Hour: when true, format as 12-hour clock with AM/PM suffix.
-  // Returns false if RTC is not available.
+  // Returns false when no usable clock is available.
   bool formatTime(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHoursBiased = 48, bool use12Hour = false) const;
 
-  // Returns the raw RTC date/time before any user-configured timezone offset is applied.
-  // The RTC is synced in UTC, so callers that need wall-clock local time should apply SETTINGS.clockUtcOffsetQ.
+  // Returns preferred UTC date/time before any display offset is applied.
+  // Callers that need local time apply SETTINGS.clockUtcOffsetQ once.
   bool getDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute) const {
     return getDate(year, month, day, hour, minute);
   }
 
   // Format date into a caller-provided buffer using the requested display format.
   // utcOffsetQuarterHoursBiased matches formatTime so the date rolls over at local midnight.
-  // Returns false if RTC is not available or the RTC date is invalid.
+  // Returns false when no usable calendar is available.
   bool formatDate(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHoursBiased = 48,
                   DateFormat dateFormat = MONTH_DAY_YEAR_LONG, char numericSeparator = '/') const;
 
-  // Uncached UTC wall time for dated reading spans. No stale RTC fallback.
+  // Preferred UTC wall time for dated reading spans; boot uses readRtcDateTime.
   bool getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
+                          uint8_t& second) const;
+  // Raw RTC UTC calendar for boot seeding; never substitutes retained system time.
+  bool readRtcDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
                           uint8_t& second) const;
 
   // Sync the RTC from an NTP server. Requires WiFi to be connected.

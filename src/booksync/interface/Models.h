@@ -19,7 +19,13 @@ struct Snapshot {
   bool canOpenLastBook = false;
   bool upgradeNoticePending = false;
   bool upgradeRecoveryRequired = false;
+  bool quickRefreshReady = false;  // Committed remote baseline has comparison data and a watermark.
 };
+struct CatalogPreparation {
+  uint32_t preparedBooks = 0, preparationBooks = 0;
+  bool preparingCatalog = false, failed = false;
+};
+static_assert(sizeof(CatalogPreparation) <= 16);
 }  // namespace booksync
 
 namespace booksync {

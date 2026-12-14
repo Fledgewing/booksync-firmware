@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <memory>
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+#include <Memory.h>
+#endif
+
 #include "booksync/interface/Queries.h"
 namespace booksync {
 using QueryFields = uint32_t;
@@ -64,10 +69,17 @@ struct QueryState {
   bool primarySeries = false;  // Only explicit primary-series browsing may use this incomplete evidence.
 };
 // state() is a cheap in-memory snapshot; read() is worker-only I/O.
+// Final validity is separate from a row's predicate match; a failed semantic
+// check must never become a reusable partial selection on the next page.
+constexpr uint8_t QueryPlanValidity = 255;
+using QueryPlanTest = bool (*)(void*, uint8_t);
 struct QuerySource {
   void* context = nullptr;
   QueryState (*state)(void*) = nullptr;
   bool (*read)(void*, BookKey, QueryRecord&) = nullptr;
+  bool (*lease)(void*, bool) = nullptr;  // Scoped to one serialized worker tick.
+  Availability (*group)(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&) = nullptr;
+  const QueryResult* (*plan)(void*, const QueryRequest&, QueryRecord&, void*, QueryPlanTest) = nullptr;
 };
 // Worker-only, externally serialized with generation/capture writers. No I/O in
 // copyResult. Fixed query workspace; source/HAL handle lifetimes remain external.
@@ -89,14 +101,27 @@ class Queries {
   void invalidate() { finish(Availability::Unavailable); }
   bool busy() const { return busy_; }
   uint16_t lastWork() const { return lastWork_; }
-  void copyResult(QueryResult& result) const {
+  // Reuse the worker's own request storage for the next request: fill it in
+  // place, then start(stagedRequest()). No multi-KiB stack or heap copy.
+  QueryRequest& stagedRequest() { return request_; }
+  // Any page with QueryResultInfo plus `entries` (QueryResult, CompactQueryResult).
+  // A settled selection larger than the page is reported Unavailable.
+  template <class Result>
+  void copyResult(Result& result) const {
     if (busy_) {
       result.clear();
       result.provenance = state_.provenance;
       result.requestId = request_.requestId;
       result.pending = true;
     } else {
-      result = result_;
+      result.clear();
+      result_.copyTo(result);
+      if (result.count > result.entries.size()) {
+        result.clear();
+        result.availability = Availability::Unavailable;
+        return;
+      }
+      for (uint16_t i = 0; i < result.count; ++i) result.entries[i] = selected_[i].value;
       if (result.availability == Availability::Ready) {
         const auto now = source_.state(source_.context);
         if (!now.ready || now.provenance != result.provenance || now.fields != state_.fields ||
@@ -117,12 +142,44 @@ class Queries {
     uint32_t sourceRank = 0;
     bool known = true;
   };
+  // Published rows already live in selected_ until the next request. Keep only
+  // their settlement metadata here, rather than another maximum-sized page.
+  struct Publication {
+    Provenance provenance{};
+    uint64_t publication = 0, requestId = 0;
+    uint32_t matchedBooks = 0, optionTotal = 0, bytes = 0;
+    uint16_t count = 0;
+    Availability availability = Availability::NotSaved;
+    std::array<uint32_t, 9> statuses{};
+    std::array<uint32_t, 3> deviceCounts{};
+    bool statusCountsKnown = false, deviceCountsKnown = false;
+    bool hasMore = false, membershipComplete = true;
+    void clear() { *this = {}; }
+    void copyTo(QueryResultInfo& result) const {
+      result.provenance = provenance;
+      result.publication = publication;
+      result.requestId = requestId;
+      result.matchedBooks = matchedBooks;
+      result.optionTotal = optionTotal;
+      result.bytes = bytes;
+      result.count = count;
+      result.availability = availability;
+      result.statuses = statuses;
+      result.deviceCounts = deviceCounts;
+      result.statusCountsKnown = statusCountsKnown;
+      result.deviceCountsKnown = deviceCountsKnown;
+      result.hasMore = hasMore;
+      result.membershipComplete = membershipComplete;
+    }
+  };
   QuerySource source_{};
   QueryState state_{};
   QueryRequest request_{};
-  QueryResult result_{};
+  Publication result_{};
   QueryRecord row_{};
-  std::array<Ranked, LibraryRows> selected_{};
+  // Ranked rows scale with the admitted page, not the maximum public result.
+  std::unique_ptr<Ranked[]> selected_;
+  uint16_t selectedCapacity_ = 0;
   Ranked candidate_{}, cursor_{};
   std::array<char, 96> labelCursor_{}, nextLabel_{};
   uint32_t labelBooks_ = 0;
@@ -130,7 +187,9 @@ class Queries {
   bool labelFound_ = false, discovering_ = true;
   uint32_t ordinal_ = 0, skipped_ = 0;
   uint16_t selectedCount_ = 0, lastWork_ = 0;
-  bool busy_ = false, cursorSet_ = false, countingFacets_ = false, firstPass_ = true, extra_ = false;
+  bool busy_ = false, cursorSet_ = false, firstPass_ = true, extra_ = false;
+  bool direct_ = false, directGroups_ = false, planInvalid_ = false;
+  uint32_t groupTotal_ = 0;
   inline static uint64_t publication_ = 0;
   QueryFields required() const;
   bool matches(bool omitFacet = false) const;
@@ -146,7 +205,10 @@ class Queries {
   void insert();
   void projectLabels();
   void finishPass();
+  bool tickLeased(uint16_t allowance);
+  bool tryPlan();
   void finish(Availability);
+  void publishResult(Availability);
 };
 static_assert(sizeof(Queries) <= 32 * 1024);
 }  // namespace booksync
@@ -157,6 +219,7 @@ namespace booksync {
 // metadata. It advertises only fields actually present; Queries rejects other
 // predicates before scanning, including search which needs complete series.
 class ProgressView;
+class QueryDirectory;
 class StoredQuerySource {
  public:
   explicit StoredQuerySource(storage::Index& index) : index_(index) {}
@@ -165,17 +228,28 @@ class StoredQuerySource {
     progress_ = view;
     progressScope_ = scope;
   }
-  QuerySource source() { return {this, state, read}; }
+  void directory(QueryDirectory* directory) { directory_ = directory; }
+  QuerySource source() { return {this, state, read, lease, group, plan}; }
 
  private:
+  QueryDirectory* directory_ = nullptr;
   ProgressView* progress_ = nullptr;
   storage::ScopeView progressScope_{};
   storage::Index& index_;
   storage::ProjectionStore* catalog_ = nullptr;
-  CatalogRow catalogRow_{};
+  // Local-only queries never decode a remote catalog row. One fallible remote
+  // owner is reused across the entire scan, never allocated per record.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<CatalogMetadata> catalogRow_;
+#else
+  std::unique_ptr<CatalogMetadata> catalogRow_;
+#endif
   storage::IndexRecord localRecord_{};
   static QueryState state(void*);
   static bool read(void*, BookKey, QueryRecord&);
+  static bool lease(void*, bool);
+  static const QueryResult* plan(void*, const QueryRequest&, QueryRecord&, void*, QueryPlanTest);
+  static Availability group(void*, QueryGroup, uint32_t, QueryEntry&, QueryRecord&, uint32_t&);
 };
 static_assert(sizeof(StoredQuerySource) <= 16 * 1024);
 }  // namespace booksync

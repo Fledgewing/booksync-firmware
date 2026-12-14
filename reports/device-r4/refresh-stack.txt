@@ -1,0 +1,13 @@
+x4-pro src/booksync/services/RefreshProgress.h:59:8:void booksync::RefreshProgress::publish(booksync::RefreshView)	32	static
+x4-pro src/booksync/services/RefreshProgress.h:52:8:void booksync::RefreshProgress::reset()	48	static
+x4-pro src/booksync/services/RefreshProgress.h:92:15:booksync::RefreshView booksync::RefreshProgress::read() const	32	static
+x4-pro src/booksync/storage/RefreshControl.h:34:19:static uint64_t booksync::storage::RefreshControl::get(const uint8_t*, size_t)	32	static
+x4-pro src/booksync/storage/RefreshControl.h:39:15:static bool booksync::storage::RefreshControl::valid(FsFile&, void*)	80	static
+x4-pro src/booksync/storage/RefreshControl.h:75:15:static bool booksync::storage::RefreshControl::save(uint32_t)	112	static
+x4-pro src/booksync/storage/RefreshControl.h:45:15:static bool booksync::storage::RefreshControl::load(uint32_t&)	96	static
+x4-pro src/booksync/storage/RefreshControl.h:108:15:static bool booksync::storage::RefreshControl::boot(bool)	48	static
+x4-pro src/booksync/storage/RefreshControl.h:145:15:static bool booksync::storage::RefreshControl::cancel()	48	static
+x4-pro src/booksync/storage/RefreshControl.h:146:15:static bool booksync::storage::RefreshControl::repair()	64	static
+x4-pro src/booksync/storage/RefreshControl.h:126:15:static bool booksync::storage::RefreshControl::request(bool)	48	static
+default src/booksync/storage/ProjectionStore.cpp:310:6:beginResume	1216	static
+default src/booksync/storage/ProjectionStore.cpp:225:6:openIndexWriter.constprop	208	static

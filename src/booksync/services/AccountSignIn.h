@@ -12,6 +12,8 @@ struct SignInReply {
   SignInOutcome outcome = SignInOutcome::Failed;
   std::array<char, 256> publicLink{};
   uint32_t lifetimeMs = 0;
+  SignInReason failure = SignInReason::BadReply;
+  uint16_t httpStatus = 0;
 };
 struct SignInCapabilities {
   bool manual = false, phone = false;

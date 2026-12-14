@@ -13,9 +13,8 @@
 #include "BookRemoval.h"
 #include "BookStatus.h"
 #include "Clock.h"
-#include "CoverRaster.h"
 #include "Connections.h"
-#include "UpdateBinding.h"
+#include "CoverRaster.h"
 #include "DeviceBridge.h"
 #include "DustWorker.h"
 #include "LayoutGeometry.h"
@@ -26,12 +25,15 @@
 #include "PersonalWorker.h"
 #include "ProgressView.h"
 #include "Queries.h"
+#include "QueryDirectory.h"
 #include "Recovery.h"
 #include "RemindersFacade.h"
 #include "SavedChanges.h"
 #include "SavedLookupPoolSource.h"
 #include "SdIndexSource.h"
+#include "UpdateBinding.h"
 #include "WordWorker.h"
+#include "booksync/storage/BrowseIndex.h"
 #include "booksync/storage/LayoutStore.h"
 #include "widgets/AchievementsWorker.h"
 #include "widgets/Buddy.h"
@@ -53,13 +55,51 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+// The Library hub's two saved-catalog shelves (Discover, Recently added): at
+// most four rows each. Only those rows are kept; readWindow() expands them into
+// the caller's LibraryWindow. The Recently added request is built in the scan
+// worker's own storage and its result is a compact page, so the dashboard never
+// holds a full 24-row window, a full result page or a second request (which
+// made this one ~24 KiB block, beside the scan workspace, on the no-PSRAM X3).
 struct CatalogShelves {
-  LibraryWindow window{};
-  QueryRequest request{};
-  QueryResult result{};
+  static constexpr uint16_t ShelfRows = 4;
+  std::array<BookRow, 2 * ShelfRows> rows{};
+  std::array<FileAvailability, 2 * ShelfRows> fileAvailability{};
+  std::array<WindowSpan, 2> windows{};
+  CompactQueryResult recent{};
+  Provenance provenance{};
+  uint64_t publication = 0;
+  uint32_t total = 0, bytes = 0;
+  uint16_t count = 0;
+  Availability availability = Availability::NotSaved;
+  bool stale = false;
   uint8_t stage = 0;
+  void copyTo(LibraryWindow& out) const {
+    out = {};
+    if (stage != 2) return;
+    out.publication = publication;
+    out.provenance = provenance;
+    out.total = total;
+    out.bytes = bytes;
+    out.count = count;
+    out.availability = availability;
+    out.stale = stale;
+    out.windowCount = uint8_t(windows.size());
+    for (uint16_t i = 0; i < count; ++i) {
+      out.rows[i] = rows[i];
+      out.fileAvailability[i] = fileAvailability[i];
+    }
+    for (uint8_t i = 0; i < windows.size(); ++i) out.windows[i] = windows[i];
+  }
 };
-static_assert(sizeof(CatalogShelves) <= 24 * 1024);
+// Numeric settle evidence for the emulator gate (tools/emu012 library-after-sync).
+void logShelvesSettled([[maybe_unused]] const CatalogShelves& shelves) {
+  LOG_INF("BSC", "Library shelves discover=%u/%u recent=%u/%u", unsigned(shelves.windows[0].count),
+          unsigned(shelves.windows[0].availability), unsigned(shelves.windows[1].count),
+          unsigned(shelves.windows[1].availability));
+}
+static_assert(2 * CatalogShelves::ShelfRows <= LibraryRows);
+static_assert(sizeof(CatalogShelves) <= 8 * 1024);
 // Native cached BMPs only. No network, image generation or paint-time file work.
 struct CachedCovers {
   struct Entry {
@@ -128,7 +168,12 @@ struct DetailWorkspace {
 };
 static_assert(sizeof(DetailWorkspace) <= 16 * 1024);
 struct LocalState {
+  std::unique_ptr<QueryDirectory> directory;
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<ProgressView> progress;
+#else
   std::unique_ptr<ProgressView> progress;
+#endif
   std::unique_ptr<LocalRemovalState> removal;
   std::unique_ptr<LocalStatusState> status;
   std::unique_ptr<AcquisitionWorkspace> acquisition;
@@ -145,7 +190,7 @@ struct LocalState {
       nullptr,
       nullptr,
       true};
-  LayoutEditor editor{};
+  std::unique_ptr<LayoutEditor> editor;
   LayoutEdit edit{};
   LayoutEditResult editResult{};
   bool layoutPending = true;
@@ -153,20 +198,35 @@ struct LocalState {
   uint8_t wantedPage = 0;
   ReadModel model{index};
   DeviceIndex worker{index, model};
-  SdIndexSource source;
+  // Directory handles/path buffers are cold scan state, not a warm Home cache.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<SdIndexSource> source;
+#else
+  std::unique_ptr<SdIndexSource> source;
+#endif
   NativeHistory history;
   WindowBatchRequest pending{};
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   TimeWidgetBatch time{};
+#endif
   SyncWidget sync{};
   DeviceWidgetBatch deviceCards{};
   uint64_t deviceRevision = 0;
   DeviceOutcome deviceOutcome = DeviceOutcome::None;
   AccountView deviceAccount{};
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   int64_t timeMinute = -1;
   ClockEvidence timeEvidence = ClockEvidence::Unknown;
   int32_t timeOffset = 0;
   bool twelveHour = false;
-  storage::IndexRecord openRecord{};
+#endif
+  // Warm path scratch has its own small allocation so Home does not need
+  // one contiguous 16-KiB extent after the framebuffer returns.
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+  HeapObject<storage::IndexRecord> openRecord;
+#else
+  std::unique_ptr<storage::IndexRecord> openRecord;
+#endif
   BookKey openKey{};
   std::unique_ptr<BookListProjection> bookListScratch;  // <=1 KiB, allocated once for an X4 preview only.
   std::unique_ptr<LocalQueryState> query;
@@ -204,10 +264,38 @@ struct LocalState {
   bool requested = false, rescan = false, resolveOpen = false, openReady = false;
 };
 static_assert(sizeof(LocalState) <= 30 * 1024);
+#if BOOKSYNC_WIDGET_C3
+// The 32-bit C3 owner must fit an existing 12-KiB allocator class after the
+// framebuffer returns, rather than splitting the remaining large free extent.
+static_assert(sizeof(void*) != 4 || sizeof(LocalState) <= 12 * 1024 - 16);
+#endif
+bool startLocalScan(LocalState& state, Provenance provenance) {
+  if (state.worker.busy()) return true;
+  // ~1.5 KiB of directory handles/path scratch exceed the task-frame budget.
+  // Allocate once per requested scan, reuse across ticks, release at completion.
+  if (!state.source) {
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    state.source.init(MemoryPool::Psram);
+#else
+    state.source = makeUniqueNoThrow<SdIndexSource>();
+#endif
+  }
+  if (!state.source) {
+    LOG_ERR("BSI", "Cannot allocate directory scan workspace (%u bytes)", unsigned(sizeof(SdIndexSource)));
+    return false;
+  }
+  if (state.source->start() && state.worker.start(state.source->source(), provenance)) return true;
+  state.source->close();
+  state.source.reset();
+  return false;
+}
 // One fallible allocation per Home lifetime, <=30 KiB. These codec/window/history
 // buffers and the <=4 KiB editor splice workspace exceed the task stack; releasing them before reader entry keeps C3
 // buffers out of the reader lifetime. HAL owns its bounded directory-handle allocations.
 std::unique_ptr<LocalState> local;
+bool localParked = false;
+ServerAdapter* parkedStatsSource = nullptr;
+uint8_t parkedPage = 0;
 SleepView currentSleep{};
 Connections* connections = nullptr;
 DeviceBridge* devices = nullptr;
@@ -259,6 +347,7 @@ void recoverRemote() {
   local->covers.reset();
   local->query.reset();
   local->queryChanged = true;
+  local->directory.reset();
   local->remote.reset();
   if (!accountPresentation.selectedService || !savedServer[0] || !savedAccount[0] ||
       accountPresentation.ticket.owner != savedCatalogOwner.owner ||
@@ -270,6 +359,19 @@ void recoverRemote() {
     local->remote.reset();
     LOG_ERR("BSC", "Saved scoped Library projection unavailable");
   }
+#if (!defined(ARDUINO) || FREEINK_FB_PSRAM || defined(SIMULATOR)) && !BOOKSYNC_WIDGET_C3
+  else {
+    // Remote author/series browsing is excluded by the constrained X3 profile.
+    // Its exposed On-card list uses the existing native device index directly.
+    // Preparation is sliced in workLocalLibrary; never perform a full scan
+    // while Home entry holds the render lock. The UI stays navigable.
+    if (local->remote->index().compact() && local->remote->index().hasFingerprints() &&
+        local->remote->index().count() <= QueryDirectory::MaximumBooks) {
+      local->directory = makeUniqueNoThrow<QueryDirectory>(*local->remote);
+      if (!local->directory) LOG_ERR("BSQI", "Directory owner allocation failed");
+    }
+  }
+#endif
   local->model.notifyQueryPublication();
 }
 // One fixed <=368-byte cached form plus an 8-byte monotonic counter: avoids
@@ -436,7 +538,13 @@ class OfflineLibrary final : public Library {
     return syncPorts.status ? syncPorts.status(syncPorts.context) : SyncStatus::Idle;
   }
   SyncWidget syncWidget() const override { return local ? local->sync : SyncWidget{}; }
-  void readTimeWidgets(TimeWidgetBatch& out) const override { out = local ? local->time : TimeWidgetBatch{}; }
+  void readTimeWidgets(TimeWidgetBatch& out) const override {
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
+    out = local ? local->time : TimeWidgetBatch{};
+#else
+    out = {};
+#endif
+  }
   AccountView accountView() const override { return accountPresentation; }
   CommandStatus selectService(ServiceSelection selection) override {
     if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
@@ -518,6 +626,16 @@ class OfflineLibrary final : public Library {
   void remindersRetire(uint64_t owner) override {
     if (reminders) reminders->retire(owner);
   }
+  CatalogPreparation catalogPreparation() const override {
+    CatalogPreparation value;
+    if (local && local->directory) {
+      value.preparingCatalog = !local->directory->ready() && !local->directory->failed();
+      value.preparedBooks = local->directory->done();
+      value.preparationBooks = local->directory->total();
+      value.failed = local->directory->failed();
+    }
+    return value;
+  }
   Snapshot snapshot() const override {
     Snapshot value;
     value.canOpenLastBook = available;
@@ -525,6 +643,8 @@ class OfflineLibrary final : public Library {
     value.upgradeRecoveryRequired = upgradeRecovery;
     if (local) {
       value.catalog = local->model.availability();
+      value.quickRefreshReady = selectedRemote() && local->remote->index().compact() &&
+                                local->remote->hasFingerprints() && local->remote->totals().updatedThrough;
       value.generation = local->index.provenance().generation;
       value.accountEpoch = local->index.provenance().accountEpoch;
     }
@@ -674,16 +794,21 @@ class OfflineLibrary final : public Library {
       local->query.reset();
     }
     if (dashboard) {
-      // <=24 KiB of cached window/query scratch cannot fit on the task stack.
-      // One allocation per dashboard owner; released on navigation/account exit.
-      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      // Shelf rows (<=8 KiB) and the Recently added scan workspace are separate
+      // blocks, released on navigation/account exit. The scan workspace is the
+      // larger one, so it is taken first while the heap is least split. Without
+      // it the hub still shows Discover and marks Recently added unavailable.
+      local->query.reset();
       local->query = makeUniqueNoThrow<LocalQueryState>(*local->remote);
-      if (!local->shelves || !local->query) {
+      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      if (!local->shelves) {
         LOG_ERR("BSC", "Cannot allocate saved catalog shelf workspace");
-        local->shelves.reset();
         local->query.reset();
         return false;
       }
+      if (!local->query)
+        LOG_ERR("BSC", "Cannot allocate Recently added scan workspace (%u bytes); shelf unavailable",
+                unsigned(sizeof(LocalQueryState)));
       local->pending = batch;
       local->requested = false;
       return true;
@@ -717,6 +842,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.directory(local->directory.get());
     local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.start(request);
     if (accepted) {
@@ -737,6 +863,12 @@ class OfflineLibrary final : public Library {
     else {
       out.clear();
     }
+  }
+  void readCompactQuery(CompactQueryResult& out) const override {
+    if (local && local->query)
+      local->query->worker.copyResult(out);
+    else
+      out.clear();
   }
   void readBatteryWidget(BatteryWidgetValue& out) const override {
     if (local)
@@ -937,7 +1069,7 @@ class OfflineLibrary final : public Library {
       if (request.action == DetailAction::MarkUnread) detail.desired = ReadingStatus::Unread;
       if (detail.desired == ReadingStatus::Unknown && request.action != DetailAction::Undo)
         return CommandStatus::Unavailable;
-      BookStatusRequest intent{request.owner, request.book, request.request, request.operation,
+      BookStatusRequest intent{request.owner, request.book,        request.request, request.operation,
                                request.token, detail.statusAction, detail.desired};
       const auto accepted = bookStatus(intent);
       if (accepted != CommandStatus::Accepted) return accepted;
@@ -1049,6 +1181,7 @@ class OfflineLibrary final : public Library {
         return false;
       }
     }
+    local->query->source.directory(local->directory.get());
     local->query->source.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
     const bool accepted = local->query->worker.startSavedScope(request, scope);
     if (accepted) {
@@ -1123,6 +1256,13 @@ class OfflineLibrary final : public Library {
     if ((recoveryService && recoveryService->basic())) return CommandStatus::Unavailable;
     if (!settingsMutationAllowed()) return CommandStatus::Unavailable;
     if (!local || local->editResult.status == LayoutEditStatus::Pending) return CommandStatus::Unavailable;
+    // 3.8 KiB belongs only to a Home that actually edits its layout. Allocate
+    // once for that owner; ordinary lists and network restoration do not need it.
+    if (!local->editor) local->editor = makeUniqueNoThrow<LayoutEditor>();
+    if (!local->editor) {
+      LOG_ERR("BSL", "Layout editor workspace allocation failed: %u bytes", unsigned(sizeof(LayoutEditor)));
+      return CommandStatus::Unavailable;
+    }
     local->edit = edit;
     local->editResult = {LayoutEditStatus::Pending, edit.revision};
     return CommandStatus::Accepted;
@@ -1133,19 +1273,48 @@ class OfflineLibrary final : public Library {
     return previewGeometry(draft, index, step);
   }
   LayoutEditResult layoutEditResult() const override { return local ? local->editResult : LayoutEditResult{}; }
+  void readBookList(WindowRequest request, uint64_t requestId, CompactQueryResult& out) const override {
+    out.clear();
+    out.requestId = requestId;
+    if (!local) return;
+    const auto& window = local->model.windowValue();
+    out.publication = window.publication;
+    out.provenance = window.provenance;
+    if (window.windowCount != 1) return;
+    out.availability = Availability::Unavailable;
+    const auto& span = window.windows[0];
+    const bool valid = span.request == request && span.count <= out.entries.size() && span.first <= window.count &&
+                       span.count <= window.count - span.first && window.count <= LibraryRows &&
+                       window.bytes <= LibraryBytes && span.bytes <= LibraryBytes;
+    if (!valid) return;
+    out.availability = span.availability;
+    out.matchedBooks = span.total;
+    if (span.availability != Availability::Ready) return;
+    out.count = span.count;
+    out.bytes = out.count * sizeof(QueryEntry);
+    out.hasMore = request.offset < span.total && out.count < span.total - request.offset;
+    for (uint16_t i = 0; i < out.count; ++i) {
+      out.entries[i].book = window.rows[span.first + i];
+      const auto file = window.fileAvailability[span.first + i];
+      out.entries[i].onDevice = file == FileAvailability::OnCard       ? QueryTruth::Yes
+                                : file == FileAvailability::ServerOnly ? QueryTruth::No
+                                                                       : QueryTruth::Unknown;
+    }
+  }
   void readWindow(LibraryWindow& out) const override {
-    if (local && local->shelves) {
-      if (local->shelves->stage == 2)
-        out = local->shelves->window;
-      else
-        out = {};
-    } else if (local)
+    if (local && local->shelves)
+      local->shelves->copyTo(out);
+    else if (local)
       local->model.copyWindow(out);
     else
       out = {};
   }
   LibraryWindow window() const override {
-    if (local && local->shelves) return local->shelves->stage == 2 ? local->shelves->window : LibraryWindow{};
+    if (local && local->shelves) {
+      LibraryWindow out;
+      local->shelves->copyTo(out);
+      return out;
+    }
     return local ? local->model.window() : LibraryWindow{};
   }
   Subscription subscribe() const override { return local ? local->model.subscribe() : Subscription{}; }
@@ -1212,6 +1381,12 @@ class OfflineLibrary final : public Library {
       currentStorage = readStorage();
       return CommandStatus::Accepted;
     }
+    if (intent == Intent::QuickSync) {
+      if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.quickRequest)
+        return CommandStatus::Unavailable;
+      return syncPorts.quickRequest(syncPorts.context, accountPresentation.ticket) ? CommandStatus::Accepted
+                                                                                   : CommandStatus::Unavailable;
+    }
     if (intent == Intent::Sync) {
       if (!accountPresentation.selectedService || !accountPresentation.syncReady || !syncPorts.request)
         return CommandStatus::Unavailable;
@@ -1226,6 +1401,7 @@ class OfflineLibrary final : public Library {
       catalogRequested = true;
       return CommandStatus::Accepted;
     }
+    if (intent == Intent::BrowseOnDevice) return browseSource(WindowSource::OnDevice);
     if (intent == Intent::ConnectReminderTime) {
       if (!reminderConnectHook) return CommandStatus::Unavailable;
       reminderConnectHook();
@@ -1567,16 +1743,32 @@ bool takeHomeOpenRequest() {
 bool localLibraryActive() { return bool(local); }
 void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   reader::captureChanged = invalidateLocalCapture;
-  if (local) return;
+  if (local || localParked) return;
   if (!Storage.exists("/.booksync") && !Storage.mkdir("/.booksync")) {
     LOG_ERR("BSI", "Cannot create index directory");
     return;
   }
   local = makeUniqueNoThrow<LocalState>();
   if (local) {
-    // One optional ~18 KiB worker projection scratch, shared by queries/Home;
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    // These records previously lived inside the PSRAM Home owner. Splitting
+    // them must not move sub-4-KiB allocations into scarce packet memory.
+    local->openRecord.init(MemoryPool::Psram);
+#else
+    local->openRecord = makeUniqueNoThrow<storage::IndexRecord>();
+#endif
+    if (!local->openRecord) {
+      LOG_ERR("BSI", "Cannot allocate local path record");
+      local.reset();
+      return;
+    }
+    // One optional small worker projection scratch, shared by queries/Home;
     // too large for task/static storage, released on reader entry.
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    local->progress.init(MemoryPool::Psram);
+#else
     local->progress = makeUniqueNoThrow<ProgressView>();
+#endif
     if (!local->progress) LOG_ERR("BSI", "Progress view workspace unavailable; retaining native display");
     local->model.progressView(local->progress.get(), {savedServer.data(), savedAccount.data()});
   }
@@ -1593,8 +1785,7 @@ void enterLocalLibrary(ServerAdapter* savedStatsSource) {
   LOG_INF("BSI", "Local worker bounded allocation: %u bytes", unsigned(sizeof(LocalState)));
   // Warm entry reads a saved manifest/window only. Cold scans yield to input
   // after sixteen entries and stop before any reader/storage handoff.
-  if (!local->index.ready() && local->source.start() && !local->worker.start(local->source.source(), {1, 1, 0, 0}))
-    local->source.close();
+  if (!local->index.ready()) (void)startLocalScan(*local, {1, 1, 0, 0});
 }
 void bindDustSource(DustCapture* (*source)(), void (*changed)()) {
   dustSource = source;
@@ -1615,12 +1806,32 @@ bool deviceStatusWanted() { return deviceWanted; }
 void notifyDevicePublication() {
   if (local) local->model.notifyQueryPublication();
 }
+void parkLocalLibrary() {
+  if (!local || localParked) return;
+  parkedStatsSource = local->savedStatsSource;
+  parkedPage = local->wantedPage;
+  local->worker.cancel();
+  if (local->source) local->source->close();
+  local.reset();
+  localParked = true;
+}
+void restoreLocalLibrary() {
+  if (!localParked) return;
+  localParked = false;
+  enterLocalLibrary(parkedStatsSource);
+  if (local) {
+    local->wantedPage = parkedPage;
+    local->layoutPending = true;
+  }
+}
 void leaveLocalLibrary() {
+  localParked = false;
+  parkedStatsSource = nullptr;
   shellLibrary().catalogPending = false;
   shellLibrary().requestedSource = WindowSource::Unknown;
   if (!local) return;
   local->worker.cancel();
-  local->source.close();
+  if (local->source) local->source->close();
   local.reset();
 }
 void workDeviceWidgets() {
@@ -1651,7 +1862,7 @@ void workDeviceWidgets() {
   state.model.notifyQueryPublication();
 }
 void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
-  if constexpr (!(BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH)) return;
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   if (!local) return;
   auto& state = *local;
   if (state.pending.syncWidget && !state.page.textOnly) {
@@ -1693,6 +1904,11 @@ void workTimeWidgets(bool twelveHour, GlyphFaceProbe probe, void* context) {
     }
     state.model.notifyQueryPublication();
   }
+#else
+  (void)twelveHour;
+  (void)probe;
+  (void)context;
+#endif
 }
 // Serialized worker, at most eight cached-image rows per tick. Close the
 // reader on every tick before another Library worker can use storage.
@@ -1715,8 +1931,8 @@ void workCachedCover(LocalState& state) {
     auto& entry = cache.entries[slot];
     entry.pending = false;
     entry.retryAt = 0;
-    if (!index.read(entry.key, state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord.source)) ||
-        !state.openRecord.path[0] || !nativeCoverRoot) {
+    if (!index.read(entry.key, *state.openRecord) || (selectedRemote() && !storage::valid(state.openRecord->source)) ||
+        !state.openRecord->path[0] || !nativeCoverRoot) {
       // Local binding can arrive after the dashboard publication (e.g. after
       // Home recreated the index). Retry at most once per 256 worker ticks.
       entry.retryAt = (cache.tick + 256) | 1;
@@ -1724,7 +1940,7 @@ void workCachedCover(LocalState& state) {
     }
     // Reuse the native EPUB cache identity and legacy-path resolver. These
     // bounded path strings are cold intent setup, never a row/paint hot path.
-    const auto root = nativeCoverRoot(state.openRecord.path.data());
+    const auto root = nativeCoverRoot(state.openRecord->path.data());
     if (root.empty()) {
       entry.retryAt = (cache.tick + 256) | 1;
       return;
@@ -1841,6 +2057,25 @@ void workLocalLibrary() {
   }
   if (!local) return;
   auto& state = *local;
+  if (state.directory && state.directory->busy()) {
+    const bool wasReady = state.directory->ready();
+    const bool wasFailed = state.directory->failed();
+    // Amortize Home's other background work, then return to input. Stop after
+    // four bounded slices or 75 ms of measured work (one slice may cross it).
+    uint32_t workMs = 0;
+    for (unsigned n = 0; n < 4 && state.directory->busy(); ++n) {
+      state.directory->tick();
+      workMs += state.directory->lastSliceMs();
+      if (workMs >= 75) break;
+    }
+    if (!wasReady && state.directory->nativeCountKnown()) {
+      state.linkedCount = state.directory->nativeBooks();
+      state.linkedOrdinal = state.remote->index().count();
+      state.linkedReady = true;
+    }
+    if (wasReady != state.directory->ready() || wasFailed != state.directory->failed())
+      state.model.notifyQueryPublication();
+  }
   if (state.removal && state.removal->pending && bookWriterIdle()) {
     auto& work = *state.removal;
     work.pending = false;
@@ -1848,16 +2083,16 @@ void workLocalLibrary() {
                                                       : storage::ScopeView{"device", "local"};
     if (work.request.action == BookRemovalAction::Preview) {
       auto& index = selectedRemote() ? state.remote->index() : state.index;
-      bool found = index.read(work.request.book, state.openRecord);
-      if (found && !state.openRecord.path[0] && selectedRemote()) {
+      bool found = index.read(work.request.book, *state.openRecord);
+      if (found && !state.openRecord->path[0] && selectedRemote()) {
         if (!state.acquisition) state.acquisition = makeUniqueNoThrow<AcquisitionWorkspace>();
         found = state.acquisition && state.savedStatsSource &&
                 state.remote->read(work.request.book, state.acquisition->row) &&
-                state.savedStatsSource->localCopyClaim(scope, state.acquisition->row, state.openRecord);
+                state.savedStatsSource->localCopyClaim(scope, state.acquisition->row, *state.openRecord);
       }
-      if (found && state.openRecord.path[0])
-        work.published = work.engine.previewRemoval(work.request, scope, state.openRecord.path.data(),
-                                                    state.openRecord.source.revision);
+      if (found && state.openRecord->path[0])
+        work.published = work.engine.previewRemoval(work.request, scope, state.openRecord->path.data(),
+                                                    state.openRecord->source.revision);
       else {
         work.published = {};
         work.published.owner = work.request.owner;
@@ -1923,7 +2158,8 @@ void workLocalLibrary() {
   }
   workCachedCover(state);
   if (state.editResult.status == LayoutEditStatus::Pending) {
-    state.editResult.status = state.layout.edit(state.editor, state.edit);
+    state.editResult.status =
+        state.editor ? state.layout.edit(*state.editor, state.edit) : LayoutEditStatus::StorageError;
     state.wantedPage = state.edit.kind == LayoutEditKind::Reset && state.editResult.status == LayoutEditStatus::Saved
                            ? 0
                            : state.edit.page;
@@ -1952,14 +2188,14 @@ void workLocalLibrary() {
     state.rescan = false;
     auto provenance = state.index.provenance();
     ++provenance.generation;
-    if (state.source.start() && !state.worker.start(state.source.source(), provenance)) state.source.close();
+    (void)startLocalScan(state, provenance);
   }
   if (state.resolveOpen) {
     state.resolveOpen = false;
     auto& index = selectedRemote() ? state.remote->index() : state.index;
-    const bool indexed = index.read(state.openKey, state.openRecord);
-    if (indexed && !state.openRecord.path[0] && selectedRemote()) resolveSavedCopy(state.openKey, state.openRecord);
-    state.openReady = indexed && state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+    const bool indexed = index.read(state.openKey, *state.openRecord);
+    if (indexed && !state.openRecord->path[0] && selectedRemote()) resolveSavedCopy(state.openKey, *state.openRecord);
+    state.openReady = indexed && state.openRecord->path[0] && Storage.exists(state.openRecord->path.data());
     state.openResult.state = state.openReady ? NativeOpenState::Resolved : NativeOpenState::Missing;
     if (!state.openReady) {
       LOG_ERR("BSI", "Indexed file unavailable; scheduling bounded device-index refresh");
@@ -1988,14 +2224,14 @@ void workLocalLibrary() {
     auto& index = selectedRemote() ? state.remote->index() : state.index;
     if (request.owner.owner != accountPresentation.ticket.owner ||
         request.owner.epoch != accountPresentation.ticket.epoch || !index.summary(request.book, out.book) ||
-        !index.read(request.book, state.openRecord)) {
+        !index.read(request.book, *state.openRecord)) {
       LOG_ERR("BSD", "Detail book is unavailable or retired");
       out.availability = Availability::Unavailable;
     } else {
       out.availability = Availability::Ready;
-      if (!state.openRecord.path[0] && selectedRemote() && bookWriterIdle())
-        resolveSavedCopy(request.book, state.openRecord);
-      out.canOpen = state.openRecord.path[0] && Storage.exists(state.openRecord.path.data());
+      if (!state.openRecord->path[0] && selectedRemote() && bookWriterIdle())
+        resolveSavedCopy(request.book, *state.openRecord);
+      out.canOpen = state.openRecord->path[0] && Storage.exists(state.openRecord->path.data());
       out.canRemove = out.canOpen;
       out.online = selectedRemote() && savedCatalogOnline;
       out.canDownload = selectedRemote() && state.savedStatsSource && state.savedStatsSource->capabilities().delivery;
@@ -2117,24 +2353,34 @@ void workLocalLibrary() {
     }
   }
   const bool scanning = state.worker.busy();
-  if (scanning && !state.worker.tick()) state.source.close();
+  if (scanning && !state.worker.tick() && state.source) state.source->close();
   if (scanning && !state.worker.busy()) {
-    state.source.close();
+    if (state.source) state.source->close();
+    state.source.reset();
     state.requested =
         state.pending.count != 0 || state.pending.personalWidgets || (BOOKSYNC_WIDGET_DUST && state.pending.dust);
   }
   if (selectedRemote() && state.remote->index().ready() && !scanning && !state.openReady && !state.linkedReady &&
-      !state.linkedFailed) {
-    auto& index = state.remote->index();
+      !state.linkedFailed && !(state.directory && !state.directory->ready() && !state.directory->failed())) {
+    auto& store = *state.remote;
+    auto& index = store.index();
+    // One read lease per slice, released before returning to input: reopening
+    // the index and pack for every row cost ~31 SD ops/row and held Home or
+    // Library for ~200 ms per 16 rows (20+ s after a Full refresh landed).
+    const bool lease = !store.readsRetained() && store.retainReads();
     for (unsigned n = 0; n < 16 && state.linkedOrdinal < index.count(); ++n, ++state.linkedOrdinal) {
-      if (!index.read({index.provenance(), state.linkedOrdinal}, state.openRecord)) {
+      if (!index.read({index.provenance(), state.linkedOrdinal}, *state.openRecord)) {
         LOG_ERR("BSC", "Linked catalog count interrupted");
         state.linkedFailed = true;
         break;
       }
-      if (storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
-          Storage.exists(state.openRecord.path.data()))
+      if (storage::valid(state.openRecord->source) && state.openRecord->path[0] &&
+          Storage.exists(state.openRecord->path.data()))
         ++state.linkedCount;
+    }
+    if (lease && !store.retainReads(false)) {
+      LOG_ERR("BSC", "Linked catalog reader release failed");
+      state.linkedFailed = true;
     }
     if (!state.linkedFailed && state.linkedOrdinal == index.count()) {
       state.linkedReady = true;
@@ -2181,16 +2427,18 @@ void workLocalLibrary() {
     state.personalPending =
         (BOOKSYNC_WIDGET_HIGHLIGHT || BOOKSYNC_WIDGET_YEAR_AGO) && state.pending.personalWidgets != 0;
     if (!state.personalPending) state.personal.reset();
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
     state.time.requested =
         state.page.textOnly
             ? 0
             : ((BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH) ? state.pending.timeWidgets
                                                                                         : 0);
+    state.timeMinute = -1;
+#endif
     if (!state.pending.syncWidget || state.page.textOnly) state.sync = {};
     if (!((BOOKSYNC_WIDGET_LIGHT || BOOKSYNC_WIDGET_QUICK_CONTROLS) ? state.pending.deviceWidgets : 0) ||
         state.page.textOnly)
       state.deviceCards = {};
-    state.timeMinute = -1;
     state.batteryPending = (BOOKSYNC_WIDGET_BATTERY && state.pending.battery) && !state.page.textOnly;
     if (!state.batteryPending) {
       state.battery.reset();
@@ -2325,15 +2573,13 @@ void workLocalLibrary() {
   }
   if (BOOKSYNC_WIDGET_DUST && !state.worker.busy() && state.dust && state.dust->tick(currentClock))
     state.model.notifyQueryPublication();
-  if (state.shelves && state.shelves->stage == 0 && state.query && selectedRemote() && !state.openReady) {
-    auto& shelf = *state.shelves;
-    auto& out = shelf.window;
+  if (state.shelves && state.shelves->stage == 0 && selectedRemote() && !state.openReady) {
+    auto& out = *state.shelves;
     auto& index = state.remote->index();
     out.provenance = index.provenance();
     out.total = index.count();
     out.availability = Availability::Ready;
     out.stale = !savedCatalogOnline;
-    out.windowCount = 2;
     out.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
     for (unsigned n = 0; n < 2; ++n) {
       out.windows[n].request = state.pending.windows[n];
@@ -2345,17 +2591,18 @@ void workLocalLibrary() {
     // A frozen, evenly spread catalog sample, salted by the published generation.
     // It is discovery, never a fabricated recommendation or server ranking.
     auto& discover = out.windows[0];
-    const uint32_t count = std::min<uint32_t>(index.count(), std::min<uint16_t>(4, discover.request.limit));
+    const uint32_t count =
+        std::min<uint32_t>(index.count(), std::min<uint16_t>(CatalogShelves::ShelfRows, discover.request.limit));
     const uint32_t seed = index.provenance().generation * 2654435761u ^ uint32_t(index.provenance().owner);
     for (uint32_t i = 0; i < count; ++i) {
       const auto rank = (seed % index.count() + i * index.count() / count) % index.count();
       const BookKey key{index.provenance(), rank};
-      if (!index.summary(key, out.rows[out.count]) || !index.read(key, state.openRecord)) {
+      if (!index.summary(key, out.rows[out.count]) || !index.read(key, *state.openRecord)) {
         out.availability = discover.availability = Availability::Unavailable;
         break;
       }
-      out.fileAvailability[out.count] = storage::valid(state.openRecord.source) && state.openRecord.path[0] &&
-                                                Storage.exists(state.openRecord.path.data())
+      out.fileAvailability[out.count] = storage::valid(state.openRecord->source) && state.openRecord->path[0] &&
+                                                Storage.exists(state.openRecord->path.data())
                                             ? FileAvailability::OnCard
                                             : FileAvailability::ServerOnly;
       ++out.count;
@@ -2363,27 +2610,40 @@ void workLocalLibrary() {
       discover.bytes += sizeof(BookRow);
       out.bytes += sizeof(BookRow);
     }
-    shelf.request.requestId = ++state.queryRequestId;
-    shelf.request.limit = std::min<uint16_t>(4, out.windows[1].request.limit);
-    shelf.request.filter.sort = QuerySort::Added;
-    shelf.request.filter.descending = true;
-    state.query->worker.start(shelf.request);
-    shelf.stage = 1;
+    if (state.query) {
+      auto& request = state.query->worker.stagedRequest();  // Fresh workspace: default request.
+      request.requestId = ++state.queryRequestId;
+      request.limit = std::min<uint16_t>(CatalogShelves::ShelfRows, out.windows[1].request.limit);
+      request.filter.sort = QuerySort::Added;
+      request.filter.descending = true;
+      state.query->source.directory(state.directory.get());
+      state.query->worker.start(request);
+      out.stage = 1;
+    } else {
+      // No scan workspace: Discover stands alone; Recently added says so.
+      out.windows[1].first = out.count;
+      out.availability = out.windows[1].availability = Availability::Unavailable;
+      out.stage = 2;
+      logShelvesSettled(out);
+      state.queryChanged = true;
+    }
   }
   if (state.query && state.query->worker.busy()) {
     state.query->worker.tick();
     if (!state.query->worker.busy()) state.queryChanged = true;
   }
-  if (state.shelves && state.shelves->stage == 1 && state.query && !state.query->worker.busy()) {
-    auto& shelf = *state.shelves;
-    auto& out = shelf.window;
-    state.query->worker.copyResult(shelf.result);
-    const auto& result = shelf.result;
+  if (state.shelves && state.shelves->stage == 1 && (!state.query || !state.query->worker.busy())) {
+    auto& out = *state.shelves;
+    auto& result = out.recent;
+    if (state.query)
+      state.query->worker.copyResult(result);
+    else
+      result.availability = Availability::Unavailable;  // Workspace retired mid-scan.
     auto& recent = out.windows[1];
     recent.first = out.count;
     recent.availability = result.availability;
     if (result.availability == Availability::Ready && result.provenance == out.provenance) {
-      for (uint16_t i = 0; i < result.count && i < 4 && out.count < LibraryRows; ++i) {
+      for (uint16_t i = 0; i < result.count && i < CatalogShelves::ShelfRows && out.count < out.rows.size(); ++i) {
         out.rows[out.count] = result.entries[i].book;
         out.fileAvailability[out.count] =
             result.entries[i].onDevice == QueryTruth::Yes ? FileAvailability::OnCard : FileAvailability::ServerOnly;
@@ -2395,15 +2655,16 @@ void workLocalLibrary() {
     } else {
       out.availability = recent.availability = Availability::Unavailable;
     }
-    shelf.stage = 2;
-    state.query.reset();  // Release the <=48 KiB scan workspace before the dashboard rests.
+    result.clear();
+    out.stage = 2;
+    logShelvesSettled(out);
+    state.query.reset();  // Release the scan workspace before the dashboard rests.
     state.queryChanged = true;
   }
   if (state.queryChanged) {
     state.queryChanged = false;
     state.model.notifyQueryPublication();
-    if (state.shelves && state.shelves->stage == 2)
-      state.shelves->window.publication = state.model.subscribe().sequence;
+    if (state.shelves && state.shelves->stage == 2) state.shelves->publication = state.model.subscribe().sequence;
   }
 }
 bool takeIndexedOpenRequest(std::string& path) {
@@ -2412,7 +2673,7 @@ bool takeIndexedOpenRequest(std::string& path) {
   const auto& index = selectedRemote() ? local->remote->index() : local->index;
   if (local->openKey.provenance != index.provenance()) return false;
   // One user-initiated navigation string, copied into ActivityManager ownership.
-  path = local->openRecord.path.data();
+  path = local->openRecord->path.data();
   return true;
 }
 void invalidateLocalCapture() {

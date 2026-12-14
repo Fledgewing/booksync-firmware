@@ -1,5 +1,6 @@
 #include "ActivityManager.h"
 
+#include "HomeUnwind.h"
 #include "booksync/system/ClockRuntime.h"
 #include "booksync/system/NetworkPhase.h"
 #include "booksync/system/RecoveryRuntime.h"
@@ -19,8 +20,12 @@
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
+#include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
+#if BOOKSYNC_REFRESH_PROFILE
+#include <HalTransferMetrics.h>
+#endif
 #include <I18n.h>
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
 #include <LanguageBenchmark.h>
@@ -31,6 +36,7 @@
 #include <Xtc.h>
 
 #include <algorithm>
+#include <cctype>
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -493,6 +499,38 @@ void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
   LOG_DBG("ACT", "Render task started with %lu-byte stack", static_cast<unsigned long>(renderTaskStackBytes));
 }
 
+namespace {
+SwitchClock::Panel panelClock() {
+  SwitchClock::Panel panel;
+#ifndef SIMULATOR
+  // The simulator's display has no panel clock: no frame is timed there.
+  panel.calls = HalDisplay::panelClock.calls.load(std::memory_order_relaxed);
+  panel.ms = HalDisplay::panelClock.ms.load(std::memory_order_relaxed);
+#endif
+#if BOOKSYNC_REFRESH_PROFILE
+  // Every storage kind (Read .. Sync); Http is the only kind after them.
+  static_assert(unsigned(hal_transfer_metrics::Kind::Http) + 1 == unsigned(hal_transfer_metrics::Kind::Count));
+  for (unsigned kind = 0; kind < unsigned(hal_transfer_metrics::Kind::Http); ++kind)
+    panel.storageCalls += static_cast<uint32_t>(hal_transfer_metrics::calls[kind].load(std::memory_order_relaxed));
+  panel.storageUs = static_cast<uint32_t>(hal_transfer_metrics::storageUs.load(std::memory_order_relaxed));
+#endif
+  return panel;
+}
+
+void logSwitch(SwitchClock& clock, const SwitchClock::Panel& panel, const char* screen) {
+  SwitchClock::Report r;
+  if (!clock.renderEnd(millis(), panel, r)) return;
+  LOG_INF("PERF",
+          "Switch screen=%s total=%lu nav=%lu queue=%lu lock=%lu paint=%lu panel=%lu passes=%lu "
+          "sd=%lu sdops=%lu",
+          screen, static_cast<unsigned long>(r.totalMs), static_cast<unsigned long>(r.navMs),
+          static_cast<unsigned long>(r.queueMs), static_cast<unsigned long>(r.lockMs),
+          static_cast<unsigned long>(r.paintMs), static_cast<unsigned long>(r.panelMs),
+          static_cast<unsigned long>(r.passes), static_cast<unsigned long>(r.sdMs),
+          static_cast<unsigned long>(r.sdOps));
+}
+}  // namespace
+
 void ActivityManager::renderTaskTrampoline(void* param) {
   auto* self = static_cast<ActivityManager*>(param);
   self->renderTaskLoop();
@@ -501,6 +539,7 @@ void ActivityManager::renderTaskTrampoline(void* param) {
 void ActivityManager::renderTaskLoop() {
   while (true) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    const uint32_t lockRequested = millis();
     // Acquire the lock before reading currentActivity to avoid a TOCTOU race
     // where the main task deletes the activity between the null-check and render().
     RenderLock lock;
@@ -526,7 +565,18 @@ void ActivityManager::renderTaskLoop() {
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       BatteryDiagnosticLog::beginDisplayFrame();
 #endif
+      // Copied before render(): the activity may be replaced once it returns.
+      char screen[24];
+      {
+        const char* name = currentActivity->name.c_str();
+        size_t i = 0;
+        for (; i + 1 < sizeof(screen) && name[i]; ++i)
+          screen[i] = isalnum(static_cast<unsigned char>(name[i])) ? name[i] : '_';
+        screen[i] = '\0';
+      }
+      switchClock.renderBegin(lockRequested, millis(), panelClock());
       currentActivity->render(std::move(lock));
+      logSwitch(switchClock, panelClock(), screen);
       currentActivity->reminderFrame_.finishRender(
           currentActivity->isBookReaderActivity(),
           currentActivity->allowsReminderOverlay() && !currentActivity->blocksGlobalInput());
@@ -557,6 +607,13 @@ void ActivityManager::loop() {
   booksync::workRecovery();
   booksync::publishRuntimeClock();
   booksync::networkAdmissionTick();
+  // A transition can wait for network teardown across many loop ticks. Its
+  // requester has already yielded; polling it again can enqueue the same child
+  // repeatedly and replace a pending destination before it is entered.
+  if (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
+    processPendingActivities();
+    return;
+  }
   if (currentActivity && currentActivity->networkEntryRefused) {
     processPendingActivities();
     return;
@@ -715,14 +772,26 @@ void ActivityManager::loop() {
 }
 
 void ActivityManager::processPendingActivities() {
+  // Always run the body: it also forwards requestedUpdate to the render task.
+  const bool pending = pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited);
+  const uint32_t started = millis();
+  processPendingActivitiesNow();
+  const bool navigated =
+      pending && pendingAction == PendingAction::None && !(afterReturnActivity && afterReturnOwnerExited);
+  const uint32_t now = millis();
+  if (navigated) switchClock.navigation(now - started, now);
+}
+
+void ActivityManager::processPendingActivitiesNow() {
   // A deferred full-stack replace waits until its requester has popped and every
   // result handler has settled, then runs as an ordinary Replace.
   while (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
     // Recheck every action: a pop result handler can queue a reader/replace
     // during this same loop. Only nested foreground navigation keeps the phase.
     if (booksync::networkAdmission().busy() &&
-        (!booksync::foregroundNetworkActive() || pendingAction == PendingAction::Replace ||
-         (pendingActivity && pendingActivity->isBookReaderActivity()) ||
+        ((!booksync::foregroundNetworkActive() &&
+          !(pendingAction == PendingAction::Push && pendingActivity && pendingActivity->observesNetworkWork())) ||
+         pendingAction == PendingAction::Replace || (pendingActivity && pendingActivity->isBookReaderActivity()) ||
          (afterReturnActivity && afterReturnOwnerExited)) &&
         !booksync::networkAdmission().finish())
       return;
@@ -946,7 +1015,7 @@ bool ActivityManager::handleGlobalHomeGesture() {
   // behavior, and let drawers/dialogs retain their own dismissal handling.
   if (!currentActivity->isBookReaderActivity() && currentActivity->allowGlobalHomeSwipeGesture() &&
       mappedInput.wasBottomEdgeUpSwipe()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
+    if (!currentActivity->handleHomeGesture()) returnHome();
     return true;
   }
 
@@ -961,7 +1030,7 @@ bool ActivityManager::handleGlobalHomeGesture() {
   // Touch-only devices use an edge swipe as a Home shortcut. Keep that
   // shortcut separate from the X4 Pro's physical Back/Home key.
   if (!mappedInput.hasHomeKey()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
+    if (!currentActivity->handleHomeGesture()) returnHome();
     return true;
   }
 
@@ -1009,6 +1078,7 @@ void ActivityManager::notifyInputLockChanged(const bool locked) {
 }
 
 void ActivityManager::notifyUserInput() {
+  switchClock.input(millis(), panelClock());
   if (currentActivity) currentActivity->onUserInput();
 }
 
@@ -1269,6 +1339,28 @@ void ActivityManager::goToBoot() { goHome(); }
 
 void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
   replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, title, message));
+}
+
+bool ActivityManager::unwindToHome() {
+  if (!currentActivity || currentActivity->isHomeActivity()) return false;
+  const int home = HomeUnwind::target(
+      stackActivities, [](const Activity& activity) { return activity.isHomeActivity(); },
+      pendingAction == PendingAction::None && !pendingHomeReaderTarget && !booksync::reminderOwnsFrame());
+  if (home < 0) return false;
+  // Pop through the existing Home-unwind path; each parent sees a cancel.
+  pendingHomeReaderTarget = stackActivities[home].get();
+  ActivityResult result;
+  result.isCancelled = true;
+  currentActivity->setResult(std::move(result));
+  popActivity();
+  // Same settings-lock contract as a rebuilt Home (booksync::showHome).
+  booksync::refreshSettingsSecurity();
+  booksync::relockSettingsSecurity();
+  return true;
+}
+
+void ActivityManager::returnHome() {
+  if (!unwindToHome()) goHome();
 }
 
 void ActivityManager::goHome(HomeMenuItem, const HalDisplay::RefreshMode initialRefreshMode) {
@@ -1680,4 +1772,13 @@ ActivityManager::ReminderContext ActivityManager::reminderContext() const {
 }
 void ActivityManager::notifyReminderReadingInput() {
   if (currentActivity && currentActivity->isBookReaderActivity()) booksync::reminderInput();
+}
+
+void ActivityManager::parkNetworkCaches() {
+  for (auto& activity : stackActivities) activity->parkNetworkCaches();
+  if (currentActivity) currentActivity->parkNetworkCaches();
+}
+void ActivityManager::restoreNetworkCaches() {
+  for (auto& activity : stackActivities) activity->restoreNetworkCaches();
+  if (currentActivity) currentActivity->restoreNetworkCaches();
 }

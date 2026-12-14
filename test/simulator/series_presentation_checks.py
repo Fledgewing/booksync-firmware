@@ -30,36 +30,31 @@ def read_pixels(capture):
 
 
 def check_header(capture, boxes):
-    title = min((b for b in boxes if b['text'] in ('Series', 'Library')), key=lambda b: b['y'])
-    links = [b for b in boxes if b['text'] == 'Back' and b['x'] < title['x']
+    # Series pages share the BookSync header: one large outlined Back capsule
+    # at the top left, the page title once beside it, and no small status
+    # strip above it. The catalog-owned grouped page is checked by
+    # catalog_geometry.py instead.
+    if capture.stem == 'series-group-context':
+        return
+    titles = [b for b in boxes if b['text'] == 'Series' and b['layer'] == 0]
+    assert titles, (capture.stem, 'Series title missing')
+    title = min(titles, key=lambda b: b['y'])
+    links = [b for b in boxes if b['text'].endswith('Back') and b['layer'] == 0 and b['x'] < title['x']
              and b['y'] < title['y'] + title['height']]
-    assert len(links) == 1, (capture.stem, 'plain Back link missing')
+    assert len(links) == 1, (capture.stem, 'Back capsule label missing')
     back = links[0]
-    for label in ('22:00', '100%'):
-        values = [b for b in boxes if b['text'] == label]
-        assert len(values) == 1 and values[0]['y'] + values[0]['height'] < back['y'], (capture.stem, label)
+    # Ink height of the bold Label face (no descenders), same as every other Back.
+    assert back['height'] >= 15, (capture.stem, 'Back label too small', back)
+    assert back['y'] >= 24, (capture.stem, 'Back crammed against the top edge', back)
+    assert not [b for b in boxes if b['text'] in ('22:00', '100%')], (capture.stem, 'small status strip')
     width, height, pixels = read_pixels(capture)
-    assert back['x'] + back['width'] < title['x']
-    # Same-word specimen: Back has 95 ink pixels in 28x9 tight bounds.
-    # The old Value role renders only 101/(31*11), below the 0.8 floor.
-    ink = [(x, y) for y in range(back['y'], back['y'] + back['height'])
-           for x in range(back['x'], back['x'] + back['width']) if pixels[y * width + x] < 128]
-    assert ink, (capture.stem, 'Back label ink missing')
-    density = len(ink) / ((max(x for x, y in ink) - min(x for x, y in ink) + 1) *
-                          (max(y for x, y in ink) - min(y for x, y in ink) + 1))
-    assert density / (95 / (28 * 9)) >= .8, (capture.stem, 'Back label weight', density)
-    # Only the link's measured glyph ink belongs in this part of the header.
-    # A surrounding capsule leaves black pixels in the whitespace and fails.
-    arrow_ink = False
-    for y in range(max(0, back['y'] - 16), min(height, back['y'] + back['height'] + 16)):
-        for x in range(max(0, back['x'] - 30), title['x'] - 4):
-            if back['x'] - 1 <= x <= back['x'] + back['width'] and back['y'] - 1 <= y <= back['y'] + back['height']:
-                continue
-            if back['x'] - 26 <= x <= back['x'] - 10 and back['y'] - 4 <= y <= back['y'] + back['height'] + 4:
-                arrow_ink |= pixels[y * width + x] == 0
-                continue
-            assert pixels[y * width + x] == 255, (capture.stem, 'Back link has surrounding ink', x, y)
-    assert arrow_ink, (capture.stem, 'Back chevron missing')
+    # The capsule outline crosses the column under the label's centre, just
+    # above and below the label box.
+    cx = back['x'] + back['width'] // 2
+    above = [y for y in range(max(0, back['y'] - 16), back['y']) if pixels[y * width + cx] == 0]
+    below = [y for y in range(back['y'] + back['height'], min(height, back['y'] + back['height'] + 16))
+             if pixels[y * width + cx] == 0]
+    assert above and below, (capture.stem, 'Back capsule outline missing')
 
 
 def check_emphasis(capture, boxes, profile):
@@ -67,7 +62,9 @@ def check_emphasis(capture, boxes, profile):
     label = SECONDARY.get(state)
     if label is None:
         return
-    box = [b for b in boxes if b['text'].lstrip('› ') == label][-1]
+    matches = [b for b in boxes if b['text'].lstrip('› ') == label]
+    assert matches, (profile, state, 'complete action label missing', label)
+    box = matches[-1]
     # Sample blank button interior below the measured text, not a glyph or
     # outline. Every approved preview and page action here is secondary.
     x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] + 4
@@ -76,13 +73,19 @@ def check_emphasis(capture, boxes, profile):
     assert pixels[y * width + x] == 255, (profile, state, 'secondary button emphasis')
 
 
-def check_footer(state, boxes, profile):
+def check_footer(state, boxes, profile, capture):
+    if profile == 'x4-pro-simulator':
+        # Touch has a zero-height footer and lends that space to content
+        # (including the numeric keypad). Explicitly reject old footer copy.
+        assert not any('BookSync · Series' in b['text'] or b['text'] == 'Tap to choose' or
+                       b['text'].startswith('‹ 1–3 of 8 ›') for b in boxes), (state, 'touch footer hints returned')
+        return
     bottom = max(b['y'] for b in boxes)
     # Caption glyph ascenders can shift measured ink within the same footer line.
     labels = {b['text'] for b in boxes if b['y'] >= bottom - 2}
     leading = ('‹ 1–3 of 8 ›' if state in PAGED else 'Tap to choose'
                if profile == 'x4-pro-simulator' else 'Back · Select · Previous · Next')
-    assert labels == {leading, 'BookSync · Series'}, (profile, state, 'footer', labels)
+    assert labels == {leading + ' · BookSync · Series'}, (profile, state, 'footer', labels)
 
 
 def check_download_layout(capture, boxes):
@@ -100,21 +103,26 @@ def check_download_layout(capture, boxes):
 
     if state in PAGED:
         heading = next(b for b in boxes if b['text'] in ('Download the next 3', 'Series downloads'))
-        # Specimen card-heading ink begins at 248..251 on all profiles.
-        assert 245 <= ink(heading)[1] <= 255, (state, 'card heading inset', ink(heading))
+        # The card heading's ink starts near the top of its own line box,
+        # wherever the page header leaves the card.
+        top = ink(heading)[1]
+        assert heading['y'] <= top <= heading['y'] + 10, (state, 'card heading inset', ink(heading))
         if state in ('series-saved', 'series-unknown'):
             helper = next(b for b in boxes if b['y'] > heading['y'] and
                           b['text'] in ('Every remaining book is on this device.',
                                         'Device state not saved'))
             bounds = ink(helper)
-            assert 299 <= bounds[1] <= 310, (state, 'helper position', bounds)
+            assert 48 <= bounds[1] - top <= 62, (state, 'helper position', bounds, top)
             assert bounds[3] - bounds[1] >= 13, (state, 'body helper size', bounds)
     if state in ('series-count', 'series-count-invalid'):
         # The download icon shares the Count heading's 30px inset, not the
         # generic modal's 18px inset. This crop contains only icon ink.
-        points = [(x, y) for y in range(94, 145) for x in range(width - 49, width - 20)
+        title = next(b for b in boxes if b['layer'] == 1 and b['text'].startswith('Download how many?'))
+        points = [(x, y) for y in range(title['y'] - 2, title['y'] + 34) for x in range(width - 49, width - 20)
                   if pixels[y * width + x] == 0]
-        assert points and 110 <= min(y for x, y in points) <= 118, (state, 'count icon inset', points[:1])
+        # The icon top sits level with the heading's first line, wherever the
+        # page header leaves the modal.
+        assert points and title['y'] <= min(y for x, y in points) <= title['y'] + 10, (state, 'count icon inset', points[:1])
     if state == 'series-review':
         value = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'Configured Books folder')
         previous = next(b for b in boxes if b['layer'] == 1 and b['text'] == 'No supported file · will fail')

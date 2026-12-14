@@ -1,0 +1,32 @@
+[
+  {
+    "profile": "x4-pro-simulator",
+    "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+    "programSha256": "0824daac51527d7d62ee5c5d4eca9566c84293dadda6d87d1585ef385c449d28",
+    "screenshots": {
+      "progress": "81556a4c75cecffb0bbbe389ece8dadfe0a5c495892eb1f0877bdb49b6898e08",
+      "preparing": "6e799a4b7849bfdd671c16cddfeeef00aabc4fae32fb85046e9b28c9826a61e8",
+      "memory-pause": "24b788e89b2ea35a7ca0f6028133a43f11b041883d3c07759934658967cbca6f"
+    },
+    "processExitCodes": [
+      75,
+      0
+    ],
+    "passed": true
+  },
+  {
+    "profile": "simulator-X3",
+    "commit": "7b67b3800408add6e41b4b063309dcf0daad1355",
+    "programSha256": "e7fe7b2131ba92605f467cc7eb23ef3c53d37769f78cfe67fafe525bb0bbf840",
+    "screenshots": {
+      "progress": "7bf57b3ebb381695454a693d0c9eef97ad6054669263c15cc776638bf4d51b83",
+      "preparing": "a455ea759d9e7b64981a249e24afa16f592e20db70dabd2460c71c70f7d0137f",
+      "memory-pause": "f3ba2eea50cd2c6f09f4fb6b1d94f1844fc9c014e4c89d7a127159cca7c4c35f"
+    },
+    "processExitCodes": [
+      75,
+      0
+    ],
+    "passed": true
+  }
+]

@@ -9,6 +9,7 @@
 #include <esp_attr.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,23 +24,23 @@ namespace {
 // the Diagnostics page. RTC_NOINIT survives software restarts (as CrossInk's
 // silentReboot flags do); a power-on leaves garbage, caught by the magic.
 constexpr int LINES = 16;
-constexpr int WIDTH = 80;  // RTC memory is small: ~1.7 KB free on the S3
+constexpr int WIDTH = 80;               // RTC memory is small: ~1.7 KB free on the S3
 constexpr uint32_t MAGIC = 0x544c4732;  // "TLOG"
 
 struct Ring {
   uint32_t magic;
-  int head;       // next slot to write
-  int count;      // lines held
-  uint32_t seq;   // lines ever stored
+  int head;      // next slot to write
+  int count;     // lines held
+  uint32_t seq;  // lines ever stored
   char lines[LINES][WIDTH];
 };
 RTC_NOINIT_ATTR Ring s_ring;
 bool s_checked = false;  // this boot
 portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 
-const char* const TAGS[] = {"tailnet",  "microlink", "ml_coord", "ml_coord_tls", "ml_derp",    "ml_filter", "ml_h2",
-                            "ml_net_io", "ml_noise",  "ml_peer_nvs", "ml_stun",  "ml_tcp",     "ml_udp",    "ml_wg_mgr",
-                            "ml_zc",    "wg"};
+const char* const TAGS[] = {
+    "tailnet",  "microlink",   "ml_coord", "ml_coord_tls", "ml_derp", "ml_filter", "ml_h2", "ml_net_io",
+    "ml_noise", "ml_peer_nvs", "ml_stun",  "ml_tcp",       "ml_udp",  "ml_wg_mgr", "ml_zc", "wg"};
 
 bool ours(const char* tag) {
   if (!tag) return false;
@@ -63,8 +64,7 @@ void push(const char* text) {
 void checkRing() {
   if (s_checked) return;
   s_checked = true;
-  if (s_ring.magic != MAGIC || s_ring.head < 0 || s_ring.head >= LINES || s_ring.count < 0 ||
-      s_ring.count > LINES) {
+  if (s_ring.magic != MAGIC || s_ring.head < 0 || s_ring.head >= LINES || s_ring.count < 0 || s_ring.count > LINES) {
     memset(&s_ring, 0, sizeof(s_ring));
     s_ring.magic = MAGIC;
   } else if (s_ring.count) {
@@ -120,7 +120,6 @@ void IRAM_ATTR __wrap_esp_log(esp_log_config_t config, const char* tag, const ch
   }
   va_end(args);
 }
-
 }
 
 // The shim's own lines (TLOG, connect lines): kept and printed directly.
@@ -161,4 +160,26 @@ extern "C" uint32_t tailnet_log_seq(void) {
   const uint32_t v = s_ring.seq;
   portEXIT_CRITICAL(&s_lock);
   return v;
+}
+
+// Build-local MicroLink event sites call this instead of formatting private
+// library messages. LOG_LOCAL_LEVEL remains zero for every other library log.
+extern "C" void tailnet_public_event(unsigned event) {
+  printf("[TAILNET-EVENT] %u %u\n", event, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
+}
+
+extern "C" void tailnet_receive_fault(unsigned code) {
+  static unsigned counts[6] = {};
+  if (!code || code > 6) return;
+  const unsigned count = __atomic_add_fetch(&counts[code - 1], 1, __ATOMIC_RELAXED);
+  // Bound noisy failures to the first occurrence and powers of two.
+  if ((count & (count - 1)) == 0)
+    printf("[TAILNET-FAULT] %u %u %u\n", code, count, unsigned(pdTICKS_TO_MS(xTaskGetTickCount())));
+}
+
+extern "C" void tailnet_public_rate(unsigned rxFrames, unsigned txFrames, unsigned rxBytes, unsigned txBytes,
+                                    unsigned directBytes, unsigned rxDrops, unsigned txDrops, unsigned directDrops,
+                                    unsigned readUs, unsigned wgUs) {
+  printf("[TAILNET-RATE] %u %u %u %u %u %u %u %u %u %u %u\n", unsigned(pdTICKS_TO_MS(xTaskGetTickCount())), rxFrames,
+         txFrames, rxBytes, txBytes, directBytes, rxDrops, txDrops, directDrops, readUs, wgUs);
 }

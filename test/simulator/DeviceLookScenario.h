@@ -15,10 +15,13 @@
 // Small offline visual preview only. No mockup comparison or capture audit.
 namespace deviceLookScenario {
 inline FILE* geometry = nullptr;
+inline FILE* boxes = nullptr;
 inline unsigned footerInk = 0;
-inline void ink(Rect, const char* text, bool) {
+inline void ink(Rect r, const char* text, bool) {
   ++footerInk;
   if (geometry) std::fprintf(geometry, "%s\n", text);
+  // Layout-rule checks (header, rows, footer) read label boxes from here.
+  if (boxes) std::fprintf(boxes, "%d %d %d %d\t%s\n", r.x, r.y, r.width, r.height, text);
 }
 class Fixture final : public booksync::Library {
   booksync::HomePage page{};
@@ -98,13 +101,16 @@ inline bool tick() {
     std::filesystem::create_directories(directory);
     const auto labels = std::filesystem::path(directory) / (std::string(name) + ".txt");
     geometry = std::fopen(labels.c_str(), "w");
-    if (!geometry) std::_Exit(2);
+    boxes = std::fopen((std::filesystem::path(directory) / (std::string(name) + ".boxes")).c_str(), "w");
+    if (!geometry || !boxes) std::_Exit(2);
     BookSyncPresentation::setGeometrySink(ink);
     activityManager.requestUpdateAndWait();
     RenderLock lock;
     BookSyncPresentation::setGeometrySink(nullptr);
     std::fclose(geometry);
+    std::fclose(boxes);
     geometry = nullptr;
+    boxes = nullptr;
     std::filesystem::create_directories(directory);
     const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
     FILE* file = std::fopen(path.c_str(), "wb");
@@ -125,7 +131,7 @@ inline bool tick() {
       if (bool(footerInk) == bool(CROSSINK_APP_CAP_TOUCH)) std::_Exit(3);
     }
     fixture.configure(0);
-    booksync::showHomeScene(renderer, mappedInputManager, fixture);
+    booksync::showHomeScene(renderer, mappedInputManager, fixture, false, booksync::HomeSceneLayout::Device);
   }
   if (frame == 40) {
 #if BOOKSYNC_WIDGET_C3
@@ -143,6 +149,19 @@ inline bool tick() {
     LOG_INF("BSD", "C3 widget data PASS: Continue, Shelf, Browse loaded through WidgetHost");
 #endif
     if (!std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("home");
+#if !BOOKSYNC_WIDGET_C3
+    // A sync parks Home's widget owner (NetworkPhase park()); the Pro keeps
+    // painting Home meanwhile, which must say so rather than show no cards.
+    if (!std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) {
+      {
+        RenderLock lock;
+        activityManager.parkNetworkCaches();
+      }
+      capture("home-syncing");
+      RenderLock lock;
+      activityManager.restoreNetworkCaches();
+    }
+#endif
   }
   if (frame == 45) {
 #if BOOKSYNC_WIDGET_C3
@@ -150,7 +169,7 @@ inline bool tick() {
     booksync::showCatalogScene(renderer, mappedInputManager, catalog);
 #else
     fixture.configure(1);
-    booksync::showHomeScene(renderer, mappedInputManager, fixture);
+    booksync::showHomeScene(renderer, mappedInputManager, fixture, false, booksync::HomeSceneLayout::Device);
 #endif
   }
   if (frame == 85 && !std::getenv("BOOKSYNC_DEVICE_LOOK_REPORT")) capture("library");

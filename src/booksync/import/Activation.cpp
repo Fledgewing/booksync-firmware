@@ -250,20 +250,61 @@ ActivationResult Activation::boot(Credentials& credentials, const import::Identi
       if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
     }
   }
+  // 0.12 builds before this fix rejected a whole 0.11.4 saved-network file
+  // holding a validated octet password (Orbify 0091) or a retained unreadable
+  // profile (0092), and froze Wi-Fi unresolved. Retry from the retained source:
+  // a stale snapshot is kept as .damagedN, an existing runtime Wi-Fi store is
+  // never replaced, and a failure leaves the family unresolved, never blocking
+  // the other families. The legacy source is only read.
+  constexpr unsigned wifi = static_cast<unsigned>(CredentialFamily::Wifi);
+  if (selected != storage::PublishedFile::Missing && (record_[6] & (1u << wifi)) && !(record_[5] & (1u << wifi)) &&
+      Storage.exists(sources[wifi])) {
+    if (repairSnapshot(credentials, wifi) == Repair::Restaged) {
+      record_[5] |= 1u << wifi;
+      record_[6] &= ~(1u << wifi);
+      put32(record_ + 60, checksum(record_, 60));
+      storage::FilePublish writer(recordPaths, validRecord);
+      if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
+    } else {
+      LOG_ERR("BSA", "Wi-Fi import retry deferred; source retained");
+    }
+  }
   if (selected != storage::PublishedFile::Missing)
     for (unsigned i = 0; i < 4; ++i)
       LOG_INF("BSA", "%s import: %s", familyLabels[i],
               (record_[5] & (1u << i))   ? "saved snapshot"
               : (record_[6] & (1u << i)) ? "unresolved"
                                          : "absent");
-  // Frozen proof is the only restore source after cutover. Never inspect or
-  // replay legacy files on an ordinary boot, even if they later change.
+  // Frozen proof is the only restore source after cutover. Legacy files are
+  // read again only when a frozen snapshot itself is unreadable: one damaged
+  // family must not sign out every other family on every later boot.
+  bool repaired = false;
   for (unsigned i = 0; i < 4; ++i) {
     if (!(record_[5] & (1u << i))) continue;
     uint32_t proof = 0;
-    if (!credentials.proof(static_cast<CredentialFamily>(i), snapshots[i], proof) ||
-        proof != get32(record_ + 40 + 4 * i))
-      return fail();
+    const auto family = static_cast<CredentialFamily>(i);
+    if (credentials.proof(family, snapshots[i], proof)) {
+      if (proof != get32(record_ + 40 + 4 * i)) return fail();
+      continue;
+    }
+    switch (repairSnapshot(credentials, i)) {
+      case Repair::Failed:
+        return fail();
+      case Repair::Restaged:
+        break;
+      case Repair::Dropped:
+        // Never guessed: the family is reported unresolved, not signed in.
+        record_[5] &= ~(1u << i);
+        record_[6] |= 1u << i;
+        LOG_INF("BSA", "%s import: %s", familyLabels[i], "source unresolved");
+        break;
+    }
+    repaired = true;
+  }
+  if (repaired) {
+    put32(record_ + 60, checksum(record_, 60));
+    storage::FilePublish writer(recordPaths, validRecord);
+    if (!writer.begin(sizeof(record_)) || !writer.write(record_, sizeof(record_)) || !writer.finish()) return fail();
   }
   for (unsigned family = 0; family < 3; ++family) {
     if (!(record_[5] & (1u << family))) continue;
@@ -277,6 +318,44 @@ ActivationResult Activation::boot(Credentials& credentials, const import::Identi
                    record_[7] == static_cast<unsigned>(import::IdentityStatus::RetainedInPlace) &&
                    std::memcmp(record_ + 8, identity.fingerprint.data(), 32) == 0;
   return ActivationResult::Active;
+}
+bool Activation::retiredFamily(unsigned family) const {
+  // Any removal receipt or retired slot of the family wins over its source.
+  const unsigned count = family == 2 ? record_[56] : (family < 2 ? 1 : 0);
+  for (unsigned index = 0; index < count; ++index) {
+    const unsigned id = family == 2 ? index + 2 : family;
+    if (removed(static_cast<CredentialFamily>(family), index) || scopeState(id) == ScopeState::Retired) return true;
+  }
+  return false;
+}
+Activation::Repair Activation::repairSnapshot(Credentials& credentials, unsigned i) {
+  const auto family = static_cast<CredentialFamily>(i);
+  if (retiredFamily(i) || !Storage.exists(sources[i])) return Repair::Dropped;
+  auto result = credentials.stage(family, sources[i], snapshots[i]);
+  if (result == ImportResult::Conflict) {
+    // Keep the damaged snapshot for diagnosis; never delete owned data.
+    for (const char* path : {snapshots[i].current, snapshots[i].backup}) {
+      if (!Storage.exists(path)) continue;
+      char kept[64];
+      unsigned n = 0;
+      do std::snprintf(kept, sizeof(kept), "%s.damaged%u", path, n);
+      while (Storage.exists(kept) && ++n < 10);
+      if (n == 10 || !Storage.rename(path, kept)) return Repair::Failed;
+    }
+    result = credentials.stage(family, sources[i], snapshots[i]);
+  }
+  LOG_INF("BSA", "%s import: %s", familyLabels[i], importOutcome(result));
+  if (result == ImportResult::IoError || result == ImportResult::Conflict) return Repair::Failed;
+  if (result != ImportResult::Imported && result != ImportResult::AlreadyImported) return Repair::Dropped;
+  uint32_t proof = 0;
+  if (!credentials.proof(family, snapshots[i], proof)) return Repair::Failed;
+  // Scopes were frozen per catalog slot; a different slot count is not the
+  // same login set, so it is reported unresolved rather than remapped.
+  if (family == CredentialFamily::Acquisition && credentials.loginCount(snapshots[i]) != record_[56])
+    return Repair::Dropped;
+  if (family == CredentialFamily::Wifi && !credentials.activateWifi(snapshots[i])) return Repair::Failed;
+  put32(record_ + 40 + 4 * i, proof);
+  return Repair::Restaged;
 }
 bool Activation::removed(CredentialFamily family, size_t index) const {
   unsigned id = 0;

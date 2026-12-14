@@ -264,7 +264,8 @@ MatchReply PhaseHttp::check(const SyncWriterToken&, const MatchQuery& query, boo
   if (query.lastOpen && (!payload_.integerField(",\"lastOpen\":", query.lastOpen))) return {};
   if (!finishPayload()) return {};
   const auto result = perform("/koreader/plugin/match-check", ReplyKind::Match);
-  return {result, result == MatchResult::Ok ? matches_.data() : nullptr, result == MatchResult::Ok ? count_ : 0};
+  return {result, result == MatchResult::Ok ? matches_.data() : nullptr, result == MatchResult::Ok ? count_ : 0,
+          matchAbsent_};
 }
 StatsReply PhaseHttp::upload(const SyncWriterToken&, const StatsQuery& query, bool) {
   if (!begin() || !query.events || !query.count || query.count > LifecycleStats::Batch || !query.bookFileId ||

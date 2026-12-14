@@ -57,7 +57,7 @@ class UpdateActivity final : public Activity {
       x += renderer.drawScaledCodepoint(font, cp, style, x, baseline, scale);
     renderer.endTextClip();
   }
-  kit::Frame frame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame frame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   const char* heading() const {
     return details              ? tr(STR_C3_UP_DETAILS_TITLE)
            : panel.updateMenu() ? tr(STR_C3_UP_MENU_TITLE)

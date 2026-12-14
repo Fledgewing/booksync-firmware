@@ -1,0 +1,113 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 47 tests from 4 test suites.
+[----------] Global test environment set-up.
+[----------] 27 tests from CatalogJobsFixture
+[ RUN      ] CatalogJobsFixture.CoalescesAndCommitsOnlyAtEnd
+[       OK ] CatalogJobsFixture.CoalescesAndCommitsOnlyAtEnd (0 ms)
+[ RUN      ] CatalogJobsFixture.FailedAndCanceledGenerationsPreserveGoodData
+[       OK ] CatalogJobsFixture.FailedAndCanceledGenerationsPreserveGoodData (0 ms)
+[ RUN      ] CatalogJobsFixture.ScopeMismatchAndAccountSwitchNeverPublish
+[       OK ] CatalogJobsFixture.ScopeMismatchAndAccountSwitchNeverPublish (0 ms)
+[ RUN      ] CatalogJobsFixture.OldCancelCannotReleaseNewLease
+[       OK ] CatalogJobsFixture.OldCancelCannotReleaseNewLease (0 ms)
+[ RUN      ] CatalogJobsFixture.AdmissionRefusalDoesNotStartTransport
+[       OK ] CatalogJobsFixture.AdmissionRefusalDoesNotStartTransport (0 ms)
+[ RUN      ] CatalogJobsFixture.RetiredHomeAndTimedOutDeliveryDoNotCancelWorkOrRepaint
+[       OK ] CatalogJobsFixture.RetiredHomeAndTimedOutDeliveryDoNotCancelWorkOrRepaint (0 ms)
+[ RUN      ] CatalogJobsFixture.TeardownRetriesBeforeNewRunAdmission
+[       OK ] CatalogJobsFixture.TeardownRetriesBeforeNewRunAdmission (0 ms)
+[ RUN      ] CatalogJobsFixture.ReadingRevokesActiveRefreshWithoutPublishing
+[       OK ] CatalogJobsFixture.ReadingRevokesActiveRefreshWithoutPublishing (0 ms)
+[ RUN      ] CatalogJobsFixture.RecoverRetainsOpaqueRecordsAndRejectsStaleKeys
+[       OK ] CatalogJobsFixture.RecoverRetainsOpaqueRecordsAndRejectsStaleKeys (0 ms)
+[ RUN      ] CatalogJobsFixture.FullOrReadOnlyStorageNeverReplacesSavedGeneration
+[       OK ] CatalogJobsFixture.FullOrReadOnlyStorageNeverReplacesSavedGeneration (0 ms)
+[ RUN      ] CatalogJobsFixture.EveryStorageBoundaryCutSelectsACompleteGeneration
+F21 cut boundaries: 304 x 2 persistence models
+[       OK ] CatalogJobsFixture.EveryStorageBoundaryCutSelectsACompleteGeneration (21 ms)
+[ RUN      ] CatalogJobsFixture.NewServiceLifetimeNeverReusesAnOldLease
+[       OK ] CatalogJobsFixture.NewServiceLifetimeNeverReusesAnOldLease (0 ms)
+[ RUN      ] CatalogJobsFixture.UnresolvedBindingAndStartFailureReleaseAllResources
+[       OK ] CatalogJobsFixture.UnresolvedBindingAndStartFailureReleaseAllResources (0 ms)
+[ RUN      ] CatalogJobsFixture.ForeignAdmissionAndReturnedAccountCannotReviveRefresh
+[       OK ] CatalogJobsFixture.ForeignAdmissionAndReturnedAccountCannotReviveRefresh (0 ms)
+[ RUN      ] CatalogJobsFixture.AccountTransitionClearsPublishedRowsEvenWithoutActiveRun
+[       OK ] CatalogJobsFixture.AccountTransitionClearsPublishedRowsEvenWithoutActiveRun (0 ms)
+[ RUN      ] CatalogJobsFixture.AccountClearsSnapshotBeforeSlowNetworkDrainCompletes
+[       OK ] CatalogJobsFixture.AccountClearsSnapshotBeforeSlowNetworkDrainCompletes (0 ms)
+[ RUN      ] CatalogJobsFixture.CompleteEmptyCatalogIsReadyButRevocationIsNotEmptySuccess
+[       OK ] CatalogJobsFixture.CompleteEmptyCatalogIsReadyButRevocationIsNotEmptySuccess (0 ms)
+[ RUN      ] CatalogJobsFixture.CapturedSessionScopeCannotBeRelabeledAtDispatch
+[       OK ] CatalogJobsFixture.CapturedSessionScopeCannotBeRelabeledAtDispatch (0 ms)
+[ RUN      ] CatalogJobsFixture.ServerOnlyCatalogPersistsWithoutInventedIdentityOrPath
+[       OK ] CatalogJobsFixture.ServerOnlyCatalogPersistsWithoutInventedIdentityOrPath (0 ms)
+[ RUN      ] CatalogJobsFixture.DeviceIndexCannotReadCatalogV2AsLocalPathRecords
+[       OK ] CatalogJobsFixture.DeviceIndexCannotReadCatalogV2AsLocalPathRecords (0 ms)
+[ RUN      ] CatalogJobsFixture.ForeignGenerationRenamedIntoScopeCannotLeaveReadableRows
+[       OK ] CatalogJobsFixture.ForeignGenerationRenamedIntoScopeCannotLeaveReadableRows (0 ms)
+[ RUN      ] CatalogJobsFixture.RebootIdentityReuseCannotAdoptAnotherAccountsCatalog
+[       OK ] CatalogJobsFixture.RebootIdentityReuseCannotAdoptAnotherAccountsCatalog (0 ms)
+[ RUN      ] CatalogJobsFixture.StableScopeSeparatesServerInstancesAsWellAsAccounts
+[       OK ] CatalogJobsFixture.StableScopeSeparatesServerInstancesAsWellAsAccounts (0 ms)
+[ RUN      ] CatalogJobsFixture.CapturedStableScopeCannotCrossAnOtherwiseMatchingTicket
+[       OK ] CatalogJobsFixture.CapturedStableScopeCannotCrossAnOtherwiseMatchingTicket (0 ms)
+[ RUN      ] CatalogJobsFixture.InventoryCacheDomainCannotReplacePresentationOrForeignScope
+[       OK ] CatalogJobsFixture.InventoryCacheDomainCannotReplacePresentationOrForeignScope (0 ms)
+[ RUN      ] CatalogJobsFixture.CatalogTotalsRecoverWithSameGenerationAndRemainAccountScoped
+[       OK ] CatalogJobsFixture.CatalogTotalsRecoverWithSameGenerationAndRemainAccountScoped (0 ms)
+[ RUN      ] CatalogJobsFixture.TwoHundredEightRowsUseOneGenerationBarrierRatherThanPerRowSync
+[       OK ] CatalogJobsFixture.TwoHundredEightRowsUseOneGenerationBarrierRatherThanPerRowSync (2 ms)
+[----------] 27 tests from CatalogJobsFixture (29 ms total)
+
+[----------] 6 tests from ProjectionStore
+[ RUN      ] ProjectionStore.MissingDurableScopeIsRejectedBeforeAnyIO
+[       OK ] ProjectionStore.MissingDurableScopeIsRejectedBeforeAnyIO (0 ms)
+[ RUN      ] ProjectionStore.FailedAppendPoisonsTheWholeTransaction
+[       OK ] ProjectionStore.FailedAppendPoisonsTheWholeTransaction (0 ms)
+[ RUN      ] ProjectionStore.AllNeutralFieldsRoundTripWithoutPerRecordWorkspace
+[       OK ] ProjectionStore.AllNeutralFieldsRoundTripWithoutPerRecordWorkspace (0 ms)
+[ RUN      ] ProjectionStore.FullWidthProcessEpochIsNotTruncatedIntoDurableIdentity
+[       OK ] ProjectionStore.FullWidthProcessEpochIsNotTruncatedIntoDurableIdentity (0 ms)
+[ RUN      ] ProjectionStore.NumericInventoryLookupIsBoundedAndChecksTheChosenRow
+[       OK ] ProjectionStore.NumericInventoryLookupIsBoundedAndChecksTheChosenRow (13 ms)
+[ RUN      ] ProjectionStore.TenThousandAppendsDoNotPublishOrScanPerRow
+[       OK ] ProjectionStore.TenThousandAppendsDoNotPublishOrScanPerRow (134 ms)
+[----------] 6 tests from ProjectionStore (148 ms total)
+
+[----------] 12 tests from RefreshLifecycle
+[ RUN      ] RefreshLifecycle.OneDurableWarmRestartThenPreparingBeforeMemoryPause
+[       OK ] RefreshLifecycle.OneDurableWarmRestartThenPreparingBeforeMemoryPause (0 ms)
+[ RUN      ] RefreshLifecycle.MarkerFailureAndPreparationCancellationNeverRestart
+[       OK ] RefreshLifecycle.MarkerFailureAndPreparationCancellationNeverRestart (0 ms)
+[ RUN      ] RefreshLifecycle.Row7600ResumesWithoutReplacingPublishedGenerationOrRewritingPrefix
+[       OK ] RefreshLifecycle.Row7600ResumesWithoutReplacingPublishedGenerationOrRewritingPrefix (214 ms)
+[ RUN      ] RefreshLifecycle.QuarantineIsDurableBeforeAnyCheckpointOrActiveDecode
+[       OK ] RefreshLifecycle.QuarantineIsDurableBeforeAnyCheckpointOrActiveDecode (0 ms)
+[ RUN      ] RefreshLifecycle.FailedCheckpointHeadRetainsEarlierDurablePage
+[       OK ] RefreshLifecycle.FailedCheckpointHeadRetainsEarlierDurablePage (6 ms)
+[ RUN      ] RefreshLifecycle.ForeignStageCannotDonateCursorAndStageBypassKeepsCompleteCatalog
+[       OK ] RefreshLifecycle.ForeignStageCannotDonateCursorAndStageBypassKeepsCompleteCatalog (0 ms)
+[ RUN      ] RefreshLifecycle.StartOverOfValidStageDoesNotRearmTheSpentRestart
+[       OK ] RefreshLifecycle.StartOverOfValidStageDoesNotRearmTheSpentRestart (0 ms)
+[ RUN      ] RefreshLifecycle.ForeignCheckpointCopiedIntoSamePathIsQuarantined
+[       OK ] RefreshLifecycle.ForeignCheckpointCopiedIntoSamePathIsQuarantined (0 ms)
+[ RUN      ] RefreshLifecycle.EveryCheckpointPowerCutSelectsOnlyDurableOldOrNewPage
+[       OK ] RefreshLifecycle.EveryCheckpointPowerCutSelectsOnlyDurableOldOrNewPage (13 ms)
+[ RUN      ] RefreshLifecycle.FailedBootBypassPublicationCannotDecodeAfterStorageRecovers
+[       OK ] RefreshLifecycle.FailedBootBypassPublicationCannotDecodeAfterStorageRecovers (0 ms)
+[ RUN      ] RefreshLifecycle.ActiveQuarantineCannotBeClearedByAnotherAccount
+[       OK ] RefreshLifecycle.ActiveQuarantineCannotBeClearedByAnotherAccount (0 ms)
+[ RUN      ] RefreshLifecycle.OrdinaryInterruptedExplicitRefreshReturnsToProgressAtBoot
+[       OK ] RefreshLifecycle.OrdinaryInterruptedExplicitRefreshReturnsToProgressAtBoot (0 ms)
+[----------] 12 tests from RefreshLifecycle (234 ms total)
+
+[----------] 2 tests from RefreshProgress
+[ RUN      ] RefreshProgress.RealSamplesIdleClockWrapAndResumeNeverRegressPercent
+[       OK ] RefreshProgress.RealSamplesIdleClockWrapAndResumeNeverRegressPercent (0 ms)
+[ RUN      ] RefreshProgress.EtaSmoothsBurstsAndSaturatesInsteadOfOverflowing
+[       OK ] RefreshProgress.EtaSmoothsBurstsAndSaturatesInsteadOfOverflowing (0 ms)
+[----------] 2 tests from RefreshProgress (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 47 tests from 4 test suites ran. (412 ms total)
+[  PASSED  ] 47 tests.

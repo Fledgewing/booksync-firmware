@@ -1,0 +1,11 @@
+BookSync
+Sync now
+Library refresh
+Refresh paused to free memory. Nothing is lost.
+Start over resumes the saved refresh. If its
+checkpoint is damaged, it starts a fresh refresh.
+Your saved library stays available.
+› Back
+Start over
+Cancel
+Back · Select · Previous · Next · BookSync 0.12

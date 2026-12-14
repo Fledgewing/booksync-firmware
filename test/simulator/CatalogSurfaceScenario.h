@@ -19,6 +19,13 @@ inline bool connectingFixture() {
   const char* value = std::getenv("BOOKSYNC_SYNC_FAILURE");
   return value && std::strcmp(value, "connecting") == 0;
 }
+inline BookSyncPresentation::Frame catalogFrame() {
+  auto frame = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), false);
+  frame.surface = true;
+  frame.footerPixels = 48;
+  frame.navigationFooter = true;
+  return frame;
+}
 inline bool tick() {
   const auto* output = std::getenv("BOOKSYNC_CATALOG_CAPTURES");
   if (!output) return false;
@@ -67,9 +74,14 @@ inline bool tick() {
 #if CROSSINK_APP_CAP_TOUCH
     touch = mappedInputManager.hasTouch();
     if (touch) {
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int x = safe.x + safe.width - 80, y = 181 * renderer.getScreenHeight() / 800;
+      // Tap wherever the group header is drawn, from its published hit box.
+      auto* controller = booksync::catalogSceneController();
+      int x = 0, y = 0;
+      if (!booksync::catalogScenarioControlTarget(controller->catalogVisibleRows() + 3, x, y)) {
+        LOG_ERR("BSC", "Group header hit box missing");
+        std::fflush(nullptr);
+        std::_Exit(5);
+      }
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     }
@@ -92,9 +104,14 @@ inline bool tick() {
     }
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto back = BookSyncPresentation::frame(renderer, true, false).backLink();
-      mappedInputManager.simulatorInjectTouchDown(back.x + back.width / 2, back.y + back.height / 2);
-      mappedInputManager.simulatorInjectTouchRelease(back.x + back.width / 2, back.y + back.height / 2);
+      int bx = 0, by = 0;
+      if (!booksync::catalogScenarioBackTarget(bx, by)) {
+        LOG_ERR("BSC", "Back capsule hit box missing");
+        std::fflush(nullptr);
+        std::_Exit(5);
+      }
+      mappedInputManager.simulatorInjectTouchDown(bx, by);
+      mappedInputManager.simulatorInjectTouchRelease(bx, by);
     } else
 #endif
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Back);
@@ -103,22 +120,31 @@ inline bool tick() {
     RenderLock lock;
     auto* controller = booksync::catalogSceneController();
     if (controller->catalogPanel() != booksync::CatalogSurface::Panel::Groups ||
-        controller->catalogFocus() != controller->catalogVisibleRows() + 3)
+        controller->catalogFocus() != controller->catalogVisibleRows() + 3) {
+      LOG_ERR("BSC", "Group return failed: panel=%u focus=%u rows=%u", unsigned(controller->catalogPanel()),
+              unsigned(controller->catalogFocus()), unsigned(controller->catalogVisibleRows()));
+      std::fflush(nullptr);
       std::_Exit(6);
+    }
     controller->selectCatalogControl(0);
   }
   // Page forwards/backwards through the kit footer using its rendered hit regions.
   if (scene == 10 && (frame == 8 || frame == 11)) {
     const bool next = frame == 8;
     auto* controller = booksync::catalogSceneController();
-    if (!controller || (!next && controller->catalogOffset() != 5)) std::_Exit(8);
+    if (!controller || (!next && controller->catalogOffset() != 5)) {
+      LOG_ERR("BSC", "Footer route failed: scene=%u next=%u offset=%u", scene, unsigned(next),
+              controller ? unsigned(controller->catalogOffset()) : 999u);
+      std::fflush(nullptr);
+      std::_Exit(8);
+    }
 #if CROSSINK_APP_CAP_TOUCH
     if (mappedInputManager.hasTouch()) {
-      const auto f = BookSyncPresentation::frame(renderer, true, false);
-      const auto footer = f.footer();
-      const int width = (footer.width - 3 * f.unit(18)) / 2;
-      const int x = footer.x + footer.width - f.unit(18) - width + width * (next ? 3 : 1) / 4;
-      const int y = footer.y + footer.height / 2;
+      int x = 0, y = 0;
+      {
+        RenderLock lock;
+        if (!booksync::catalogScenarioPageTarget(next, x, y)) std::_Exit(8);
+      }
       mappedInputManager.simulatorInjectTouchDown(x, y);
       mappedInputManager.simulatorInjectTouchRelease(x, y);
     } else
@@ -234,7 +260,11 @@ inline bool tick() {
     std::fclose(file);
     const auto geometry =
         std::filesystem::path(output) / (std::string(catalogFixture::names[scene]) + ".geometry.json");
-    if (!booksync::writeCatalogGeometry(geometry.c_str())) std::_Exit(8);
+    if (!booksync::writeCatalogGeometry(geometry.c_str())) {
+      LOG_ERR("BSC", "Geometry write failed: scene=%u", scene);
+      std::fflush(nullptr);
+      std::_Exit(8);
+    }
   }
   if (connectingFixture()) return true;
   if (std::getenv("BOOKSYNC_SYNC_FAILURE") && !connectingFixture()) {

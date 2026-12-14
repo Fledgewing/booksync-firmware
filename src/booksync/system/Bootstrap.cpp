@@ -23,6 +23,7 @@
 #include "RecoveryScreen.h"
 #include "booksync/import/Activation.h"
 #include "booksync/services/ServerAdapter.h"
+#include "booksync/system/ClockLabel.h"
 #include "booksync/system/WidgetCopy.h"
 #include "booksync/system/WidgetFocus.h"
 #include "booksync/system/WidgetText.h"
@@ -63,6 +64,7 @@
 #include "booksync/ui/CompactGrid.h"
 #include "booksync/ui/EditorAddRemove.h"
 #include "booksync/ui/Home.h"
+#include "booksync/ui/HomeCards.h"
 #include "booksync/ui/HomeGesture.h"
 #include "booksync/ui/WidgetHost.h"
 #include "booksync/ui/settings/HomeSettingsMenu.h"
@@ -104,6 +106,9 @@ namespace booksync {
 namespace {
 #ifdef SIMULATOR
 Rect noticeTargets[3];
+// Drawn Settings menu row targets; written under the render lock.
+constexpr unsigned kMenuTargetSlots = 16;
+Rect menuTargets[kMenuTargetSlots];
 uint32_t scenePaints = 0;  // Read only while holding RenderLock in the scenario harness.
 #endif
 legacy::Activation upgrade;
@@ -142,6 +147,29 @@ class HomeSettingsActivity;
 #ifdef SIMULATOR
 HomeSettingsActivity* homeSettingsScene = nullptr;
 #endif
+constexpr StrId settingsMenuLabel(SettingsMenuLabel value) {
+  switch (value) {
+    case SettingsMenuLabel::WidgetsMenu:
+      return StrId::STR_HOME_WIDGETS;
+    case SettingsMenuLabel::RemindersMenu:
+      return StrId::STR_REMINDERS;
+    case SettingsMenuLabel::DeviceMenu:
+      return StrId::STR_C4_HUB_TITLE;
+    case SettingsMenuLabel::SyncMenu:
+      return StrId::STR_REFRESH_FULL;
+    case SettingsMenuLabel::ChangesMenu:
+      return StrId::STR_SAVED_CHANGES;
+    case SettingsMenuLabel::StorageMenu:
+      return StrId::STR_C4_STORAGE;
+    case SettingsMenuLabel::ResetMenu:
+      return StrId::STR_SAVED_RESET;
+    case SettingsMenuLabel::RestartMenu:
+      return StrId::STR_RECOVERY_CRASH_SUMMARY_TITLE;
+    case SettingsMenuLabel::BackMenu:
+      return StrId::STR_BACK;
+  }
+  return StrId::STR_BACK;
+}
 class HomeSettingsActivity final : public Activity {
   uint8_t focus = 0;
   SyncStatus sync = SyncStatus::Idle;
@@ -149,15 +177,41 @@ class HomeSettingsActivity final : public Activity {
   const bool returnEditor;
   uint8_t entryCount() const { return HomeSettingsMenu::count(hasRestartReport); }
   HomeSettingsMenu::Item entry(unsigned i) const { return HomeSettingsMenu::item(i, hasRestartReport); }
-  int menuRowHeight() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
-  unsigned rowsPerPage(int top, int bottom) const {
-    return std::max(1, std::min<int>(entryCount(), (bottom - top - menuRowHeight() - 36) / menuRowHeight()));
+  // Same page frame as every settings leaf: kit header, title line, kit rows.
+  struct MenuLayout {
+    BookSyncPresentation::Frame frame;
+    int top, rowHeight;
+    unsigned perPage, first;
+    Rect pager;
+    Rect row(unsigned slot) const { return frame.row(top + int(slot) * rowHeight, rowHeight); }
+    unsigned pages(unsigned count) const { return (count + perPage - 1) / perPage; }
+  };
+  MenuLayout menuLayout() const {
+    namespace kit = BookSyncPresentation;
+    MenuLayout l{kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()), 0, 0, 1, 0, Rect{}};
+    const auto c = l.frame.content();
+    l.top = kit::flow(renderer, l.frame, tr(STR_SETTINGS_TITLE), nullptr).rowsY;
+    l.rowHeight = l.frame.row(0, kit::kSettingsRowPixels).height;
+    const int pagerHeight = DeviceMetrics::target(gpio.deviceIsX3()), gap = l.frame.unit(10);
+    const int bottom = c.y + c.height;
+    unsigned fit = std::max(1, (bottom - l.top) / l.rowHeight);
+    if (fit < entryCount()) fit = std::max(1, (bottom - l.top - pagerHeight - gap) / l.rowHeight);
+    l.perPage = std::min<unsigned>(fit, entryCount());
+    l.first = focus / l.perPage * l.perPage;
+    if (l.perPage < entryCount()) l.pager = Rect{c.x, l.top + int(l.perPage) * l.rowHeight + gap, c.width, pagerHeight};
+    return l;
+  }
+  void turnPage(const MenuLayout& l, bool next) {
+    focus = next                   ? std::min<unsigned>(entryCount() - 1, l.first + l.perPage)
+            : l.first >= l.perPage ? l.first - l.perPage
+                                   : 0;
+    requestUpdate();
   }
   void leaveSettings() {
     if (returnEditor)
       finish();
     else
-      activityManager.goHome();
+      activityManager.returnHome();
   }
 
   void performHomeSettingsAction() {
@@ -171,13 +225,15 @@ class HomeSettingsActivity final : public Activity {
         if (homeLibrary().recoveryView().reports)
           showRecovery(renderer, mappedInput, homeLibrary(), RecoveryScene::Summary);
         break;
-      case Destination::SavedChanges:
+      case Destination::ChangesPage:
         showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::Status);
         break;
       case Destination::Reset:
         showSavedChanges(renderer, mappedInput, homeLibrary(), SavedChangesScene::ResetConfirm);
         break;
       case Destination::Sync:
+        // Emulator proof that the row, not just the menu, took the input.
+        LOG_INF("BSS", "Home settings sync row");
         setNetworkReading(!installNetworkMemory());
         if (sync != SyncStatus::Waiting && sync != SyncStatus::Running)
           syncUnavailable = homeLibrary().submit(Intent::Sync) != CommandStatus::Accepted;
@@ -187,7 +243,7 @@ class HomeSettingsActivity final : public Activity {
       case Destination::Device:
         showDeviceSettings(renderer, mappedInput);
         break;
-      case Destination::Reminders:
+      case Destination::RemindersPage:
         selectRemindersEntry();
         break;
       case Destination::Widgets:
@@ -208,6 +264,12 @@ class HomeSettingsActivity final : public Activity {
   HomeSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, bool returnEditor = false)
       : Activity("Home menu", renderer, input), returnEditor(returnEditor) {}
   void selectRemindersEntry() { showReminderSettings(renderer, mappedInput); }
+  // Pushed over a live Home (returnEditor), this menu is where the user
+  // watches and starts Library sync (Destination::Sync, loop()); opening it
+  // must not end the sync it shows. ActivityManager keeps the network phase
+  // for a pushed observer. The replace path (X3, text-only Home) frees Home
+  // and still ends it.
+  bool observesNetworkWork() const override { return returnEditor; }
   void onEnter() override {
     Activity::onEnter();
 #ifdef SIMULATOR
@@ -215,6 +277,7 @@ class HomeSettingsActivity final : public Activity {
 #endif
     // X3 replaces Home, whose exit retires network admission. This menu is
     // also a non-reading foreground and must admit its Library sync intent.
+    LOG_INF("BSS", "Home settings open");
     hasRestartReport = homeLibrary().recoveryView().reports != 0;
     wasReading = networkAdmission().isReading();
     setNetworkReading(!installNetworkMemory());
@@ -242,16 +305,8 @@ class HomeSettingsActivity final : public Activity {
       requestUpdate();
     }
     const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-      const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-      const int top = safe.y + menuRowHeight() + 24;
-      const unsigned count = rowsPerPage(top, safe.y + safe.height), first = focus / count * count;
-      focus = swipe == MappedInputManager::SwipeDir::Up ? std::min<unsigned>(entryCount() - 1, first + count)
-              : first >= count                          ? first - count
-                                                        : 0;
-      requestUpdate();
-    }
+    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down)
+      turnPage(menuLayout(), swipe == MappedInputManager::SwipeDir::Up);
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       leaveSettings();
     } else {
@@ -264,26 +319,22 @@ class HomeSettingsActivity final : public Activity {
       int x = 0, y = 0;
       bool activate = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
       if (mappedInput.wasScreenTapped(x, y)) {
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-        const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int top = safe.y + menuRowHeight() + 24;
-        if (x >= safe.x && x < safe.x + 120 && y >= safe.y && y < safe.y + menuRowHeight()) {
+        const auto l = menuLayout();
+        auto hit = [x, y](Rect r) { return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height; };
+        if (hit(l.frame.back())) {
           leaveSettings();
           return;
         }
-        const unsigned count = rowsPerPage(top, safe.y + safe.height);
-        const unsigned first = focus / count * count;
-        if (y >= safe.y + safe.height - menuRowHeight()) {
-          focus = x < safe.x + safe.width / 2 ? (first >= count ? first - count : 0)
-                                              : std::min<unsigned>(entryCount() - 1, first + count);
-          requestUpdate();
+        if (hit(l.pager)) {
+          turnPage(l, x >= l.pager.x + l.pager.width / 2);
           return;
         }
-        if (x >= safe.x + 24 && x < safe.x + safe.width - 24 && y >= top &&
-            y < top + int(std::min<unsigned>(count, entryCount() - first)) * menuRowHeight()) {
-          focus = first + (y - top) / menuRowHeight();
-          activate = true;
-        }
+        for (unsigned slot = 0; slot < l.perPage && l.first + slot < entryCount(); ++slot)
+          if (hit(l.row(slot))) {
+            focus = l.first + slot;
+            activate = true;
+            break;
+          }
       }
       if (activate && entry(focus).destination != HomeSettingsMenu::Destination::Sync && settingsSecurityLocked()) {
         auto gate = createSettingsSecurityGate(renderer, mappedInput);
@@ -299,46 +350,41 @@ class HomeSettingsActivity final : public Activity {
   bool allowsReminderOverlay() const override { return true; }
   void render(RenderLock&&) override {
     // Paint uses only menu-local values; Library intent/polling stays in loop().
+    namespace kit = BookSyncPresentation;
     renderer.clearScreen();
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
-    const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-    const int line = renderer.getLineHeight(UI_10_FONT_ID);
-    const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
-    BookSyncPresentation::text(renderer, f, Rect{safe.x + 12, safe.y, 108, menuRowHeight()}, tr(STR_BACK),
-                               BookSyncPresentation::Type::Body, true);
-    BookSyncPresentation::text(renderer, f, Rect{safe.x + 132, safe.y, safe.width - 144, menuRowHeight()},
-                               tr(STR_SETTINGS_TITLE), BookSyncPresentation::Type::Title);
-    const int top = safe.y + menuRowHeight() + 24;
-    const unsigned count = rowsPerPage(top, safe.y + safe.height);
-    const unsigned first = focus / count * count;
-    for (unsigned row = 0; row < std::min<unsigned>(count, entryCount() - first); ++row) {
-      const unsigned i = first + row;
-      renderer.drawRect(safe.x + 24, top + row * menuRowHeight(), safe.width - 48, menuRowHeight(), focus == i ? 3 : 1,
-                        true);
-      const char* label = I18N.get(entry(i).label);
+    const auto l = menuLayout();
+    const auto& f = l.frame;
+    const auto c = f.content();
+    kit::header(renderer, f, tr(STR_SETTINGS_SUBTITLE));
+    kit::paragraph(renderer, f,
+                   Rect{c.x, kit::flow(renderer, f, tr(STR_SETTINGS_TITLE), nullptr).titleY, c.width, f.unit(100)},
+                   tr(STR_SETTINGS_TITLE), kit::Type::Title);
+    const char* status = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
+                         : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
+                         : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
+                         : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
+                         : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
+                                                        : nullptr;
+#ifdef SIMULATOR
+    for (auto& target : menuTargets) target = Rect{};
+#endif
+    for (unsigned slot = 0; slot < l.perPage && l.first + slot < entryCount(); ++slot) {
+      const unsigned i = l.first + slot;
+      const char* label = I18N.get(settingsMenuLabel(entry(i).label));
+      char numbered[96]{};
       if constexpr (CROSSINK_APP_REMINDER_TEXT_LAYOUT) {
-        char numbered[96]{};
         std::snprintf(numbered, sizeof(numbered), tr(STR_REMINDER_NUMBERED_FORMAT), i + 1, label);
-        BookSyncPresentation::text(renderer, f,
-                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
-                                   numbered, BookSyncPresentation::Type::Body);
-      } else
-        BookSyncPresentation::text(renderer, f,
-                                   Rect{safe.x + 36, top + row * menuRowHeight(), safe.width - 72, menuRowHeight()},
-                                   label, BookSyncPresentation::Type::Body);
+        label = numbered;
+      }
+      const bool syncRow = entry(i).destination == HomeSettingsMenu::Destination::Sync;
+      kit::row(renderer, f, l.row(slot), label, syncRow ? status : nullptr, !f.touch && focus == i, !syncRow);
+#ifdef SIMULATOR
+      if (i < kMenuTargetSlots) menuTargets[i] = l.row(slot);
+#endif
     }
-    const char* message = syncUnavailable                ? tr(STR_HOME_SYNC_SETUP)
-                          : sync == SyncStatus::Waiting  ? tr(STR_HOME_SYNC_WAITING)
-                          : sync == SyncStatus::Running  ? tr(STR_HOME_SYNC_RUNNING)
-                          : sync == SyncStatus::Complete ? tr(STR_HOME_SYNC_COMPLETE)
-                          : sync == SyncStatus::Failed   ? tr(STR_SYNC_FAILED_MSG)
-                                                         : "";
-    renderer.drawText(UI_10_FONT_ID, safe.x + 24, top + rowsPerPage(top, safe.y + safe.height) * menuRowHeight() + 8,
-                      message);
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
-    if (!mappedInput.hasTouch()) {
-      BookSyncPresentation::footer(renderer, f, "", tr(STR_SERIES_BUTTON_HINT));
-    }
+    kit::pager(renderer, f, l.pager, l.first / l.perPage, l.pages(entryCount()));
+    kit::footer(renderer, f, tr(STR_SETTINGS_TITLE),
+                f.touch ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT), tr(STR_BOOKSYNC_FOOTER_BRAND));
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
 };
@@ -419,101 +465,155 @@ class ShellActivity final : public Activity {
   HomeGesture homeGesture;
   uint8_t cardFirst = 0;
   char nativeClock[16]{};
-  bool deviceHome() const { return !editorOnly && homeEditorClosed(); }
+#ifdef SIMULATOR
+  bool widgetGridScene = false;
+#endif
+  bool deviceHome() const {
+#ifdef SIMULATOR
+    if (widgetGridScene) return false;
+#endif
+    // One card Home on every device (docs/booksync/x4-redesign.md); the
+    // widget grid remains only inside the Home editor.
+    return !editorOnly && homeEditorClosed();
+  }
   int physicalTarget() const { return DeviceMetrics::target(gpio.deviceIsX3()); }
-  Rect deviceHeader() const {
+  // The card Home (docs/booksync/x4-redesign.md): a large status bar, full
+  // width cards and a tab bar. Geometry lives in booksync/ui/HomeCards.h.
+  homecards::Box cardScreen() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-    return Rect{safe.x, safe.y, safe.width, physicalTarget() + 48};
+    return homecards::Box{safe.x, safe.y, safe.width, safe.height};
   }
-  Rect devicePager() const {
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-    const int hints = mappedInput.hasTouch() ? 0 : 40;
-    return Rect{safe.x, safe.y + safe.height - physicalTarget() - hints, safe.width, physicalTarget()};
+  homecards::Box cardArea() const {
+    const auto s = cardScreen();
+    return homecards::cardsArea(s.x, s.y, s.width, s.y + s.height);
   }
-  uint8_t visibleCards(uint8_t first = UINT8_MAX) const {
-    if (first == UINT8_MAX) first = cardFirst;
-    if (!widgets || first >= widgets->page().count) return 0;
-    uint8_t count = std::min<int>(3, widgets->page().count - first);
-    for (uint8_t offset = 0; offset < count; ++offset) {
-      const auto kind = widgets->page().widgets[first + offset].kind;
-      if (kind == WidgetKind::QuickControls) return offset ? offset : 1;
-      if (kind == WidgetKind::Light || widgets->view(first + offset).count > 1) count = std::min<uint8_t>(count, 2);
-    }
-    return count;
+  homecards::Plan cardPlan(uint8_t first = UINT8_MAX) const {
+    if (!widgets) return {};
+    const auto& page = widgets->page();
+    WidgetKind kinds[HomeWidgets];
+    for (uint8_t i = 0; i < page.count; ++i) kinds[i] = page.widgets[i].kind;
+    return homecards::plan(kinds, page.count, first == UINT8_MAX ? cardFirst : first, cardArea());
   }
-  uint8_t deviceActionRows(uint8_t index) const {
+  uint8_t previousCardScreen() const {
+    const auto& page = widgets->page();
+    WidgetKind kinds[HomeWidgets];
+    for (uint8_t i = 0; i < page.count; ++i) kinds[i] = page.widgets[i].kind;
+    return homecards::previousFirst(kinds, page.count, cardFirst, cardArea());
+  }
+  uint8_t visibleCards() const {
+    const auto p = cardPlan();
+    return p.next - p.first;
+  }
+  homecards::Box cardBox(const homecards::Plan& p, uint8_t widget) const {
+    for (uint8_t s = 0; s < p.count; ++s)
+      if (p.slots[s].widget == widget) return p.slots[s].box;
+    return {};
+  }
+  // Rows a list card shows; menu cards show their tiles.
+  uint8_t cardRows(uint8_t index) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    if (kind == WidgetKind::Lists) return std::min<uint8_t>(homecards::MaxRows, widgets->listsValues(index).count);
+    const auto view = widgets->view(index);
+    return view.rows && view.viewState == WidgetState::Known ? std::min<int>(homecards::MaxRows, view.count) : 0;
+  }
+  // Button focus stops: each row or tile, else the whole card.
+  uint8_t cardItems(uint8_t index) const {
     if (!widgets || index >= widgets->page().count) return 1;
     const auto kind = widgets->page().widgets[index].kind;
-    if (kind == WidgetKind::QuickControls) return 4;
-    if (kind == WidgetKind::Light) return 2;
-    const int rows = std::max(1, (deviceCard(index).height - 50) / physicalTarget());
-    return std::max(1, std::min<int>(rows, widgets->view(index).count));
+    switch (homecards::cardShape(kind)) {
+      case homecards::Shape::Menu:
+        return homecards::menuItems(kind);
+      case homecards::Shape::List:
+        return std::max<uint8_t>(1, cardRows(index));
+      default:
+        return 1;
+    }
+  }
+  // Card hit (-1 heading, 0.. row/tile) to the WidgetHost item it dispatches.
+  int cardDispatchItem(uint8_t index, int hit) const {
+    const auto& page = widgets->page();
+    const auto kind = page.widgets[index].kind;
+    if (homecards::cardShape(kind) != homecards::Shape::List) return hit < 0 ? 0 : hit;
+    const bool rows = cardRows(index) > 0;
+    if (kind == WidgetKind::Lists) return hit < 0 || !rows ? 0 : hit + 1;
+    if (kind == WidgetKind::Browse) return 0;
+    if (page.textOnly || kind == WidgetKind::Recommended) return rows && hit >= 0 ? hit : -1;
+    if (!rows) hit = -1;  // An empty list opens its destination.
+    if (kind == WidgetKind::Shelf) return hit + 1;
+    if (kind == WidgetKind::Discover) return hit < 0 ? 0 : hit + 2;
+    return hit < 0 ? 0 : hit;
+  }
+  void activateCard(uint8_t index, int hit) {
+    focus = index;
+    focusRow = hit < 0 ? 0 : hit;
+    if (widgets->retryWidget(index)) return;
+    const int item = cardDispatchItem(index, hit);
+    if (item >= 0) widgets->dispatchWidget(index, item);
   }
   void stepDeviceFocus(int direction) {
     if (!widgets || !widgets->page().count) return;
-    if (direction > 0 && focusRow + 1 < deviceActionRows(focus))
+    const auto p = cardPlan();
+    if (direction > 0 && focusRow + 1 < cardItems(focus))
       ++focusRow;
     else if (direction < 0 && focusRow)
       --focusRow;
     else {
       const int next = int(focus) + direction;
-      if (next >= cardFirst && next < cardFirst + visibleCards()) {
+      if (next >= p.first && next < p.next) {
         focus = next;
-        focusRow = direction < 0 ? deviceActionRows(focus) - 1 : 0;
+        focusRow = direction < 0 ? cardItems(focus) - 1 : 0;
       } else {
         turnDeviceCards(direction);
+        if (direction < 0 && widgets->page().count) {
+          focus = std::max<int>(cardFirst, cardPlan().next - 1);
+          focusRow = cardItems(focus) - 1;
+        }
         return;
       }
     }
     requestUpdate();
   }
-  int deviceCardHeight(uint8_t index) const {
-    const auto kind = widgets->page().widgets[index].kind;
-    const auto view = widgets->view(index);
-    const int rows = kind == WidgetKind::QuickControls ? 4
-                     : kind == WidgetKind::Light       ? 2
-                                                       : std::max<int>(1, view.count);
-    const int maximum = (devicePager().y - deviceHeader().y - deviceHeader().height - 12) / visibleCards() - 8;
-    return std::min(maximum, 50 + rows * physicalTarget() + 12);
-  }
-  Rect deviceCard(uint8_t index) const {
-    if (index < cardFirst || index >= cardFirst + visibleCards()) return Rect{};
-    const auto h = deviceHeader();
-    int top = h.y + h.height + 12;
-    for (uint8_t i = cardFirst; i < index; ++i) top += deviceCardHeight(i) + DeviceMetrics::gap;
-    return Rect{h.x + 12, top, h.width - 24, deviceCardHeight(index)};
+  void enterHomePage(int page) {
+    if (!widgets || page < 0 || page >= widgets->page().pages || page == widgets->page().page) return;
+    widgets->enter(page);
+    cardFirst = focus = focusRow = 0;
+    requestUpdate();
   }
   void turnDeviceCards(int direction) {
     if (!widgets) return;
-    int next = cardFirst + visibleCards();
-    if (direction < 0) {
-      next = 0;
-      while (next + visibleCards(next) < cardFirst) next += visibleCards(next);
-    }
-    if (next >= 0 && next < widgets->page().count && next != cardFirst) {
-      cardFirst = next;
-    } else {
-      const int page = int(widgets->page().page) + direction;
-      if (page >= 0 && page < widgets->page().pages) {
-        widgets->enter(page);
-        cardFirst = 0;
-      }
+    const auto p = cardPlan();
+    if (direction > 0 && p.next < widgets->page().count && p.next != cardFirst)
+      cardFirst = p.next;
+    else if (direction < 0 && cardFirst)
+      cardFirst = previousCardScreen();
+    else {
+      enterHomePage(int(widgets->page().page) + direction);
+      return;
     }
     focus = cardFirst;
     focusRow = 0;
     requestUpdate();
   }
-  bool deviceHomeInput() {
-    if (!deviceHome()) return false;
-    char clock[sizeof(nativeClock)]{};
-    if (!halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-      const auto value = library.clockStatus();
-      if (value.hasDateTime()) std::snprintf(clock, sizeof(clock), "%02u:%02u", value.local.hour, value.local.minute);
+  void openTab(homecards::Tab tab) {
+    if (tab == homecards::Tab::Settings) {
+      openHomeSettings();
+    } else if (tab == homecards::Tab::Library) {
+      library.submit(Intent::BrowseLibrary);
+    } else if (widgets) {
+      // Home again turns to the next widget page (Home, Stats, ...), so every
+      // page is one tap away and the first tap always lands on Home.
+      const auto& page = widgets->page();
+      if (cardFirst) {
+        cardFirst = focus = focusRow = 0;
+        requestUpdate();
+      } else
+        enterHomePage(page.page + 1 < page.pages ? page.page + 1 : 0);
     }
-    if (std::strcmp(clock, nativeClock)) {
-      std::memcpy(nativeClock, clock, sizeof(clock));
-      requestUpdate();
-    }
+  }
+  // Shared by the grid and card Homes: swipe up from the bottom edge opens
+  // Settings and horizontal swipes turn pages. Card Homes also scroll cards.
+  bool homeGestureInput() {
+    if (!homeEditorClosed() || editorOnly) return false;
     int x = 0, y = 0;
     const bool multiple = gpio.getTouchSnapshot().reportedCount > 1;
     if (mappedInput.wasScreenTouchDown(x, y))
@@ -523,24 +623,71 @@ class ShellActivity final : public Activity {
     const auto action = homeGesture.trackHomeContact(false, held, mappedInput.wasScreenTouchReleased(), multiple, x, y,
                                                      millis(), renderer.getScreenHeight(), physicalTarget());
     if (action == HomeGesture::Action::Settings) {
-      showHomeSettings(renderer, mappedInput);
+      openHomeSettings();
       return true;
     }
     if (widgets && (action == HomeGesture::Action::Next || action == HomeGesture::Action::Previous)) {
-      const int next = int(widgets->page().page) + (action == HomeGesture::Action::Next ? 1 : -1);
-      if (next >= 0 && next < widgets->page().pages) {
-        widgets->enter(next);
-        cardFirst = focus = focusRow = 0;
-        requestUpdate();
-      }
+      enterHomePage(int(widgets->page().page) + (action == HomeGesture::Action::Next ? 1 : -1));
       return true;
     }
-    if (action == HomeGesture::Action::Up || action == HomeGesture::Action::Down) {
+    if (deviceHome() && (action == HomeGesture::Action::Up || action == HomeGesture::Action::Down)) {
       turnDeviceCards(action == HomeGesture::Action::Up ? 1 : -1);
       return true;
     }
-    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
+    return false;
+  }
+  // Push Settings over this live Home so leaving it is a pop, not a rebuild of
+  // Home's library, widgets and artwork from SD. X3 and the parked text-only
+  // Home keep the replace: they free Home's memory while Settings is open.
+  // Every Settings entry (tab, status bar, swipe up) comes through here.
+  void openHomeSettings() {
+#if CROSSINK_APP_CAP_REMINDERS || CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    if (!widgets || editorOnly || BOOKSYNC_WIDGET_C3 || widgets->page().textOnly) {
       showHomeSettings(renderer, mappedInput);
+      return;
+    }
+    // Keep this Home and its Library owned by the activity stack. The menu
+    // returns an action; it never substitutes the default Library or opens a
+    // second Home editor over this one.
+    auto settings = makeUniqueNoThrow<HomeSettingsActivity>(renderer, mappedInput, true);
+    if (!settings) {
+      LOG_ERR("BSH", "Cannot allocate Home settings");
+      return;
+    }
+    startActivityForResult(std::move(settings), [this](const ActivityResult& result) {
+#if CROSSINK_APP_CAP_HOME_EDITOR
+      const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
+      if (!result.isCancelled && selected && selected->index == 0) {
+        editor.enter();
+        requestUpdate();
+      }
+#else
+      (void)result;
+#endif
+    });
+#else
+    showHomeSettings(renderer, mappedInput);
+#endif
+  }
+  uint16_t cardBattery = UINT16_MAX;
+  bool deviceHomeInput() {
+    if (!deviceHome()) return false;
+    char clock[sizeof(nativeClock)]{};
+    clockLabel(library.clockStatus(), clock, sizeof(clock), SETTINGS.clockFormat == 1);
+    const auto battery = library.deviceStatus().battery;
+    const uint16_t percent = battery.percentKnown && battery.percent <= 100 ? battery.percent : UINT16_MAX;
+    if (std::strcmp(clock, nativeClock) || percent != cardBattery) {
+      std::memcpy(nativeClock, clock, sizeof(clock));
+      cardBattery = percent;
+      requestUpdate();
+    }
+    int x = 0, y = 0;
+    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Right))) {
+      openTab(homecards::Tab::Settings);
+      return true;
+    }
+    if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Left))) {
+      openTab(homecards::Tab::Library);
       return true;
     }
     if (mappedInput.wasReleased(mappedInput.menuButton(MappedInputManager::Button::Down))) {
@@ -552,135 +699,376 @@ class ShellActivity final : public Activity {
       return true;
     }
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) && widgets && widgets->page().count) {
-      const auto kind = widgets->page().widgets[focus].kind;
-      const unsigned item = kind == WidgetKind::Shelf      ? focusRow + 1
-                            : kind == WidgetKind::Discover ? focusRow + 2
-                                                           : focusRow;
-      if (!widgets->retryWidget(focus)) widgets->dispatchWidget(focus, item);
+      activateCard(focus, focusRow);
       return true;
     }
-    if (mappedInput.wasScreenTapped(x, y)) {
-      const auto h = deviceHeader();
-      if (y >= h.y && y < h.y + h.height && x >= h.x + h.width - 160) {
-        showHomeSettings(renderer, mappedInput);
+    if (!mappedInput.wasScreenTapped(x, y)) return false;
+    const auto screen = cardScreen();
+    // The battery half of the status bar is a second, familiar way into Settings.
+    if (y < screen.y + homecards::StatusPixels && x >= screen.x + screen.width / 2) {
+      LOG_INF("BSQI", "Input preparing=%u action=1", unsigned(library.catalogPreparation().preparingCatalog));
+      openTab(homecards::Tab::Settings);
+      return true;
+    }
+    for (uint8_t t = 0; t < homecards::TabCount; ++t)
+      if (homecards::tabBox(screen.x, screen.width, screen.y + screen.height, t, homecards::TabCount).encloses(x, y)) {
+        LOG_INF("BSQI", "Input preparing=%u tab=%u", unsigned(library.catalogPreparation().preparingCatalog),
+                unsigned(t));
+        openTab(homecards::TabOrder[t]);
         return true;
       }
-      const auto nav = devicePager();
-      if (y >= nav.y && y < nav.y + nav.height) {
-        turnDeviceCards(x < nav.x + nav.width / 2 ? -1 : 1);
-        return true;
-      }
-      if (widgets)
-        for (uint8_t i = cardFirst; i < cardFirst + visibleCards(); ++i) {
-          const auto r = deviceCard(i);
-          if (x < r.x || x >= r.x + r.width || y < r.y || y >= r.y + r.height) continue;
-          const auto view = widgets->view(i);
-          const auto kind = widgets->page().widgets[i].kind;
-          const int row = std::max(0, (y - r.y - 50) / physicalTarget());
-          focus = i;
-          focusRow = row;
-          if (kind == WidgetKind::QuickControls || kind == WidgetKind::Light || view.count) {
-            const unsigned count = kind == WidgetKind::QuickControls ? 4 : kind == WidgetKind::Light ? 2 : view.count;
-            if (unsigned(row) < count && !widgets->retryWidget(i)) {
-              const unsigned item = kind == WidgetKind::Shelf ? row + 1 : kind == WidgetKind::Discover ? row + 2 : row;
-              widgets->dispatchWidget(i, item);
-            }
-          } else if (!widgets->retryWidget(i))
-            widgets->dispatchWidget(i, 0);
-          return true;
-        }
+    if (!widgets) return false;
+    const auto p = cardPlan();
+    for (uint8_t s = 0; s < p.count; ++s) {
+      const auto i = p.slots[s].widget;
+      const int hit = homecards::cardHit(widgets->page().widgets[i].kind, p.slots[s].box, x, y);
+      if (hit == -2) continue;
+      activateCard(i, hit);
+      return true;
     }
     return false;
   }
-  void paintDeviceHome() {
-    namespace kit = BookSyncPresentation;
-    const auto f = kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
-    const auto h = deviceHeader();
-    const int target = physicalTarget();
-    kit::text(renderer, f, Rect{h.x + 12, h.y, h.width - 24, 36},
-              nativeClock[0] ? nativeClock : tr(STR_HOME_CLOCK_EMPTY), kit::Type::Body);
-    kit::text(renderer, f, Rect{h.x + 12, h.y + 40, h.width - 184, target},
-              widgets ? pageLabel(widgets->page()) : tr(STR_HOME), kit::Type::Title);
-    const Rect settings{h.x + h.width - 160, h.y + 40, 148, target};
-    kit::outline(renderer, f, settings);
-    kit::text(renderer, f, settings, tr(STR_SETTINGS_TITLE), kit::Type::Body, true);
-    if (widgets)
-      for (uint8_t i = cardFirst; i < cardFirst + visibleCards(); ++i) {
-        const auto r = deviceCard(i);
-        const auto view = widgets->view(i);
-        const auto kind = widgets->page().widgets[i].kind;
-        renderer.drawRoundedRect(r.x, r.y, r.width, r.height, !mappedInput.hasTouch() && focus == i ? 3 : 1, 9, true);
-        kit::text(renderer, f, Rect{r.x + 12, r.y + 8, r.width - 24, 36}, widgetTitle(kind), kit::Type::Label);
-        const int rows = std::max(1, (r.height - 50) / target);
-        if (view.rows && view.count) {
-          for (int row = 0; row < std::min<int>(rows, view.count); ++row) {
-            const Rect cell{r.x + 12, r.y + 50 + row * target, r.width - 24, target};
-            kit::text(renderer, f, Rect{cell.x, cell.y, cell.width, 24}, view.rows[row].title.data(), kit::Type::Body);
-            if (view.rows[row].progressKnown) {
-              char progress[16];
-              std::snprintf(progress, sizeof(progress), tr(STR_SERIES_PERCENT_FORMAT), view.rows[row].progressPercent);
-              kit::text(renderer, f, Rect{cell.x, cell.y + 24, cell.width, 20}, progress, kit::Type::Body);
-            }
-            if (row) renderer.drawLine(cell.x, cell.y, cell.x + cell.width, cell.y);
-          }
-        } else if (kind == WidgetKind::Light || kind == WidgetKind::QuickControls) {
-          const int count = kind == WidgetKind::Light ? 2 : 4;
-          for (int row = 0; row < std::min(rows, count); ++row)
-            kit::text(renderer, f, Rect{r.x + 12, r.y + 50 + row * target, r.width - 24, target},
-                      kind == WidgetKind::Light ? row ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE)
-                                                : controlLabel(row),
-                      kit::Type::Body);
-        } else {
-          char value[96]{};
-          const char* label = stateText(view.viewState);
-          if (const auto stats = widgets->statsCard(i);
-              stats && stats->state == StatsCardState::Ready && stats->value.known) {
-            if (kind == WidgetKind::Streak)
-              std::snprintf(value, sizeof(value), tr(STR_HOME_STATS_DAYS_FORMAT),
-                            static_cast<unsigned long long>(stats->value.value));
-            else if (kind == WidgetKind::Week || kind == WidgetKind::Today || kind == WidgetKind::Year ||
-                     kind == WidgetKind::Monthly || kind == WidgetKind::Forecast)
-              std::snprintf(value, sizeof(value), tr(STR_HOME_STATS_TIME_FORMAT),
-                            static_cast<unsigned long long>(stats->hours),
-                            static_cast<unsigned long long>(stats->minutes));
-            else if (kind == WidgetKind::Goal && stats->best.known) {
-              const int used =
-                  std::snprintf(value, sizeof(value), "%llu ", static_cast<unsigned long long>(stats->value.value));
-              if (used > 0 && unsigned(used) < sizeof(value))
-                std::snprintf(value + used, sizeof(value) - used, tr(STR_HOME_STATS_GOAL_TARGET_FORMAT),
-                              static_cast<unsigned long long>(stats->best.value));
-            } else
-              std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(stats->value.value));
-            label = value;
-          } else if (kind == WidgetKind::Clock && nativeClock[0])
-            label = nativeClock;
-          else if (kind == WidgetKind::Battery) {
-            const auto battery = library.deviceStatus().battery;
-            if (battery.percentKnown) {
-              std::snprintf(value, sizeof(value), tr(STR_HOME_HEADER_BATTERY_FORMAT), battery.percent);
-              label = value;
-            }
-          } else if (kind == WidgetKind::Sync)
-            label = tr(STR_HOME_SYNC_NOW);
-          else if (kind == WidgetKind::Library && widgets->libraryValues().booksKnown) {
-            const auto& summary = widgets->libraryValues();
-            if (summary.onCardKnown)
-              std::snprintf(value, sizeof(value), tr(STR_HOME_BOOK_COUNT_FORMAT),
-                            static_cast<unsigned long>(summary.onCard));
-            else
-              std::snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(summary.books));
-            label = value;
-          } else if (view.viewState == WidgetState::Known)
-            label = tr(STR_HOME_CONTROL_READY);
-          const auto role = isStatsWidget(kind) || kind == WidgetKind::Clock || kind == WidgetKind::Battery
-                                ? kit::Type::Title
-                                : kit::Type::Body;
-          kit::text(renderer, f, Rect{r.x + 12, r.y + 50, r.width - 24, target}, label, role);
+  bool refreshConfirmHeld = false;
+  bool refreshHoldInput() {
+    if (!widgets || !widgets->page().count) return false;
+    const auto refreshAction = [&](uint8_t widget, unsigned row) {
+      const auto kind = widgets->page().widgets[widget].kind;
+      return (kind == WidgetKind::Sync && row == 0) || (kind == WidgetKind::QuickControls && row == 3);
+    };
+    if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) refreshConfirmHeld = false;
+    if (refreshConfirmHeld) return true;
+    if (focus < widgets->page().count && refreshAction(focus, focusRow) &&
+        mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= 1000) {
+      refreshConfirmHeld = true;
+      mappedInput.suppressNextConfirmRelease();
+      widgets->dispatchWidget(focus, focusRow, true);
+      return true;
+    }
+    int x = 0, y = 0;
+    unsigned long heldMs = 0;
+    if (!mappedInput.isScreenTouchTapCandidate(x, y, heldMs)) return false;
+    const auto plan = deviceHome() ? cardPlan() : homecards::Plan{};
+    for (uint8_t i = 0; i < widgets->page().count; ++i) {
+      unsigned row = 0;
+      if (deviceHome()) {
+        const auto box = cardBox(plan, i);
+        const int hit = homecards::cardHit(widgets->page().widgets[i].kind, box, x, y);
+        if (hit == -2) continue;
+        row = unsigned(std::max(0, hit));
+      } else {
+        const auto rect = tileRect(i);
+        if (x < rect.x || x >= rect.x + rect.width || y < rect.y || y >= rect.y + rect.height) continue;
+        row = widgets->hitWidgetRow(i, widgetBox(i), x - rect.x, y - rect.y);
+      }
+      if (!refreshAction(i, row)) return false;
+      if (heldMs >= 1000) {
+        mappedInput.suppressCurrentTouchContact();
+        widgets->dispatchWidget(i, row, true);
+      }
+      return true;  // Keep a short refresh contact away from Home's editor hold.
+    }
+    return false;
+  }
+  // --- Card Home painting ---------------------------------------------------
+  using CardType = BookSyncPresentation::Type;
+  Rect cardRect(homecards::Box b) const { return Rect{b.x, b.y, b.width, b.height}; }
+  void cardText(homecards::Box b, const char* label, CardType type, bool centered = false, bool black = true) const {
+    BookSyncPresentation::text(renderer, cardFrame(), cardRect(b), label, type, centered, black);
+  }
+  BookSyncPresentation::Frame cardFrame() const {
+    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+  }
+  void paintStatusBar() const {
+    const auto s = cardScreen();
+    const int m = homecards::Margin, h = homecards::StatusPixels;
+    cardText({s.x + m, s.y, s.width / 2, h}, nativeClock[0] ? nativeClock : I18N.get(homeClockUnknownCopy()),
+             CardType::Display);
+    // Battery: a drawn cell and a bold percentage, right aligned.
+    char percent[16]{};
+    if (cardBattery <= 100) std::snprintf(percent, sizeof(percent), "%u%%", unsigned(cardBattery));
+    const int textWidth = percent[0] ? renderer.getTextWidth(BookSyncPresentation::font(CardType::Title), percent,
+                                                             BookSyncPresentation::weight(CardType::Title))
+                                     : 0;
+    const int right = s.x + s.width - m;
+    const int cellW = 36, cellH = 20, cellY = s.y + (h - cellH) / 2;
+    const int cellX = right - cellW - 4;
+    renderer.drawRect(cellX, cellY, cellW, cellH, 2, true);
+    renderer.fillRect(cellX + cellW, cellY + 6, 4, cellH - 12, true);
+    if (cardBattery <= 100) renderer.fillRect(cellX + 4, cellY + 4, (cellW - 8) * cardBattery / 100, cellH - 8, true);
+    if (percent[0]) cardText({cellX - 8 - textWidth, s.y, textWidth, h}, percent, CardType::Title);
+    const auto preparation = library.catalogPreparation();
+    if (preparation.preparingCatalog) {
+      char progress[48];
+      std::snprintf(progress, sizeof(progress), "%s %u/%u", tr(STR_INDEXING), unsigned(preparation.preparedBooks),
+                    unsigned(preparation.preparationBooks));
+      cardText({s.x + s.width / 2 - 70, s.y, 140, h}, progress, CardType::Caption, true);
+    }
+    renderer.fillRect(s.x, s.y + h - 2, s.width, 2, true);
+  }
+  void paintTabBar() const {
+    const auto s = cardScreen();
+    const int bottom = s.y + s.height;
+    renderer.fillRect(s.x, bottom - homecards::TabPixels, s.width, 2, true);
+    for (uint8_t t = 0; t < homecards::TabCount; ++t) {
+      const auto tab = homecards::TabOrder[t];
+      const auto b = homecards::tabBox(s.x, s.width, bottom, t, homecards::TabCount);
+      const bool active = tab == homecards::Tab::Home;
+      const char* label = tab == homecards::Tab::Home      ? tr(STR_HOME)
+                          : tab == homecards::Tab::Library ? tr(STR_LIBRARY)
+                                                           : tr(STR_SETTINGS_SHORT);
+      const int pages = widgets ? widgets->page().pages : 1;
+      // Inset 4 px top and bottom so the label never runs off the screen edge.
+      const int labelH = (active && pages > 1 ? b.height - 16 : b.height) - 8;
+      // Active tab: black text on white with a thick bar on top. Inverted
+      // labels ghost on a fast e-ink refresh, so no tab is drawn white on black.
+      if (active) renderer.fillRect(b.x + 8, b.y, b.width - 16, 6, true);
+      cardText({b.x + 6, b.y + 4, b.width - 12, labelH}, active && widgets ? pageLabel(widgets->page()) : label,
+               active ? CardType::Title : CardType::Label, true);
+      if (active && pages > 1) {
+        // Page dots: the current page filled, the others outlined.
+        const int dot = 8, gap = 8, width = pages * dot + (pages - 1) * gap;
+        int x = b.x + (b.width - width) / 2;
+        for (int p = 0; p < pages; ++p, x += dot + gap) {
+          if (p == widgets->page().page)
+            renderer.fillRect(x, b.y + b.height - 16, dot, dot, true);
+          else
+            renderer.drawRect(x, b.y + b.height - 16, dot, dot, 1, true);
         }
       }
-    if (!mappedInput.hasTouch()) kit::footer(renderer, f, "", tr(STR_SERIES_BUTTON_HINT));
-    renderer.displayBuffer(initialRefresh);
-    initialRefresh = HalDisplay::FAST_REFRESH;
+    }
+  }
+  bool cardFocused(uint8_t index) const { return !mappedInput.hasTouch() && focus == index; }
+  void paintCardEmpty(homecards::Box area, uint8_t index) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    BookSyncPresentation::paragraph(renderer, cardFrame(), cardRect(area),
+                                    I18N.get(homeCardCopy(kind, widgets->view(index).viewState)), CardType::Body);
+  }
+  void formatStat(uint8_t index, char* value, size_t size) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    value[0] = 0;
+    if (kind == WidgetKind::Clock) {
+      if (nativeClock[0]) std::snprintf(value, size, "%s", nativeClock);
+      return;
+    }
+    if (kind == WidgetKind::Battery) {
+      if (cardBattery <= 100) std::snprintf(value, size, "%u%%", unsigned(cardBattery));
+      return;
+    }
+    const auto stats = widgets->statsCard(index);
+    if (!stats || stats->state != StatsCardState::Ready || !stats->value.known) return;
+    const auto n = static_cast<unsigned long long>(stats->value.value);
+    if (kind == WidgetKind::Week || kind == WidgetKind::Today || kind == WidgetKind::Year ||
+        kind == WidgetKind::Monthly || kind == WidgetKind::Forecast) {
+      // Ten hours or more reads as whole hours so the number fits a half card.
+      if (stats->hours >= 10)
+        std::snprintf(value, size, tr(STR_HOME_STATS_HOURS_FORMAT), static_cast<unsigned long long>(stats->hours));
+      else
+        std::snprintf(value, size, tr(STR_HOME_STATS_TIME_FORMAT), static_cast<unsigned long long>(stats->hours),
+                      static_cast<unsigned long long>(stats->minutes));
+    } else if (kind == WidgetKind::Goal && stats->best.known)
+      std::snprintf(value, size, "%llu/%llu", n, static_cast<unsigned long long>(stats->best.value));
+    else
+      std::snprintf(value, size, "%llu", n);
+  }
+  void paintStatCard(homecards::Box b, uint8_t index) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    const int pad = homecards::Pad;
+    cardText({b.x + pad, b.y + 12, b.width - 2 * pad, 28}, widgetTitle(kind), CardType::Label);
+    char value[48];
+    formatStat(index, value, sizeof(value));
+    const homecards::Box rest{b.x + pad, b.y + 44, b.width - 2 * pad, b.height - 52};
+    if (!value[0]) {
+      paintCardEmpty(rest, index);
+      return;
+    }
+    cardText({rest.x, rest.y, rest.width, 46}, value, CardType::Display);
+    if (kind == WidgetKind::Streak) cardText({rest.x, rest.y + 48, rest.width, 26}, tr(STR_STATS_DAYS), CardType::Body);
+  }
+  void paintHeroCard(homecards::Box b, uint8_t index) const {
+    const auto view = widgets->view(index);
+    const int pad = homecards::Pad;
+    cardText({b.x + pad, b.y + 12, b.width - 2 * pad, 28}, widgetTitle(WidgetKind::Continue), CardType::Label);
+    const homecards::Box body{b.x + pad, b.y + 44, b.width - 2 * pad, b.height - 56};
+    if (view.viewState != WidgetState::Known || !view.rows || !view.count) {
+      paintCardEmpty(body, index);
+      return;
+    }
+    const auto& row = view.rows[0];
+    BookSyncPresentation::paragraph(renderer, cardFrame(), Rect{body.x, body.y, body.width, 64}, row.title.data(),
+                                    CardType::Title);
+    if (!row.progressKnown) return;
+    const int barY = b.y + b.height - 36, barW = body.width - 80;
+    renderer.drawRect(body.x, barY, barW, 16, 2, true);
+    renderer.fillRect(body.x + 3, barY + 3, (barW - 6) * std::min<int>(row.progressPercent, 100) / 100, 10, true);
+    char progress[16];
+    std::snprintf(progress, sizeof(progress), "%u%%", unsigned(row.progressPercent));
+    cardText({body.x + barW, barY - 8, 80, 32}, progress, CardType::Title, true);
+  }
+  const char* syncStatusText(const SyncWidget* value, TimeCardState state) const {
+    if (!value) return tr(STR_HOME_CARD_NOT_SYNCED);
+    return I18N.get(homeSyncCardCopy(value->issue, state));
+  }
+  void paintActionCard(homecards::Box b, uint8_t index) const {
+    const int pad = homecards::Pad;
+    const int pillW = std::min(176, b.width / 2 - pad);
+    const homecards::Box action{b.x + b.width - pad - pillW, b.y + (b.height - 56) / 2, pillW, 56};
+    const homecards::Box left{b.x + pad, b.y + 12, action.x - b.x - 2 * pad, b.height - 24};
+    cardText({left.x, left.y, left.width, 30}, tr(STR_SYNC), CardType::Title);
+    char caption[48]{};
+    const char* status = tr(STR_HOME_CARD_NOT_SYNCED);
+    if constexpr (BOOKSYNC_WIDGET_SYNC) {
+      const auto* value = widgets->syncCard(index);
+      const auto state = value ? widgets::Sync::syncState(*value) : TimeCardState::NotSaved;
+      if (value && value->ageKnown && (value->issue == SyncIssue::NoIssue || value->issue == SyncIssue::ClockUnknown)) {
+        const auto age = static_cast<unsigned long>(value->ageSeconds);
+        if (age >= 86400)
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_DAYS_FORMAT), age / 86400);
+        else if (age >= 3600)
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_HOURS_FORMAT), age / 3600);
+        else if (age >= 60)
+          std::snprintf(caption, sizeof(caption), tr(STR_HOME_SYNC_MINUTES_FORMAT), age / 60);
+        status = caption[0] ? caption : tr(STR_HOME_SYNC_JUST_NOW);
+      } else
+        status = syncStatusText(value, state);
+    }
+    BookSyncPresentation::paragraph(renderer, cardFrame(), Rect{left.x, left.y + 32, left.width, left.height - 32},
+                                    status, CardType::Body);
+    renderer.fillRoundedRect(action.x, action.y, action.width, action.height, action.height / 2, Color::Black);
+    cardText(action, tr(STR_HOME_SYNC_NOW), CardType::Title, true, false);
+  }
+  const char* cardRowTitle(uint8_t index, uint8_t row) const {
+    if (widgets->page().widgets[index].kind == WidgetKind::Lists)
+      return widgets->listsValues(index).entries[row].name.data();
+    return widgets->view(index).rows[row].title.data();
+  }
+  const char* cardTitle(uint8_t index) const {
+    const auto& placement = widgets->page().widgets[index];
+    if (placement.kind == WidgetKind::Shelf) return shelfTitle(placement.source);
+    if (placement.kind == WidgetKind::Browse) return tr(STR_HOME_STATS_ON_READER);
+    return widgetTitle(placement.kind);
+  }
+  void paintListCard(homecards::Box b, uint8_t index) const {
+    const auto view = widgets->view(index);
+    const int pad = homecards::Pad;
+    cardText({b.x + pad, b.y + 8, b.width - 2 * pad - 40, homecards::CardTitle - 12}, cardTitle(index),
+             CardType::Title);
+    cardText({b.x + b.width - pad - 32, b.y + 8, 32, homecards::CardTitle - 12}, "\xE2\x80\xBA", CardType::Title, true);
+    renderer.drawLine(b.x + pad, b.y + homecards::CardTitle - 2, b.x + b.width - pad, b.y + homecards::CardTitle - 2);
+    const uint8_t rows = cardRows(index);
+    if (!rows) {
+      paintCardEmpty({b.x + pad, b.y + homecards::CardTitle + 12, b.width - 2 * pad, homecards::RowPixels * 2}, index);
+      return;
+    }
+    for (uint8_t r = 0; r < rows; ++r) {
+      const auto cell = homecards::listRow(b, r);
+      if (cell.y + cell.height > b.y + b.height) break;
+      const bool focused = cardFocused(index) && focusRow == r;
+      if (focused) renderer.fillRect(cell.x - 6, cell.y + 2, cell.width + 12, cell.height - 4, true);
+      int textW = cell.width;
+      if (view.rows && widgets->page().widgets[index].kind != WidgetKind::Lists && view.rows[r].progressKnown) {
+        char progress[16];
+        std::snprintf(progress, sizeof(progress), "%u%%", unsigned(view.rows[r].progressPercent));
+        cardText({cell.x + cell.width - 64, cell.y, 64, cell.height}, progress, CardType::Label, false, !focused);
+        textW -= 72;
+      }
+      cardText({cell.x, cell.y, textW, cell.height}, cardRowTitle(index, r), CardType::Label, false, !focused);
+      if (r + 1 < rows)
+        renderer.drawLine(cell.x, cell.y + cell.height - 1, cell.x + cell.width, cell.y + cell.height - 1);
+    }
+  }
+  const char* menuLabel(WidgetKind kind, int item) const {
+    if (kind == WidgetKind::Light) return item ? tr(STR_HOME_LIGHT_INCREASE) : tr(STR_HOME_LIGHT_DECREASE);
+    if (kind == WidgetKind::QuickControls) return controlLabel(item);
+    return item == 0   ? tr(STR_CATALOG_ALL)
+           : item == 1 ? tr(STR_HOME_AUTHORS)
+           : item == 2 ? tr(STR_HOME_SERIES)
+                       : tr(STR_CATALOG_COLLECTIONS);
+  }
+  void paintMenuCard(homecards::Box b, uint8_t index) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    const int pad = homecards::Pad;
+    char title[64];
+    const char* heading = widgetTitle(kind);
+    if (kind == WidgetKind::Library && widgets->libraryValues().booksKnown) {
+      std::snprintf(title, sizeof(title), "%s · %lu", heading,
+                    static_cast<unsigned long>(widgets->libraryValues().books));
+      heading = title;
+    }
+    cardText({b.x + pad, b.y + 8, b.width - 2 * pad, homecards::CardTitle - 12}, heading, CardType::Title);
+    for (int item = 0; item < homecards::menuItems(kind); ++item) {
+      const auto t = homecards::menuTile(b, item);
+      if (t.y + t.height > b.y + b.height) break;
+      const bool focused = cardFocused(index) && focusRow == item;
+      if (focused)
+        renderer.fillRoundedRect(t.x, t.y, t.width, t.height, 10, Color::Black);
+      else
+        renderer.drawRoundedRect(t.x, t.y, t.width, t.height, 2, 10, true);
+      cardText({t.x + 8, t.y, t.width - 16, t.height}, menuLabel(kind, item), CardType::Label, true, !focused);
+    }
+  }
+  void paintPlainCard(homecards::Box b, uint8_t index) const {
+    const auto kind = widgets->page().widgets[index].kind;
+    const int pad = homecards::Pad;
+    cardText({b.x + pad, b.y + 12, b.width - 2 * pad, 30}, widgetTitle(kind), CardType::Title);
+    const auto state = widgets->view(index).viewState;
+    if (state != WidgetState::Known) paintCardEmpty({b.x + pad, b.y + 48, b.width - 2 * pad, b.height - 56}, index);
+  }
+  void paintDeviceHome() {
+    paintStatusBar();
+    // Home entered during a sync (the boot sync, say) builds its widget host
+    // while the local library is parked, so its page has no cards yet.
+    const bool cards = widgets && widgets->page().count;
+    if (cards) {
+      const auto p = cardPlan();
+      for (uint8_t s = 0; s < p.count; ++s) {
+        const auto b = p.slots[s].box;
+        const auto i = p.slots[s].widget;
+        const auto kind = widgets->page().widgets[i].kind;
+        const auto shape = homecards::cardShape(kind);
+        const bool wholeFocus =
+            cardFocused(i) && cardItems(i) == 1 && !(shape == homecards::Shape::List && cardRows(i));
+        renderer.drawRoundedRect(b.x, b.y, b.width, b.height, wholeFocus ? 4 : 2, 12, true);
+        switch (shape) {
+          case homecards::Shape::Hero:
+            paintHeroCard(b, i);
+            break;
+          case homecards::Shape::Stat:
+            paintStatCard(b, i);
+            break;
+          case homecards::Shape::Action:
+            paintActionCard(b, i);
+            break;
+          case homecards::Shape::List:
+            paintListCard(b, i);
+            break;
+          case homecards::Shape::Menu:
+            paintMenuCard(b, i);
+            break;
+          default:
+            paintPlainCard(b, i);
+            break;
+        }
+      }
+      // More cards on this page: a bold chevron centred above the tab bar
+      // (down = more below, up = earlier cards above).
+      const bool below = p.next < widgets->page().count;
+      if (below || cardFirst) {
+        const auto a = cardArea();
+        const int cx = a.x + a.width / 2, cy = a.y + a.height + homecards::Margin / 2, d = below ? 1 : -1;
+        renderer.drawLine(cx - 12, cy - 4 * d, cx, cy + 4 * d, 3, true);
+        renderer.drawLine(cx, cy + 4 * d, cx + 12, cy - 4 * d, 3, true);
+      }
+    } else if (networkCachesParked || networkAdmission().busy()) {
+      // A sync parks the widget owner and the local library to free internal
+      // RAM (NetworkPhase.cpp park()). The Pro keeps its framebuffer and still
+      // repaints Home then, so say what is happening instead of a blank Home.
+      const auto a = cardArea();
+      const int pad = homecards::Pad, height = 132;
+      renderer.drawRoundedRect(a.x, a.y, a.width, height, 2, 12, true);
+      cardText({a.x + pad, a.y + 16, a.width - 2 * pad, 40}, tr(STR_HOME_SYNC_RUNNING), CardType::Title);
+      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72}, tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
+    }
+    paintTabBar();
   }
   int homeSettingsActionWidth() const {
 #if CROSSINK_APP_CAP_REMINDERS
@@ -695,7 +1083,7 @@ class ShellActivity final : public Activity {
     BookSyncPresentation::nativeSmallText(font, scale, bold);
     if ((font != UI_10_FONT_ID && font != SMALL_FONT_ID) || scale > 256) return;
     const bool small = font == SMALL_FONT_ID;
-    font = scale <= 210 ? (bold    ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel)
+    font = scale <= 210 ? (bold    ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel)
                            : small ? BOOKSYNC_CAPTION_FONT_ID
                                    : BOOKSYNC_VALUE_FONT_ID)
                         : BOOKSYNC_BODY_FONT_ID;
@@ -732,26 +1120,17 @@ class ShellActivity final : public Activity {
         renderer, compactHome() && homeEditorClosed() ? 64 : UITheme::getInstance().getMetrics().headerHeight, safe);
   }
   struct HomeFooter {
-    Rect home{}, back{};
-    int hintX = 0, textY = 0;
+    Rect home{};
+    int textY = 0;
   };
   HomeFooter homeFooter() const {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
     const int top = safe.y + safe.height - 42;
-    const int hintWidth =
-        renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, I18N.get(homeFooterHint(mappedInput.hasTouch())));
-    const int homeWidth =
-        std::min(safe.width / 3,
-                 renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME),
-                                       EpdFontFamily::BOLD));
-    const int backWidth = renderer.getTextWidth(BOOKSYNC_CAPTION_FONT_ID, tr(STR_BACK));
-    // Match the approved space-between footer captions.
-    const int homeX = safe.x + 18 + hintWidth + (safe.width - 36 - hintWidth - homeWidth - backWidth) / 2;
-    const int backX = safe.x + safe.width - 18 - backWidth;
+    const int labelWidth = renderer.getTextWidth(
+        BOOKSYNC_CAPTION_FONT_ID, widgets ? pageLabel(widgets->page()) : tr(STR_HOME), EpdFontFamily::BOLD);
+    const auto slot = homeFooterSlot(safe.x + 18, safe.width - 36, labelWidth);
     HomeFooter out;
-    out.home = Rect{homeX - 10, top, std::max(50, homeWidth + 20), 42};
-    out.back = Rect{backX - 12, top, backWidth + 30, 42};
-    out.hintX = safe.x + 18;
+    out.home = Rect{slot.x, top, slot.width, 42};
     out.textY = top + 15;
     return out;
   }
@@ -870,7 +1249,7 @@ class ShellActivity final : public Activity {
     renderer.endTextClip();
   }
   void highlightExcerpt(Rect rect, WidgetCell cell, const char* text,
-                        int font = BookSyncPresentation::font(BookSyncPresentation::Type::Serif),
+                        int font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif),
                         int scale = 181) const {
     if (!cell.width || !cell.height) return;
     // Bounded display scratch; the complete 901-byte saved passage stays in the
@@ -1142,8 +1521,9 @@ class ShellActivity final : public Activity {
                     value->progress, value->threshold);
       const auto* unit = value->unit == AchievementUnit::Days    ? tr(STR_HOME_AWARDS_DAYS)
                          : value->unit == AchievementUnit::Pages ? tr(STR_HOME_AWARDS_PAGES)
-                         : value->unit == AchievementUnit::Books ? tr(STR_HOME_AWARDS_BOOKS)
-                                                                 : "";
+                         : value->unit == AchievementUnit::Books
+                             ? (value->threshold == 1 ? tr(STR_HOME_AWARDS_BOOK) : tr(STR_HOME_AWARDS_BOOKS))
+                             : "";
       const size_t used = std::strlen(awardCaptionBuffer);
       if (*unit) std::snprintf(awardCaptionBuffer + used, sizeof(awardCaptionBuffer) - used, " %s", unit);
       awardText(rect, {next.x, next.y + 19, next.width, 20}, awardCaptionBuffer, 179, true);
@@ -1333,7 +1713,7 @@ class ShellActivity final : public Activity {
       renderer.drawRoundedRect(rect.x + c.x, rect.y + c.y, c.width, c.height, 1, 23, true);
       if (!mappedInput.hasTouch()) paintActionFocus(rect, c, 23);
       const char* caption = button ? tr(STR_HOME_DUST_NEXT) : tr(STR_OPEN);
-      const int actionFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+      const int actionFont = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
       const auto actionWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int textWidth =
           std::min(renderer.getTextWidth(actionFont, caption, actionWeight), c.width - (button ? 28 : 12));
@@ -1371,7 +1751,7 @@ class ShellActivity final : public Activity {
     auto& self = *static_cast<ShellActivity*>(context);
     if (cp < 65 || cp > 90) return false;
     const auto& fonts = self.renderer.getFontMap();
-    const auto serif = fonts.find(BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
+    const auto serif = fonts.find(BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif));
     if (serif == fonts.end()) return false;
     const auto* actual = serif->second.getData(EpdFontFamily::REGULAR);
     const auto recovery = fonts.find(UI_12_FONT_ID);
@@ -1440,9 +1820,7 @@ class ShellActivity final : public Activity {
               value->issue == SyncIssue::ClockUnknown ? tr(STR_HOME_SYNC_TIME_UNKNOWN) : tr(STR_HOME_SYNC_LAST_CHECK);
           break;
         case widgets::SyncLine::Action:
-          text = value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy
-                     ? tr(STR_RETRY)
-                     : tr(STR_HOME_SYNC_NOW);
+          text = syncRetryAvailable(value->issue) ? tr(STR_RETRY) : tr(STR_HOME_SYNC_NOW);
           font = UI_10_FONT_ID;
           break;
         case widgets::SyncLine::Stale:
@@ -1453,15 +1831,20 @@ class ShellActivity final : public Activity {
           text = tr(STR_RETRY);
           break;
         default:
-          text = value->issue == SyncIssue::ConnectingTunnel ? tr(STR_SYNC_TUNNEL_CONNECTING)
-                 : value->issue == SyncIssue::Unreachable    ? tr(STR_SYNC_CANNOT_REACH_SERVER)
-                 : value->issue == SyncIssue::ServerBusy     ? tr(STR_SYNC_SERVER_NOT_READY)
-                 : value->issue == SyncIssue::SignInRequired ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
-                 : state == TimeCardState::Off               ? stateText(WidgetState::Off)
-                 : state == TimeCardState::Unsupported       ? stateText(WidgetState::Unsupported)
-                 : state == TimeCardState::Empty             ? tr(STR_HOME_SYNC_EMPTY)
-                 : state == TimeCardState::NotSaved          ? tr(STR_HOME_SYNC_NOT_CONNECTED)
-                                                             : tr(STR_HOME_WIDGET_DATA_ERROR);
+          text = value->issue == SyncIssue::ConnectingTunnel    ? tr(STR_SYNC_TUNNEL_CONNECTING)
+                 : value->issue == SyncIssue::Unreachable       ? tr(STR_SYNC_CANNOT_REACH_SERVER)
+                 : value->issue == SyncIssue::TunnelUnreachable ? tr(STR_SYNC_TAILNET_UNREACHABLE)
+                 : value->issue == SyncIssue::WifiFailed        ? tr(STR_SYNC_WIFI_FAILED)
+                 : value->issue == SyncIssue::Interrupted       ? tr(STR_SYNC_INTERRUPTED)
+                 : value->issue == SyncIssue::Memory            ? tr(STR_CATALOG_LOW_MEMORY)
+                 : value->issue == SyncIssue::Quarantined       ? tr(STR_REFRESH_QUARANTINED)
+                 : value->issue == SyncIssue::ServerBusy        ? tr(STR_SYNC_SERVER_NOT_READY)
+                 : value->issue == SyncIssue::SignInRequired    ? tr(STR_ACCOUNT_SIGN_IN_AGAIN)
+                 : state == TimeCardState::Off                  ? stateText(WidgetState::Off)
+                 : state == TimeCardState::Unsupported          ? stateText(WidgetState::Unsupported)
+                 : state == TimeCardState::Empty                ? tr(STR_HOME_SYNC_EMPTY)
+                 : state == TimeCardState::NotSaved             ? tr(STR_HOME_SYNC_NOT_CONNECTED)
+                                                                : tr(STR_HOME_WIDGET_DATA_ERROR);
           break;
       }
       if (mark.line == widgets::SyncLine::Stale) {
@@ -1472,8 +1855,7 @@ class ShellActivity final : public Activity {
         deviceMessage(rect, c, text);
         continue;
       }
-      if (mark.line == widgets::SyncLine::Action &&
-          (value->issue == SyncIssue::Unreachable || value->issue == SyncIssue::ServerBusy)) {
+      if (mark.line == widgets::SyncLine::Action && (syncRetryAvailable(value->issue))) {
         const auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), false);
         BookSyncPresentation::text(renderer, f, Rect{rect.x + c.x, rect.y + c.y, c.width, c.height}, text,
                                    BookSyncPresentation::Type::WidgetAction);
@@ -1764,7 +2146,7 @@ class ShellActivity final : public Activity {
     }
     if (glyph && drawing.glyph.width) {
       const auto& cell = drawing.glyph;
-      const int serif = BookSyncPresentation::font(BookSyncPresentation::Type::Serif);
+      const int serif = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif);
       const char sample[] = {static_cast<char>(glyph->codepoint), 0};
       const auto ink = renderer.getTextVerticalBounds(serif, sample);
       const int height = ink.bottom - ink.top;
@@ -1879,7 +2261,7 @@ class ShellActivity final : public Activity {
         const bool title = mark.line == widgets::TimeLine::Title;
         const bool code = mark.line == widgets::TimeLine::GlyphCode;
         const int size = title ? 192 : code ? 242 : mark.line == widgets::TimeLine::Stale ? 144 : 160;
-        const int font = code    ? BookSyncPresentation::font(BookSyncPresentation::Type::Body)
+        const int font = code    ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Body)
                          : title ? UI_10_FONT_ID
                                  : SMALL_FONT_ID;
         paintTimeText(rect, c, text, font, size, title);
@@ -1897,7 +2279,7 @@ class ShellActivity final : public Activity {
         const bool date = mark.line == widgets::TimeLine::Date;
         const bool value = mark.line == widgets::TimeLine::Value;
         const bool phase = mark.line == widgets::TimeLine::TimePhase;
-        const int font = value           ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction)
+        const int font = value           ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction)
                          : phase         ? BOOKSYNC_CAPTION_FONT_ID
                          : title || date ? UI_10_FONT_ID
                                          : SMALL_FONT_ID;
@@ -1913,7 +2295,7 @@ class ShellActivity final : public Activity {
         const WidgetCell textCell{c.x, c.y, c.width, phase ? 16 : c.height};
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         if (value && kind == WidgetKind::Clock && BookSyncPresentation::clockDigits(text)) {
-          paintTimeText(rect, c, text, BookSyncPresentation::font(BookSyncPresentation::Type::Clock), 256, true);
+          paintTimeText(rect, c, text, BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Clock), 256, true);
           continue;
         }
 #endif
@@ -2027,6 +2409,9 @@ class ShellActivity final : public Activity {
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int line = linePitch > 0 ? linePitch : renderer.getLineHeight(font) * scale / 256;
     if (line <= 0 || width <= 0 || height <= 0 || !caption) return;
+#ifdef SIMULATOR
+    BookSyncPresentation::auditText(Rect{x, y, width, height}, caption);
+#endif
     const int textWidth = std::max(0, width - rightReserve);
     char captionLine[96]{};
     size_t start = 0;
@@ -2230,7 +2615,7 @@ class ShellActivity final : public Activity {
       }
       if (command.kind == widgets::Drawing::Title || command.kind == widgets::Drawing::SerifTitle) {
         int face = command.kind == widgets::Drawing::SerifTitle ? BITTER_10_FONT_ID
-                   : command.bold ? BookSyncPresentation::font(BookSyncPresentation::Type::WidgetTitle)
+                   : command.bold ? BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetTitle)
                                   : BOOKSYNC_VALUE_FONT_ID;
         int scale = command.scale;
         if (command.kind != widgets::Drawing::SerifTitle && scale) {
@@ -2291,7 +2676,7 @@ class ShellActivity final : public Activity {
             value = tr(STR_HOME_UNKNOWN_COUNT);
           break;
         case widgets::Label::LibraryBooksCaption:
-          value = tr(STR_HOME_LIBRARY_BOOKS);
+          value = command.second && command.first == 1 ? tr(STR_HOME_LIBRARY_BOOK) : tr(STR_HOME_LIBRARY_BOOKS);
           break;
         case widgets::Label::OnCardCaption:
           value = tr(STR_HOME_ON_CARD);
@@ -2484,7 +2869,7 @@ class ShellActivity final : public Activity {
       int scale = command.scale ? command.scale : 192;
       bool rightAligned = false;
       if (command.label == widgets::Label::Progress) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::Body);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Body);
         scale = 256;
         rightAligned = true;
       }
@@ -2504,12 +2889,12 @@ class ShellActivity final : public Activity {
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksNumber) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 427;
         rightAligned = true;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 213;  // 10px/600, including the small books caption.
         rightAligned = true;
       }
@@ -2535,7 +2920,7 @@ class ShellActivity final : public Activity {
         scale = 256;
       }
       if (command.label == widgets::Label::ListBooksCaption) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetCount);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetCount);
         scale = 256;
       }
       if (command.label == widgets::Label::NamedList) scale = 144;
@@ -2579,7 +2964,7 @@ class ShellActivity final : public Activity {
       }
       if (command.label == widgets::Label::AuthorsLink || command.label == widgets::Label::SeriesLink ||
           command.label == widgets::Label::CollectionsLink) {
-        font = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        font = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
         scale = 256;
       }
       if (numberValue || rightAligned) {
@@ -3021,8 +3406,10 @@ class ShellActivity final : public Activity {
         std::snprintf(text, sizeof(text), "%s", number);
       }
       paintStatText(UI_12_FONT_ID, r.x + cell.x, r.y + cell.y, text, cell.width, 224 * unit / 108, true);
-      paintStatText(UI_10_FONT_ID, r.x + cell.x, r.y + 64 * unit / 108, I18N.get(labels[column]), cell.width,
-                    datedCaptionCell);
+      paintStatText(
+          UI_10_FONT_ID, r.x + cell.x, r.y + 64 * unit / 108,
+          (column == 3 && value.known && value.value == 1 ? tr(STR_HOME_STATS_RECORD_BOOK) : I18N.get(labels[column])),
+          cell.width, datedCaptionCell);
     }
     renderer.drawLine(r.x + 10, r.y + 85 * unit / 108, r.x + r.width - 10, r.y + 85 * unit / 108);
     paintStatText(UI_10_FONT_ID, r.x + 10, r.y + 90 * unit / 108,
@@ -3051,7 +3438,10 @@ class ShellActivity final : public Activity {
     // Keep the specimen's two-digit value column despite face advance differences.
     const int width =
         std::max(38 * unit / 108, paintStatsNumber(31, r.x + 10, r.y + 29 * unit / 108, number, r.width * 2 / 3, unit));
-    std::snprintf(text, sizeof(text), tr(STR_HOME_STATS_GOAL_TARGET_FORMAT), (unsigned long long)card.best.value);
+    std::snprintf(
+        text, sizeof(text),
+        (card.best.value == 1 ? tr(STR_HOME_STATS_GOAL_TARGET_ONE_FORMAT) : tr(STR_HOME_STATS_GOAL_TARGET_FORMAT)),
+        (unsigned long long)card.best.value);
     paintStatText(UI_10_FONT_ID, r.x + 16 + width, r.y + 41 * unit / 108, text, r.width - width - 26, 192 * unit / 108);
     widgets::StatsMark bar;
     if (widgets::Goal::progressBar(card, *goal, widgetBox(index), bar)) {
@@ -3193,7 +3583,7 @@ class ShellActivity final : public Activity {
       return;
     }
     datedText(rect, d.book, value->book.title.data(),
-              BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction), 277, true);
+              BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction), 277, true);
     char caption[96];
     auto metric = [&](WidgetCell c, const char* number, const char* unit, int gap = 4) {
       int width = 0;
@@ -3723,7 +4113,7 @@ class ShellActivity final : public Activity {
           std::snprintf(text, sizeof(text), tr(STR_HOME_BATTERY_USED_FORMAT),
                         static_cast<unsigned long>((metric.value + 50) / 100));
         const int valueWidth = renderer.getTextWidth(
-            BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel), text, EpdFontFamily::BOLD);
+            BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel), text, EpdFontFamily::BOLD);
         batteryText(r, {r.width - 10 - valueWidth, y, valueWidth, 20}, text, 192, true);
       }
       if (batteryValue->lastChargeLocalKnown) {
@@ -3834,7 +4224,7 @@ class ShellActivity final : public Activity {
     auto& drawing = wordDrawing;
     if (!widgets::Word::layoutWord(*wordValue, widgetBox(index), drawing)) return;
     wordText(r, drawing.title, tr(STR_HOME_WORD), 256, true,
-             BookSyncPresentation::font(BookSyncPresentation::Type::WidgetLabel));
+             BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetLabel));
     const int iconX = r.x + r.width - 29, iconY = r.y + 5;
     auto iconStroke = [&](int ax, int ay, int bx, int by) {
       renderer.drawLine(iconX + ax * 21 / 24, iconY + ay * 21 / 24, iconX + bx * 21 / 24, iconY + by * 21 / 24);
@@ -3847,7 +4237,7 @@ class ShellActivity final : public Activity {
     const auto state = wordValue ? widgets::Word::wordCardState(*wordValue) : StatsCardState::NotSaved;
     if (state == StatsCardState::Ready) {
       wordText(r, drawing.word, wordValue->word.data(), 256, false,
-               BookSyncPresentation::font(BookSyncPresentation::Type::Serif));
+               BookSyncPresentation::widgetFont(BookSyncPresentation::Type::Serif));
 #if BOOKSYNC_WIDGET_WORD
       if (wordValue->definition[0])
         wordText(r, drawing.definition, wordValue->definition.data(), 208, false, BOOKSYNC_CAPTION_FONT_ID);
@@ -4163,7 +4553,9 @@ class ShellActivity final : public Activity {
         boundedNativeText(font, r.x + 12, y + line + 8, tr(STR_RETRY), !hero);
     } else if (p.kind == WidgetKind::Browse) {
       char text[80];
-      std::snprintf(text, sizeof(text), tr(STR_HOME_BOOK_COUNT_FORMAT), static_cast<unsigned long>(view.total));
+      std::snprintf(text, sizeof(text),
+                    (view.total == 1 ? tr(STR_HOME_BOOK_COUNT_ONE_FORMAT) : tr(STR_HOME_BOOK_COUNT_FORMAT)),
+                    static_cast<unsigned long>(view.total));
       boundedNativeText(font, r.x + 12, y, text);
       // Root links use named Library intents; their surfaces land in F36.
       y += line + 8;
@@ -4266,7 +4658,7 @@ class ShellActivity final : public Activity {
     return y;
   }
   BookSyncPresentation::Frame noticeFrame() const {
-    return BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
+    return BookSyncPresentation::screenFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3());
   }
   int noticeContent(bool paint) const {
     namespace kit = BookSyncPresentation;
@@ -4274,14 +4666,8 @@ class ShellActivity final : public Activity {
     const auto c = f.content();
     int y = c.y + f.unit(12);
     auto flow = [&](const char* label, kit::Type type) {
-      const int height =
-          type == kit::Type::Section ? f.unit(16) : kit::paragraphHeight(renderer, f, c.width, label, type);
-      if (paint) {
-        if (type == kit::Type::Section)
-          kit::section(renderer, f, Rect{c.x, y, c.width, height}, label);
-        else
-          kit::paragraph(renderer, f, Rect{c.x, y, c.width, height}, label, type);
-      }
+      const int height = kit::paragraphHeight(renderer, f, c.width, label, type);
+      if (paint) kit::paragraph(renderer, f, Rect{c.x, y, c.width, height}, label, type);
       y += height;
     };
     flow(tr(STR_UPGRADE_TITLE), kit::Type::Title);
@@ -4817,24 +5203,7 @@ class ShellActivity final : public Activity {
           (tapped && x >= header.x + header.width - homeSettingsActionWidth() && y >= header.y &&
            y < header.y + header.height)) {
 #if CROSSINK_APP_CAP_REMINDERS || CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-        if (widgets->page().textOnly) {
-          showHomeSettings(renderer, mappedInput);
-        } else {
-          // Keep this Home and its Library owned by the activity stack. The
-          // menu returns an action; it never substitutes the default Library.
-          auto settings = makeUniqueNoThrow<HomeSettingsActivity>(renderer, mappedInput, true);
-          if (!settings) {
-            LOG_ERR("BSH", "Cannot allocate Home settings");
-            return true;
-          }
-          startActivityForResult(std::move(settings), [this](const ActivityResult& result) {
-            const auto* selected = std::get_if<OptionSelectionResult>(&result.data);
-            if (!result.isCancelled && selected && selected->index == 0) {
-              editor.enter();
-              requestUpdate();
-            }
-          });
-        }
+        openHomeSettings();
 #else
         editor.enter();
 #endif
@@ -4976,6 +5345,9 @@ class ShellActivity final : public Activity {
   bool editorInput() { return false; }
 #endif
  public:
+#ifdef SIMULATOR
+
+#endif
   ShellActivity(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::RefreshMode refresh,
                 Library& library = offlineLibrary(), bool editorOnly = false, bool reviewUpgrade = false)
       : Activity("Home", renderer, input),
@@ -4988,6 +5360,40 @@ class ShellActivity final : public Activity {
 #endif
         initialRefresh(refresh) {
     if (reviewUpgrade) notice.review();
+  }
+#ifdef SIMULATOR
+  void setSceneLayout(HomeSceneLayout layout) { widgetGridScene = layout == HomeSceneLayout::WidgetGrid; }
+#endif
+  bool networkCachesParked = false, childCachesParked = false;
+  uint8_t networkPage = 0;
+  void parkNetworkCaches() override {
+    if (networkCachesParked || !widgets) return;
+    networkPage = widgets->page().page;
+    widgets.reset();
+    networkCachesParked = true;
+  }
+  void restoreNetworkCaches() override {
+    if (!networkCachesParked || childCachesParked) return;
+    widgets = makeUniqueNoThrow<WidgetHost>(library);
+    if (!widgets) {
+      LOG_ERR("BSH", "Cannot restore widget host");
+      return;
+    }
+    widgets->enter(networkPage);
+    networkCachesParked = false;
+    requestUpdate();
+  }
+  void parkChildCaches() {
+    RenderLock lock;
+    childCachesParked = true;
+    parkNetworkCaches();
+    networkCachesParked = true;
+  }
+  void restoreChildCaches() {
+    RenderLock lock;
+    if (!childCachesParked) return;
+    childCachesParked = false;
+    if (!networkAdmission().busy()) restoreNetworkCaches();
   }
   bool isHomeActivity() const override { return !editorOnly; }
   bool allowsReminderOverlay() const override {
@@ -5071,6 +5477,12 @@ class ShellActivity final : public Activity {
       return;
     }
 
+    const auto preparation = library.catalogPreparation();
+    const auto bucket = preparation.preparingCatalog ? preparation.preparedBooks / 2048 : UINT32_MAX;
+    if (bucket != preparedBucket) {
+      preparedBucket = bucket;
+      requestUpdate();
+    }
     bool localWorked = false;
     // Keep the local index's SD work outside the admitted network worker phase.
     if (!networkAdmission().busy()) {
@@ -5102,14 +5514,15 @@ class ShellActivity final : public Activity {
 #endif
       if (widgets && widgets->pollWidgets()) {
         if (cardFirst >= widgets->page().count) cardFirst = 0;
-        if (deviceHome() && focus >= cardFirst + visibleCards()) {
+        if (deviceHome() && (focus < cardFirst || focus >= cardFirst + visibleCards())) {
           focus = cardFirst;
           focusRow = 0;
         }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
         continuePainted = false;
         artworkCache.beginArtworkPublication();
-        for (uint8_t i = 0; i < widgets->page().count; ++i) {
+        // The card Home draws no covers: retain nothing, decode nothing.
+        for (uint8_t i = 0; !deviceHome() && i < widgets->page().count; ++i) {
           const auto view = widgets->view(i);
           if (view.viewState == WidgetState::Known && view.rows)
             for (uint16_t n = 0; n < view.count; ++n) artworkCache.retainArtworkKey(view.rows[n].key);
@@ -5117,11 +5530,11 @@ class ShellActivity final : public Activity {
         artworkCache.endArtworkPublication();
 #endif
         if (focus >= widgets->page().count) focus = 0;
-        if (focusRow >= focusRows(focus)) focusRow = 0;
+        if (focusRow >= (deviceHome() ? cardItems(focus) : focusRows(focus))) focusRow = 0;
         requestUpdate();
       }
 #if CROSSINK_APP_CAP_HOME_EDITOR && !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
-      pollContinueArtwork();
+      if (!deviceHome()) pollContinueArtwork();
 #endif
       if (prepareDustCover()) requestUpdate();
 #if CROSSINK_APP_CAP_HOME_EDITOR
@@ -5165,6 +5578,8 @@ class ShellActivity final : public Activity {
         showRecovery(renderer, mappedInput, library, library.recoveryNotice());
         return;
       }
+      if (refreshHoldInput()) return;
+      if (homeGestureInput()) return;
       if (deviceHomeInput()) return;
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto beforeEditorPanel = editor.panel();
@@ -5260,18 +5675,9 @@ class ShellActivity final : public Activity {
               x < safe.x + safe.width) {
             const auto& page = widgets->page();
             int next = page.page;
-            if (compactFooter) {
-              const auto slots = homeFooter();
-              if (x >= slots.back.x) {
-                if (page.page)
-                  next = page.page - 1;
-                else {
-                  finish();
-                  return;
-                }
-              } else if (x >= slots.home.x && x < slots.home.x + slots.home.width)
-                next = 0;
-            } else
+            if (compactFooter)
+              next = 0;  // The footer names this page; tapping it returns to the first page.
+            else
               next += x < safe.x + safe.width / 2 ? -1 : 1;
             if (next != page.page && next >= 0 && next < page.pages) {
               widgets->enter(next);
@@ -5288,12 +5694,10 @@ class ShellActivity final : public Activity {
       if (catalogRoute.source == WindowSource::NamedList && !catalogRoute.caption[0])
         std::snprintf(catalogRoute.caption.data(), catalogRoute.caption.size(), "%s", tr(STR_HOME_BOOK_LIST));
       auto destination = createCatalogScreen(renderer, mappedInput, library, catalogRoute);
-      if (destination)
-        startActivityForResult(std::move(destination), [this](const ActivityResult&) {
-          RenderLock lock;
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (destination) {
+        parkChildCaches();
+        startActivityForResult(std::move(destination), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
     }
     WindowSource browseSource;
     if (takeSourceBrowseRequest(browseSource)) {
@@ -5302,26 +5706,26 @@ class ShellActivity final : public Activity {
       sourceRoute.source = browseSource;
       std::snprintf(sourceRoute.caption.data(), sourceRoute.caption.size(), "%s", shelfTitle(browseSource));
       auto destination = createCatalogScreen(renderer, mappedInput, library, sourceRoute);
-      if (destination)
-        startActivityForResult(std::move(destination), [this](const ActivityResult&) {
-          RenderLock lock;
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (destination) {
+        parkChildCaches();
+        startActivityForResult(std::move(destination), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
     }
     if (takeCatalogRequest()) {
       auto screen = createCatalogScreen(renderer, mappedInput, library);
-      if (screen)
-        startActivityForResult(std::move(screen), [this](const ActivityResult&) {
-          if (widgets) widgets->enter(widgets->page().page);
-          requestUpdate();
-        });
+      if (screen) {
+        parkChildCaches();
+        startActivityForResult(std::move(screen), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
       return;
     }
     BookKey detailKey;
     if (takeBookDetailRequest(detailKey)) {
       auto screen = createBookDetailScreen(renderer, mappedInput, library, detailKey);
-      if (screen) startActivityForResult(std::move(screen), [this](const ActivityResult&) { requestUpdate(); });
+      if (screen) {
+        parkChildCaches();
+        startActivityForResult(std::move(screen), [this](const ActivityResult&) { restoreChildCaches(); });
+      }
       return;
     }
     std::string indexedPath;
@@ -5337,6 +5741,8 @@ class ShellActivity final : public Activity {
     }
     if (takeIndexedOpenRequest(indexedPath)) activityManager.goToReader(indexedPath);
   }
+  bool skipLoopDelay() override { return library.catalogPreparation().preparingCatalog; }
+  uint32_t preparedBucket = UINT32_MAX;
   void paintHomeFrame() {
 #ifdef SIMULATOR
     struct AuditScope {
@@ -5362,6 +5768,11 @@ class ShellActivity final : public Activity {
       paintNotice();
       return;
     }
+#ifdef SIMULATOR
+    // Home keeps the full-screen frame (its own status row sits above the
+    // top gap that notices and other screens use).
+    BookSyncPresentation::auditFrame(BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()));
+#endif
     if (deviceHome()) {
       paintDeviceHome();
       return;
@@ -5369,8 +5780,12 @@ class ShellActivity final : public Activity {
     const auto safe = homeSafeArea();
     const auto header = homeHeader(safe);
     char pageIndicator[24]{};
-#if CROSSINK_APP_CAP_HOME_EDITOR
+#if CROSSINK_APP_CAP_HOME_EDITOR && defined(SIMULATOR)
     const bool editing = editor.panel() != EditorAddRemove::Panel::Closed;
+#elif CROSSINK_APP_CAP_HOME_EDITOR
+    // On a device the card Home returned above, so only the open editor
+    // reaches the grid frame; the constant lets the old grid Home drop out.
+    constexpr bool editing = true;
 #else
     constexpr bool editing = false;
 #endif
@@ -5404,8 +5819,8 @@ class ShellActivity final : public Activity {
       if (clock.hasDateTime())
         std::snprintf(status, sizeof(status), tr(STR_HOME_CLOCK_TIME_FORMAT), clock.local.hour, clock.local.minute);
       else
-        std::snprintf(status, sizeof(status), "%s", tr(STR_HOME_CLOCK_EMPTY));
-      const int statusFont = BookSyncPresentation::font(BookSyncPresentation::Type::WidgetAction);
+        std::snprintf(status, sizeof(status), "%s", I18N.get(homeClockUnknownCopy()));
+      const int statusFont = BookSyncPresentation::widgetFont(BookSyncPresentation::Type::WidgetAction);
       const auto statusWeight = BookSyncPresentation::weight(BookSyncPresentation::Type::WidgetAction);
       const int timeWidth = std::min(130, renderer.getTextWidth(statusFont, status, statusWeight));
       const int timeTop = renderer.getTextVerticalBounds(statusFont, status, statusWeight).top;
@@ -5460,8 +5875,14 @@ class ShellActivity final : public Activity {
       const int offlineY =
           compactHome() ? headerGridLayout.statusTextTop(header.y + 42, renderer.getLineHeight(SMALL_FONT_ID), safe.y)
                         : header.y + renderer.getLineHeight(BITTER_14_FONT_ID) + 6;
+      const auto preparation = library.catalogPreparation();
+      if (preparation.preparingCatalog)
+        std::snprintf(pageIndicator, sizeof(pageIndicator), "%s %u/%u", tr(STR_INDEXING),
+                      unsigned(preparation.preparedBooks), unsigned(preparation.preparationBooks));
       renderer.drawText(compactHome() ? SMALL_FONT_ID : UI_10_FONT_ID, header.x + 12, offlineY,
-                        editing ? "" : tr(STR_HOME_OFFLINE));
+                        editing                        ? ""
+                        : preparation.preparingCatalog ? pageIndicator
+                                                       : tr(STR_HOME_OFFLINE));
       renderer.endTextClip();
     }
 #if CROSSINK_APP_CAP_HOME_EDITOR
@@ -5496,9 +5917,7 @@ class ShellActivity final : public Activity {
         action = controlLabel(focusRow);
       else if (kind == WidgetKind::Sync && focusedAction) {
         const auto* sync = widgets->syncCard(focus);
-        action = sync && (sync->issue == SyncIssue::Unreachable || sync->issue == SyncIssue::ServerBusy)
-                     ? tr(STR_RETRY)
-                     : tr(STR_HOME_SYNC_NOW);
+        action = sync && (syncRetryAvailable(sync->issue)) ? tr(STR_RETRY) : tr(STR_HOME_SYNC_NOW);
       } else if (!isStatsWidget(kind) && state == WidgetState::Known && !light && !controls && focusedAction)
         action = kind == WidgetKind::Highlight ? tr(STR_HOME_OPEN_BOOK)
                  : kind == WidgetKind::Word    ? tr(STR_HOME_WORD_LOOKUP)
@@ -5530,13 +5949,9 @@ class ShellActivity final : public Activity {
       const auto footer = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const int top = footer.y + footer.height - 42;
       renderer.drawLine(footer.x, top + 3, footer.x + footer.width, top + 3);
-      const auto slots = homeFooter();
-      paintWidgetText(slots.hintX, slots.textY, footer.width / 2 - 24, 18,
-                      I18N.get(homeFooterHint(mappedInput.hasTouch())), true, BOOKSYNC_CAPTION_FONT_ID, 256);
-      paintWidgetText(slots.home.x + 10, slots.textY, slots.home.width - 10, 18,
+      const auto slot = homeFooter();
+      paintWidgetText(slot.home.x, slot.textY, slot.home.width + 1, 18,
                       widgets ? pageLabel(widgets->page()) : tr(STR_HOME), true, BOOKSYNC_CAPTION_FONT_ID, 256, true);
-      paintWidgetText(slots.back.x + 12, slots.textY, slots.back.width - 12, 18, tr(STR_BACK), true,
-                      BOOKSYNC_CAPTION_FONT_ID, 256);
 
     } else
 #endif
@@ -5728,6 +6143,13 @@ void showHome(GfxRenderer& renderer, MappedInputManager& input, HalDisplay::Refr
   activityManager.replaceActivity(std::move(shell));
 }
 #ifdef SIMULATOR
+bool homeSettingsRowCenter(uint8_t index, int& x, int& y) {
+  RenderLock lock;
+  if (index >= kMenuTargetSlots || menuTargets[index].width <= 0) return false;
+  x = menuTargets[index].x + menuTargets[index].width / 2;
+  y = menuTargets[index].y + menuTargets[index].height / 2;
+  return true;
+}
 bool noticeControlCenter(uint8_t index, int& x, int& y) {
   RenderLock lock;
   if (index >= 3 || noticeTargets[index].width <= 0) return false;
@@ -5737,12 +6159,14 @@ bool noticeControlCenter(uint8_t index, int& x, int& y) {
   return true;
 }
 uint32_t homeScenePaints() { return scenePaints; }
-void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit) {
+void showHomeScene(GfxRenderer& renderer, MappedInputManager& input, Library& library, bool edit,
+                   HomeSceneLayout layout) {
   auto shell = makeUniqueNoThrow<ShellActivity>(renderer, input, HalDisplay::FULL_REFRESH, library, edit);
   if (!shell) {
     LOG_ERR("BSH", "Cannot allocate Home scene");
     return;
   }
+  shell->setSceneLayout(layout);
   activityManager.replaceActivity(std::move(shell));
 }
 #endif

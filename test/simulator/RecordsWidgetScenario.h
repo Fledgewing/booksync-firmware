@@ -9,6 +9,7 @@
 #include "ApprovedWidgetSamples.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Records.h"
 #include "booksync/services/widgets/When.h"
@@ -153,11 +154,10 @@ inline bool tick() {
       if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(9);
 #if CROSSINK_APP_CAP_TOUCH
       if (mappedInputManager.hasTouch()) {
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-        const int y = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 48;
-        mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
-        mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);
+        int x = 0, y = 0;
+        if (!booksync::homeSettingsRowCenter(0, x, y)) std::_Exit(9);
+        mappedInputManager.simulatorInjectTouchDown(x, y);
+        mappedInputManager.simulatorInjectTouchRelease(x, y);
       } else
 #endif
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);

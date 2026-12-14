@@ -103,7 +103,7 @@ class FontAssetsActivity final : public Activity {
   FontAssetsView memo{};
   uint64_t painted = 0;
   uint8_t focus = 0;
-  kit::Frame fontFrame() const { return kit::frame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
+  kit::Frame fontFrame() const { return kit::settingsFrame(renderer, mappedInput.hasTouch(), gpio.deviceIsX3()); }
   FontAssetPorts fontPorts() { return {&renderer, fontCatalog, applyFontAsset}; }
   const char* fontTitle() const {
     return I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_C4_FONT_ASSETS_TITLE
@@ -238,10 +238,6 @@ class FontAssetsActivity final : public Activity {
     for (uint8_t i = 0; i < 8; ++i) fontTargets[i] = i < fontCount() ? fontControl(i) : Rect{};
 #endif
     kit::header(renderer, f, tr(STR_C4_SUBTITLE));
-    kit::section(renderer, f, Rect{c.x, c.y, c.width, f.unit(16)},
-                 I18N.get(memo.scene == FontAssetScene::List      ? StrId::STR_ACCOUNT_READY
-                          : memo.scene == FontAssetScene::Loading ? StrId::STR_CONNECTION_WIFI_SCAN_CAPTION
-                                                                  : StrId::STR_CONNECTION_WIFI_FAILED_CAPTION));
     kit::paragraph(renderer, f, Rect{c.x, fontLayout().titleY, c.width, f.unit(110)}, fontTitle(), kit::Type::Title);
     kit::paragraph(renderer, f, Rect{c.x, fontBodyTop(), c.width, f.unit(120)}, fontBody());
     if (memo.scene == FontAssetScene::List) {

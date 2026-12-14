@@ -13,6 +13,7 @@
 #else
 #include <openssl/sha.h>
 #endif
+#include "LiveAdapter.h"
 #include "TransportTrust.h"
 
 namespace booksync::server {
@@ -152,6 +153,18 @@ bool record(std::string_view text, std::string_view& host, std::string_view& pem
   return fingerprint(pem, expected);
 }
 }  // namespace
+bool httpLoginFingerprint(const HttpLogin& login, std::array<uint8_t, 32>& out) {
+  Hash hash;
+  const auto add = [&](const auto& field) {
+    return hash.add(reinterpret_cast<const uint8_t*>(field.data()), field.size());
+  };
+  const bool ok =
+      hash.begin() && add(login.origin) && add(login.user) && add(login.secret) && add(login.authorizationUser) &&
+      add(login.authorizationSecret) && hash.add(reinterpret_cast<const uint8_t*>(&login.owner), sizeof(login.owner)) &&
+      hash.add(reinterpret_cast<const uint8_t*>(&login.kind), sizeof(login.kind)) && hash.finish(out.data());
+  if (!ok) LOG_ERR("BST", "Cannot fingerprint transport owner");
+  return ok;
+}
 const char* NativeTrust::selectedRoots() const { return bytes_ ? bytes_.get() : defaultTransportRoots(); }
 void NativeTrust::reset() {
   bytes_.reset();

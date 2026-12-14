@@ -17,6 +17,7 @@ struct AccountBody {
 class AccountHttp {
  public:
   virtual ~AccountHttp() = default;
+  virtual bool resourceFailure() const { return false; }
   virtual int exchange(std::string_view origin, const char* path, const AccountBody*, std::string_view bearer,
                        char* response, size_t capacity, size_t& bytes, SignInPermit) = 0;
 };

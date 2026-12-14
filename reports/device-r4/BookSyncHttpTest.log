@@ -1,0 +1,103 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 44 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 32 tests from HttpTest
+[ RUN      ] HttpTest.CompleteBodySpoolsBeforeTheParserCanReadIt
+[       OK ] HttpTest.CompleteBodySpoolsBeforeTheParserCanReadIt (0 ms)
+[ RUN      ] HttpTest.MidBodyDisconnectNeverExposesPartialSuccess
+[       OK ] HttpTest.MidBodyDisconnectNeverExposesPartialSuccess (0 ms)
+[ RUN      ] HttpTest.BoundAndFullCardFailClosed
+[       OK ] HttpTest.BoundAndFullCardFailClosed (0 ms)
+[ RUN      ] HttpTest.ReadingRevokesTransportWithoutAnyRequest
+[       OK ] HttpTest.ReadingRevokesTransportWithoutAnyRequest (0 ms)
+[ RUN      ] HttpTest.RedirectCannotForwardPrivateCredentials
+[       OK ] HttpTest.RedirectCannotForwardPrivateCredentials (0 ms)
+[ RUN      ] HttpTest.ChunkTerminatorAndLengthMustBothBeComplete
+[       OK ] HttpTest.ChunkTerminatorAndLengthMustBothBeComplete (0 ms)
+[ RUN      ] HttpTest.ImportedApiSuffixesNormalizeWithoutDuplicatingThePrefix
+[       OK ] HttpTest.ImportedApiSuffixesNormalizeWithoutDuplicatingThePrefix (0 ms)
+[ RUN      ] HttpTest.ExtraAuthorizationNeverFallsBackToPlaintextOrBasicAuth
+[       OK ] HttpTest.ExtraAuthorizationNeverFallsBackToPlaintextOrBasicAuth (0 ms)
+[ RUN      ] HttpTest.HeaderOrOriginInjectionCannotStartARequest
+[       OK ] HttpTest.HeaderOrOriginInjectionCannotStartARequest (0 ms)
+[ RUN      ] HttpTest.UnauthorizedBodyRetainsItsStatusAndCannotBecomeAnEmptySuccess
+[       OK ] HttpTest.UnauthorizedBodyRetainsItsStatusAndCannotBecomeAnEmptySuccess (0 ms)
+[ RUN      ] HttpTest.HttpsUsesTheRetainedRootsWithoutAnInsecureFallback
+[       OK ] HttpTest.HttpsUsesTheRetainedRootsWithoutAnInsecureFallback (0 ms)
+[ RUN      ] HttpTest.HalRefusesHttpsWithoutExplicitVerificationRoots
+[       OK ] HttpTest.HalRefusesHttpsWithoutExplicitVerificationRoots (0 ms)
+[ RUN      ] HttpTest.RetainedNativeAnchorReachesTheVerifiedSdkAndClosesBeforeBodyRead
+[       OK ] HttpTest.RetainedNativeAnchorReachesTheVerifiedSdkAndClosesBeforeBodyRead (0 ms)
+[ RUN      ] HttpTest.AccountHostSwitchAndRemovalCannotReuseAnEarlierAnchor
+[       OK ] HttpTest.AccountHostSwitchAndRemovalCannotReuseAnEarlierAnchor (0 ms)
+[ RUN      ] HttpTest.DamagedNativeTrustKeepsPublicVerificationAndNativeBytes
+[       OK ] HttpTest.DamagedNativeTrustKeepsPublicVerificationAndNativeBytes (0 ms)
+[ RUN      ] HttpTest.RetainedTrustAllocationCannotSpendTheHandshakeAdmissionFloor
+[       OK ] HttpTest.RetainedTrustAllocationCannotSpendTheHandshakeAdmissionFloor (0 ms)
+[ RUN      ] HttpTest.LargeStreamedRequestReachesTheSdkWithoutAContiguousTransportCopy
+[       OK ] HttpTest.LargeStreamedRequestReachesTheSdkWithoutAContiguousTransportCopy (0 ms)
+[ RUN      ] HttpTest.StreamFailureNeverPublishesAResponseOrRetriesAMutation
+[       OK ] HttpTest.StreamFailureNeverPublishesAResponseOrRetriesAMutation (0 ms)
+[ RUN      ] HttpTest.ReadingRevocationDuringUploadStopsTheRequest
+[       OK ] HttpTest.ReadingRevocationDuringUploadStopsTheRequest (0 ms)
+[ RUN      ] HttpTest.OversizedOrAbsentUploadSourceCannotStartNetwork
+[       OK ] HttpTest.OversizedOrAbsentUploadSourceCannotStartNetwork (0 ms)
+[ RUN      ] HttpTest.StreamedNativeSpoolClosesBeforeResponseAndDoesNotOverlapTrustReader
+[       OK ] HttpTest.StreamedNativeSpoolClosesBeforeResponseAndDoesNotOverlapTrustReader (0 ms)
+[ RUN      ] HttpTest.BinaryPortHasSeparateBoundsAndRetiresItsDisposableSpool
+[       OK ] HttpTest.BinaryPortHasSeparateBoundsAndRetiresItsDisposableSpool (0 ms)
+[ RUN      ] HttpTest.BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor
+[       OK ] HttpTest.BinaryIncompleteAndReadingRevocationNeverPublishASpoolCursor (0 ms)
+[ RUN      ] HttpTest.PublicHealthOmitsAllAuthenticationAndDoesNotFollowPortalRedirect
+[       OK ] HttpTest.PublicHealthOmitsAllAuthenticationAndDoesNotFollowPortalRedirect (0 ms)
+[ RUN      ] HttpTest.HealthRetainsHeaderEvidenceEvenWhenAnOversizedPortalBodyIsRejected
+[       OK ] HttpTest.HealthRetainsHeaderEvidenceEvenWhenAnOversizedPortalBodyIsRejected (0 ms)
+[ RUN      ] HttpTest.HealthRetainsHostnameFailureWithoutTreatingGenericTlsFailureAsPortal
+[       OK ] HttpTest.HealthRetainsHostnameFailureWithoutTreatingGenericTlsFailureAsPortal (0 ms)
+[ RUN      ] HttpTest.RejectedHealthRequestCannotInheritPriorPortalEvidence
+[       OK ] HttpTest.RejectedHealthRequestCannotInheritPriorPortalEvidence (0 ms)
+[ RUN      ] HttpTest.UpdateRedirectsCannotDowngradeVerifiedTransport
+[       OK ] HttpTest.UpdateRedirectsCannotDowngradeVerifiedTransport (0 ms)
+[ RUN      ] HttpTest.UpdateProgressIsDeliveredOnlyForFinalBodyAndCanCancel
+[       OK ] HttpTest.UpdateProgressIsDeliveredOnlyForFinalBodyAndCanCancel (0 ms)
+[ RUN      ] HttpTest.BulkResourceFailureAfterTlsHandshakeIsNeverUnreachable
+[       OK ] HttpTest.BulkResourceFailureAfterTlsHandshakeIsNeverUnreachable (0 ms)
+[ RUN      ] HttpTest.CatalogNeverReusesAKeptSocketOrReplaysFreshAndPartialFailures
+[       OK ] HttpTest.CatalogNeverReusesAKeptSocketOrReplaysFreshAndPartialFailures (0 ms)
+[ RUN      ] HttpTest.LiveBodyDoesNotReapplyPreflightMemoryFloors
+[       OK ] HttpTest.LiveBodyDoesNotReapplyPreflightMemoryFloors (0 ms)
+[----------] 32 tests from HttpTest (1 ms total)
+
+[----------] 3 tests from UpdateNetworkTest
+[ RUN      ] UpdateNetworkTest.ReadingAndForeignLeaseRefuseWithoutStealingOwnership
+[       OK ] UpdateNetworkTest.ReadingAndForeignLeaseRefuseWithoutStealingOwnership (0 ms)
+[ RUN      ] UpdateNetworkTest.CancelJoinsTheActualWorkerBeforeBorrowedPortsRetire
+[       OK ] UpdateNetworkTest.CancelJoinsTheActualWorkerBeforeBorrowedPortsRetire (0 ms)
+[ RUN      ] UpdateNetworkTest.CompletedSourceDrainsTokensAndCanStartAgain
+[       OK ] UpdateNetworkTest.CompletedSourceDrainsTokensAndCanStartAgain (0 ms)
+[----------] 3 tests from UpdateNetworkTest (0 ms total)
+
+[----------] 9 tests from UpdateRuntime
+[ RUN      ] UpdateRuntime.FreshRealFrameRequiredForEachDestructiveStepAndRestartOccursOnce
+[       OK ] UpdateRuntime.FreshRealFrameRequiredForEachDestructiveStepAndRestartOccursOnce (5 ms)
+[ RUN      ] UpdateRuntime.RetiredOwnerAndFramesCannotAuthorizeANewVisit
+[       OK ] UpdateRuntime.RetiredOwnerAndFramesCannotAuthorizeANewVisit (3 ms)
+[ RUN      ] UpdateRuntime.FailedWriteRemainsUnknownUntilAnActualSimulatedNextBoot
+[       OK ] UpdateRuntime.FailedWriteRemainsUnknownUntilAnActualSimulatedNextBoot (5 ms)
+[ RUN      ] UpdateRuntime.VerifiedNextBootAndReturnKeepTheApprovedReturnProgressUntilRestart
+[       OK ] UpdateRuntime.VerifiedNextBootAndReturnKeepTheApprovedReturnProgressUntilRestart (13 ms)
+[ RUN      ] UpdateRuntime.HiddenOwnerCannotAcceptCommandsOrReuseItsPriorFrame
+[       OK ] UpdateRuntime.HiddenOwnerCannotAcceptCommandsOrReuseItsPriorFrame (1 ms)
+[ RUN      ] UpdateRuntime.FreshAuthenticatedSourceReachesPreflightThroughTheRealWorkerAndPolicy
+[       OK ] UpdateRuntime.FreshAuthenticatedSourceReachesPreflightThroughTheRealWorkerAndPolicy (6 ms)
+[ RUN      ] UpdateRuntime.StorageChildRevalidatesThePinnedOfferAndFreshCardCapacity
+[       OK ] UpdateRuntime.StorageChildRevalidatesThePinnedOfferAndFreshCardCapacity (4 ms)
+[ RUN      ] UpdateRuntime.NewsChildReconcilesTheActualRunningVersionAgain
+[       OK ] UpdateRuntime.NewsChildReconcilesTheActualRunningVersionAgain (5 ms)
+[ RUN      ] UpdateRuntime.EachBoardReachesReadyFromTheAdmittedSignedFeed
+[       OK ] UpdateRuntime.EachBoardReachesReadyFromTheAdmittedSignedFeed (5 ms)
+[----------] 9 tests from UpdateRuntime (51 ms total)
+
+[----------] Global test environment tear-down
+[==========] 44 tests from 3 test suites ran. (53 ms total)
+[  PASSED  ] 44 tests.

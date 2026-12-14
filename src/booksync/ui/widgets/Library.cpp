@@ -62,7 +62,8 @@ void LibraryCard::paint(Canvas& paintCanvas, const LibraryWidgetValues& summaryV
     if (summaryValue.booksKnown) {
       paintCanvas.text({12, numberY, half, numberHeight}, Label::LibraryBooksNumber, true, true, summaryValue.books, true);
       paintCanvas.commands[paintCanvas.count - 1].scale = expanded ? 384 : 256;
-      paintCanvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true);
+      paintCanvas.microText({12, expanded ? 90 : 63, half, 17}, Label::LibraryBooksCaption, true, summaryValue.books,
+                            summaryValue.booksKnown);
     }
     if (summaryValue.onCardKnown) {
       const int x = bothCounts ? 32 + half : 12;

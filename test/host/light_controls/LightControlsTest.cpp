@@ -252,7 +252,7 @@ struct WidgetFixture final : Library {
     return bridge.submit(command);
   }
   CommandStatus submit(Intent intent) override {
-    if (intent != Intent::Sync) return CommandStatus::Unsupported;
+    if (intent != Intent::QuickSync && intent != Intent::Sync) return CommandStatus::Unsupported;
     ++syncs;
     return CommandStatus::Accepted;
   }

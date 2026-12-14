@@ -2,6 +2,7 @@
 #include "Queries.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,8 @@
 #include <string_view>
 
 #include "ProgressView.h"
+#include "QueryDirectory.h"
+#include "booksync/storage/BrowseIndex.h"
 namespace booksync {
 namespace {
 char fold(char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; }
@@ -83,7 +86,7 @@ void copy(std::array<char, N>& to, const char* from) {
 bool validSelection(const QuerySelection& s) {
   if (s.count > s.values.size()) return false;
   for (unsigned i = 0; i < s.count; ++i)
-    if (!s.values[i][0] || !ascii(s.values[i])) return false;
+    if (!s.values[i][0] || !queryTextTerminated(s.values[i])) return false;
   return true;
 }
 bool range(double v, bool known, const QueryRange& r) {
@@ -174,8 +177,9 @@ bool Queries::start(const QueryRequest& request) {
   result_.clear();
   selectedCount_ = lastWork_ = 0;
   ordinal_ = skipped_ = 0;
-  cursorSet_ = countingFacets_ = extra_ = false;
+  cursorSet_ = extra_ = false;
   firstPass_ = true;
+  direct_ = directGroups_ = false;
   state_ = source_.state(source_.context);
   result_.provenance = state_.provenance;
   result_.requestId = request_.requestId;
@@ -191,18 +195,34 @@ bool Queries::start(const QueryRequest& request) {
       (f.added.min[0] && f.added.max[0] && cmp(f.added.min.data(), f.added.max.data()) > 0) ||
       (request.kind == QueryKind::Groups && f.group == QueryGroup::None) ||
       (request.kind == QueryKind::Facets && request.field == QueryFacet::Added &&
-       (request.utcDay < 1 || request.utcDay > 2932896)) ||
-      (required() & ~state_.fields)) {
+       (request.utcDay < 1 || request.utcDay > 2932896))) {
     finish(Availability::Unsupported);
+    return true;
+  }
+  if (required() & ~state_.fields) {
+    // A valid route whose provider lacks metadata is an expected capability
+    // outcome. Malformed requests and failed I/O above/below remain errors.
+    publishResult(Availability::Unsupported);
     return true;
   }
   if (!state_.ready) {
     finish(Availability::NotSaved);
     return true;
   }
-  if (state_.count > 10000) {
+  if (state_.count > storage::Index::MaxBooks) {
     finish(Availability::Unsupported);
     return true;
+  }
+  if (selectedCapacity_ < request.limit) {
+    selected_.reset();  // Prior selection is unpublished after cancel; avoid a double-allocation peak.
+    selectedCapacity_ = 0;
+    selected_ = makeUniqueNoThrow<Ranked[]>(request.limit);
+    if (!selected_) {
+      LOG_ERR("BSQ", "Query ranking workspace allocation failed: %u bytes", unsigned(sizeof(Ranked) * request.limit));
+      finish(Availability::Unavailable);
+      return false;
+    }
+    selectedCapacity_ = request.limit;
   }
   labelCursor_ = {};
   nextLabel_ = {};
@@ -211,6 +231,25 @@ bool Queries::start(const QueryRequest& request) {
   labelFound_ = false;
   discovering_ = true;
   if (request.kind == QueryKind::Facets) seedLabel();
+  direct_ = !request.includeCounts && request.kind == QueryKind::Books && f.sort == QuerySort::Order &&
+            f.group == QueryGroup::None && f.show == QueryShow::All && f.where == QueryWhere::Anywhere &&
+            !f.wantToRead && !f.withoutSeries && !f.withoutAuthor && !f.authors.count && !f.series.count &&
+            !f.tags.count && !f.text[0] && !f.pages.hasMin && !f.pages.hasMax && !f.rating.hasMin && !f.rating.hasMax &&
+            !f.added.min[0] && !f.added.max[0] && !request.scope[0] && !request.seriesKey[0];
+  directGroups_ = source_.group && !request.includeCounts && request.kind == QueryKind::Groups &&
+                  f.show == QueryShow::All && f.where == QueryWhere::Anywhere && !f.wantToRead && !f.withoutSeries &&
+                  !f.withoutAuthor && !f.authors.count && !f.series.count && !f.tags.count && !f.text[0] &&
+                  !f.pages.hasMin && !f.pages.hasMax && !f.rating.hasMin && !f.rating.hasMax && !f.added.min[0] &&
+                  !f.added.max[0] && !request.scope[0] && !request.seriesKey[0];
+  if (directGroups_) {
+    const auto available = source_.group(source_.context, f.group, UINT32_MAX, candidate_.value, row_, groupTotal_);
+    directGroups_ = available == Availability::Ready;
+  }
+  if (direct_) {
+    ordinal_ = std::min(request.offset, state_.count);
+    result_.matchedBooks = state_.count;
+    firstPass_ = false;
+  }
   busy_ = true;
   return true;
 }
@@ -288,8 +327,7 @@ bool Queries::validRow() const {
   if ((bits & queryField(QueryField::Title)) && (!ascii(row_.book.title) || row_.book.titleTruncated)) return false;
   auto texts = [&](QueryField field, const auto& values, unsigned count) {
     for (unsigned i = 0; i < count; ++i)
-      if (!queryTextTerminated(values[i]) || ((bits & queryField(field)) && (!values[i][0] || !ascii(values[i]))))
-        return false;
+      if (!queryTextTerminated(values[i]) || ((bits & queryField(field)) && (!values[i][0]))) return false;
     return true;
   };
   return texts(QueryField::Author, row_.authors, row_.authorCount) &&
@@ -429,29 +467,26 @@ void Queries::projectLabels() {
     candidate_.value.seriesPosition = row_.seriesPositions[0];
     candidate_.value.seriesPositionKnown = row_.seriesPositionsKnown[0];
   }
-  if (countingFacets_) {
-    for (unsigned i = 0; i < selectedCount_; ++i)
-      if (!compare(candidate_, selected_[i])) ++selected_[i].value.books;
-    return;
-  }
+  // Selection keeps the smallest labels seen so far. Once a label is
+  // evicted it cannot re-enter that same pass, so every final selected group
+  // has been present since its first occurrence. Count it here, without a
+  // second full-catalog scan (and retain the count when its preview changes).
+  candidate_.value.books = 1;
   for (unsigned i = 0; i < selectedCount_; ++i)
     if (!compare(candidate_, selected_[i])) {
       const auto& preview = selected_[i].value;
       const bool earlier = series && candidate_.value.seriesPositionKnown &&
                            (!preview.seriesPositionKnown || candidate_.value.seriesPosition < preview.seriesPosition);
-      if (earlier) selected_[i].value = candidate_.value;
+      candidate_.value.books = selected_[i].value.books + 1;
+      if (earlier)
+        selected_[i].value = candidate_.value;
+      else
+        ++selected_[i].value.books;
       return;
     }
   insert();
 }
 void Queries::finishPass() {
-  const bool labels = request_.kind == QueryKind::Groups;
-  if (labels && !countingFacets_) {
-    countingFacets_ = true;
-    firstPass_ = false;
-    ordinal_ = 0;
-    return;
-  }
   if (request_.kind != QueryKind::Counts && skipped_ < request_.offset) {
     skipped_ += selectedCount_;
     if (selectedCount_ && extra_) {
@@ -467,7 +502,6 @@ void Queries::finishPass() {
         seedLabel();
         discovering_ = true;
       }
-      if (request_.kind == QueryKind::Groups) countingFacets_ = false;
       return;
     }
     selectedCount_ = 0;
@@ -475,20 +509,106 @@ void Queries::finishPass() {
   }
   result_.count = selectedCount_;
   result_.hasMore = extra_;
-  for (unsigned i = 0; i < selectedCount_; ++i) result_.entries[i] = selected_[i].value;
   finish(Availability::Ready);
 }
 bool Queries::tick(uint16_t allowance) {
   lastWork_ = 0;
   if (!busy_) return false;
-  const auto now = source_.state(source_.context);
-  if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
-    finish(Availability::Unavailable);
-    return false;
+  struct Lease {
+    Queries& query;
+    explicit Lease(Queries& q) : query(q) {
+      if (query.source_.lease && !query.source_.lease(query.source_.context, true))
+        query.finish(Availability::Unavailable);
+    }
+    ~Lease() {
+      if (query.source_.lease && !query.source_.lease(query.source_.context, false))
+        query.finish(Availability::Unavailable);
+    }
+  } lease(*this);
+  if (!busy_) return false;
+  return tickLeased(allowance);
+}
+bool Queries::tryPlan() {
+  if (direct_ || directGroups_) return false;
+  if (source_.plan) {
+    planInvalid_ = false;
+    const auto* planned = source_.plan(source_.context, request_, row_, this, [](void* p, uint8_t mode) {
+      auto& q = *static_cast<Queries*>(p);
+      if (mode == QueryPlanValidity) return !q.planInvalid_;
+      if (mode < 2 && !q.validRow()) {
+        q.planInvalid_ = true;
+        return false;
+      }
+      return mode < 2    ? q.matches(mode == 1)
+             : mode < 64 ? q.facetOptionMatches(mode - 2)
+                         : q.facetOptionSelected(mode - 64);
+    });
+    if (planned) {
+      if (planned->pending) return true;
+      if (planInvalid_) {
+        finish(Availability::Unsupported);
+        return true;
+      }
+      result_.provenance = planned->provenance;
+      result_.matchedBooks = planned->matchedBooks;
+      result_.optionTotal = planned->optionTotal;
+      result_.statuses = planned->statuses;
+      result_.deviceCounts = planned->deviceCounts;
+      result_.membershipComplete = planned->membershipComplete;
+      selectedCount_ = planned->count;
+      for (unsigned i = 0; i < selectedCount_; ++i) selected_[i].value = planned->entries[i];
+      result_.count = selectedCount_;
+      result_.hasMore = planned->hasMore;
+      if (direct_ || directGroups_) {
+        result_.statuses = {};
+        result_.deviceCounts = {};
+      }
+      finish(planned->availability);
+      return true;
+    }
+  }
+  return false;
+}
+// Keep the lease's cleanup frame separate from callback return/key scratch on
+// every compiler ABI. This adds no owner/buffer and retains all exit cleanup.
+[[gnu::noinline]] bool Queries::tickLeased(uint16_t allowance) {
+  {
+    // End the callback's returned snapshot before row processing so its ABI
+    // return storage can share a stack slot with the subsequent book key.
+    const auto now = source_.state(source_.context);
+    if (!now.ready || now.provenance != state_.provenance || now.count != state_.count || now.fields != state_.fields) {
+      finish(Availability::Unavailable);
+      return false;
+    }
+  }
+  if (tryPlan()) return busy_;
+  if (directGroups_) {
+    while (lastWork_ < std::min(allowance, Batch) && selectedCount_ < request_.limit && request_.offset < groupTotal_ &&
+           selectedCount_ < groupTotal_ - request_.offset) {
+      auto& entry = selected_[selectedCount_].value;
+      ++lastWork_;
+      if (source_.group(source_.context, request_.filter.group, request_.offset + selectedCount_, entry, row_,
+                        groupTotal_) != Availability::Ready ||
+          !validRow()) {
+        finish(Availability::Unavailable);
+        return false;
+      }
+      ++selectedCount_;
+    }
+    if (selectedCount_ == request_.limit || request_.offset >= groupTotal_ ||
+        selectedCount_ == groupTotal_ - request_.offset) {
+      result_.count = selectedCount_;
+      result_.matchedBooks = state_.count;
+      result_.optionTotal = groupTotal_;
+      result_.hasMore = request_.offset < groupTotal_ && selectedCount_ < groupTotal_ - request_.offset;
+      finish(Availability::Ready);
+    }
+    return busy_;
   }
   allowance = std::min(allowance, Batch);
   while (lastWork_ < allowance && ordinal_ < state_.count) {
-    const BookKey key{state_.provenance, ordinal_++};
+    const uint32_t ordinal = ordinal_++;
+    const BookKey key{state_.provenance, direct_ && request_.filter.descending ? state_.count - 1 - ordinal : ordinal};
     ++lastWork_;
     if (!source_.read(source_.context, key, row_) || !(row_.book.key == key)) {
       finish(Availability::Unavailable);
@@ -546,11 +666,20 @@ bool Queries::tick(uint16_t allowance) {
       rank();
       insert();
     }
+    if (direct_ && selectedCount_ == request_.limit) {
+      result_.count = selectedCount_;
+      result_.hasMore = ordinal_ < state_.count;
+      finish(Availability::Ready);
+      return false;
+    }
   }
   if (ordinal_ == state_.count) {
     if (request_.kind == QueryKind::Facets)
       advanceLabel();
-    else
+    else if (direct_) {
+      result_.count = selectedCount_;
+      finish(Availability::Ready);
+    } else
       finishPass();
   }
   return busy_;
@@ -558,6 +687,9 @@ bool Queries::tick(uint16_t allowance) {
 void Queries::finish(Availability value) {
   if (value == Availability::Unavailable || value == Availability::Unsupported)
     LOG_ERR("BSQ", "Query not published: %u", unsigned(value));
+  publishResult(value);
+}
+void Queries::publishResult(Availability value) {
   busy_ = false;
   result_.availability = value;
   result_.publication = ++publication_;
@@ -565,11 +697,12 @@ void Queries::finish(Availability value) {
     result_.count = 0;
     result_.matchedBooks = 0;
     result_.hasMore = false;
-    for (auto& entry : result_.entries) entry.clear();
   }
   result_.bytes = sizeof(QueryResult);
-  result_.statusCountsKnown = value == Availability::Ready && (state_.fields & queryField(QueryField::Status));
-  result_.deviceCountsKnown = value == Availability::Ready && (state_.fields & queryField(QueryField::Device));
+  result_.statusCountsKnown =
+      value == Availability::Ready && !direct_ && !directGroups_ && (state_.fields & queryField(QueryField::Status));
+  result_.deviceCountsKnown =
+      value == Availability::Ready && !direct_ && !directGroups_ && (state_.fields & queryField(QueryField::Device));
   if (value != Availability::Ready) {
     result_.statuses = {};
     result_.deviceCounts = {};
@@ -577,7 +710,9 @@ void Queries::finish(Availability value) {
   }
 }
 void Queries::cancel() {
-  if (busy_) finish(Availability::Unavailable);
+  // Navigation/superseding a request intentionally retires its publication;
+  // reserve failure logging for an actual source/query error.
+  if (busy_) publishResult(Availability::Unavailable);
 }
 }  // namespace booksync
 
@@ -593,11 +728,70 @@ QueryState StoredQuerySource::state(void* context) {
     fields |= queryField(QueryField::Device);
   return {self.index_.provenance(), self.index_.count(), fields, self.index_.ready(), self.catalog_ != nullptr};
 }
+bool StoredQuerySource::lease(void* context, bool enabled) {
+  auto& self = *static_cast<StoredQuerySource*>(context);
+  return !self.catalog_ || self.catalog_->retainReads(enabled);
+}
+Availability StoredQuerySource::group(void* context, QueryGroup group, uint32_t ordinal, QueryEntry& entry,
+                                      QueryRecord& row, uint32_t& total) {
+  auto& self = *static_cast<StoredQuerySource*>(context);
+  if (!self.catalog_) return Availability::NotSaved;
+  storage::BrowseIndex browse(*self.catalog_);
+  const auto available =
+      browse.read(group, ordinal, entry, total, self.localRecord_.path.data(), self.localRecord_.path.size());
+  if (available != Availability::Ready || ordinal >= total) return available;
+  const auto key = entry.book.key;
+  if (!read(context, key, row)) return Availability::Unavailable;
+  entry.book = row.book;
+  entry.onDevice = row.onDevice;
+  entry.status = row.status;
+  return Availability::Ready;
+}
+const QueryResult* StoredQuerySource::plan(void* p, const QueryRequest& request, QueryRecord& row, void* query,
+                                           QueryPlanTest test) {
+  auto& self = *static_cast<StoredQuerySource*>(p);
+  if (!self.directory_) return nullptr;
+  struct Evaluation {
+    StoredQuerySource& source;
+    QueryRecord& row;
+    void* query;
+    QueryPlanTest test;
+    bool failed = false;
+  } evaluation{self, row, query, test};
+  auto* result = self.directory_->plan(request, row, &evaluation, [](void* p, uint8_t mode) {
+    auto& e = *static_cast<Evaluation*>(p);
+    if (mode == QueryPlanValidity) return !e.failed && e.test(e.query, mode);
+    // Native overlays can advance independently of remote metadata. Never use
+    // a cached status/path to decide membership of a locally held book.
+    if (mode == 0 && e.row.onDevice == QueryTruth::Yes && !read(&e.source, e.row.book.key, e.row)) {
+      e.failed = true;
+      return false;
+    }
+    return e.test(e.query, mode);
+  });
+  if (result && evaluation.failed) {
+    result->clear();
+    result->availability = Availability::Unavailable;
+  }
+  if (!result || request.kind == QueryKind::Facets || result->availability != Availability::Ready) return result;
+  for (unsigned i = 0; i < result->count; ++i) {
+    auto& entry = result->entries[i];
+    if (!read(p, entry.book.key, row)) {
+      result->clear();
+      result->availability = Availability::Unavailable;
+      break;
+    }
+    entry.book = row.book;
+    entry.status = row.status;
+    entry.onDevice = row.onDevice;
+  }
+  return result;
+}
 bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
   auto& self = *static_cast<StoredQuerySource*>(context);
   out.clear();
-  if (!self.index_.summary(key, out.book)) return false;
   if (!self.catalog_) {
+    if (!self.index_.summary(key, out.book)) return false;
     // A committed device-index path proves membership, but not current file
     // existence or complete author/series metadata; refresh invalidates it.
     out.onDevice = QueryTruth::Yes;
@@ -607,9 +801,36 @@ bool StoredQuerySource::read(void* context, BookKey key, QueryRecord& out) {
     // Reading-page totals are layout-dependent, not bibliographic length metadata.
     return true;
   }
-  if (!self.catalog_->read(key, self.catalogRow_)) return false;
-  const auto& row = self.catalogRow_;
-  if (!self.index_.read(key, self.localRecord_)) return false;
+  if (!self.catalogRow_) {
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_FB_PSRAM && !defined(SIMULATOR)
+    self.catalogRow_.init(MemoryPool::Psram);
+#else
+    self.catalogRow_ = makeUniqueNoThrow<CatalogMetadata>();
+#endif
+  }
+  if (!self.catalogRow_) {
+    LOG_ERR("BSQ", "Remote query row allocation failed: %u bytes", unsigned(sizeof(CatalogMetadata)));
+    return false;
+  }
+  // Tags are not present in the persisted projection. Borrow this otherwise
+  // idle output space for a sector window, then clear it before publication.
+  if (!self.catalog_->readMetadata(key, *self.catalogRow_, &self.localRecord_, out.tags.data(), sizeof(out.tags)))
+    return false;
+  out.tags.fill({});
+  const auto& row = *self.catalogRow_;
+  const auto& record = self.localRecord_;
+  out.book.key = key;
+  out.book.book = record.source.book.bytes;
+  out.book.edition = record.source.edition.bytes;
+  out.book.revision = record.source.revision.bytes;
+  out.book.title = record.title;
+  out.book.identityKnown = storage::valid(record.source);
+  out.book.page = record.page;
+  out.book.pages = record.pages;
+  out.book.seconds = record.seconds;
+  out.book.readingKnown = record.readingKnown;
+  out.book.statsKnown = record.statsKnown;
+  out.book.titleTruncated = record.titleTruncated;
   out.onDevice = out.book.identityKnown && self.localRecord_.path[0] && Storage.exists(self.localRecord_.path.data())
                      ? QueryTruth::Yes
                      : QueryTruth::No;

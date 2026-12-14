@@ -1,0 +1,2543 @@
+#!/usr/bin/env python3
+"""BookSync 0.12 adapter for the external Orbify emulator runner. No serial I/O."""
+
+# Arbitrary library errors must become fixed failing verdicts without private payloads.
+# ruff: noqa: BLE001
+import argparse
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+ADAPTER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+BASE = Path.home() / "booksync-review"
+SUPERVISOR = None
+RUNNER = BASE / "wt/emu-loop/tools/emu-loop"
+loader = importlib.machinery.SourceFileLoader("orbify_emu012", str(RUNNER))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+r = importlib.util.module_from_spec(spec)
+RUNNER_SOURCE = RUNNER.read_bytes()
+RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
+# Import the trusted runner from the same bytes whose hash is retained.
+exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
+host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
+original_sanitize = r.sanitize_console
+ERROR_TEMPLATES = []
+for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
+    if source.suffix not in (".cpp", ".h"):
+        continue
+    for tag, message in re.findall(
+        r'LOG_ERR\("(\w+)", "([^"\n]+)"', source.read_text()
+    ):
+        prefix = message.split("%", 1)[0]
+        if prefix:
+            ERROR_TEMPLATES.append(
+                ("[" + tag + "] " + prefix, "[" + tag + "] " + message)
+            )
+# Exact source literals only. Never preserve arbitrary firmware or server prose.
+LITERALS = set()
+for source in (
+    "src/booksync/import/Activation.cpp",
+    "src/booksync/system/Bootstrap.cpp",
+    "src/booksync/system/LibrarySync.cpp",
+    "src/booksync/system/NetworkPhase.cpp",
+):
+    for label in re.findall(
+        r'LOG_(?:INF|ERR)\("\w+", "([^"%]*)"\)', (ROOT / source).read_text()
+    ):
+        LITERALS.add(label)
+
+LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep"})
+
+
+# Internal DRAM, flash code/rodata, IRAM and ROM: a survivor word in one of these
+# ranges is a heap or code pointer that names the block's owner, never user data.
+HEAP_WORD_RANGES = (
+    (0x3FC80000, 0x3FCE0000),
+    (0x42000000, 0x42800000),
+    (0x3C000000, 0x3C800000),
+    (0x40380000, 0x403E0000),
+    (0x40000000, 0x40060000),
+)
+
+
+def heap_word(word):
+    value = int(word, 16)
+    if value < 0x10000 or any(lo <= value < hi for lo, hi in HEAP_WORD_RANGES):
+        return "%08x" % value
+    return "--------"
+
+
+def heap_split_line(line):
+    """Keep the numeric heap facts of a lent-framebuffer split; mask data words."""
+    split = re.search(
+        r"\[ERR\] \[HEAP\] Lent framebuffer (0x[0-9a-f]{8})\+(\d+) is split by (\d+) live block\(s\)\s*$",
+        line,
+    )
+    if split:
+        return "[ERR] [HEAP] Lent framebuffer %s+%s is split by %s live block(s)" % split.groups()
+    survivor = re.search(
+        r"\[ERR\] \[HEAP\] Survivor in lent framebuffer (0x[0-9a-f]{8}) size=(\d+) "
+        r"words=((?:[0-9a-f-]{8} ){3}[0-9a-f-]{8})\s*$",
+        line,
+    )
+    if survivor:
+        words = " ".join(
+            "--------" if word == "--------" else heap_word(word)
+            for word in survivor[3].split()
+        )
+        return "[ERR] [HEAP] Survivor in lent framebuffer %s size=%s words=%s" % (
+            survivor[1],
+            survivor[2],
+            words,
+        )
+    return None
+
+
+def sanitize(line, redactor):
+    delta = re.fullmatch(
+        r"(?P<stamp>\[\d+\] )?(?:\[INF\] )?\[BSC\] "
+        r"(?P<body>Delta committed: elapsedMs=\d+ changed=\d+ removed=\d+ rows=\d+)",
+        line.strip(),
+    )
+    if delta:
+        return (delta["stamp"] or "") + "[BSC] " + delta["body"]
+
+    stamp = re.match(r"^\[(\d+)\]", line)
+    prefix = "[" + stamp[1] + "] " if stamp else ""
+    list_draw = re.fullmatch(
+        r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Draw panel=[0-5] root=\d+ offset=\d+ rows=\d+ state=[0-5] ms=\d+ queryMs=\d+ paintMs=\d+ displayMs=\d+",
+        line.strip(),
+    )
+    if list_draw:
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] (?:SeriesSetup baseMs=\d+ metricsMs=\d+ queryMs=\d+|SeriesWork setupMs=\d+ waitMs=\d+ paintMs=\d+ displayMs=\d+)",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Scene panel=[0-5] root=[0-8]",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSC\] Library shelves discover=\d+/[0-4] recent=\d+/[0-4]", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSC\] Library hub rows=4 shelves=0", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Request panel=[0-5] root=[0-8] offset=\d+",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Series scene=[0-6] state=[0-4] rows=\d+ offset=\d+ ms=\d+",line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSGI\] (?:Prepared books=\d+ ms=\d+|Stage stage=[0-2] done=\d+ total=\d+)", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSLIST\] Meta matched=\d+ total=\d+ known=[01] more=[01] entry=\d+ source=\d+ scoped=[01] loading=[01]", line.strip()):
+        return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Ready books=\d+ textBytes=\d+|Start books=\d+)", line.strip()):
+        return line
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[PERF\] (?:Switch screen=[A-Za-z0-9_]+ total=\d+ nav=\d+ queue=\d+ lock=\d+ paint=\d+ panel=\d+ passes=\d+(?: sd=\d+ sdops=\d+)?)", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] Plan gatherMs=\d+ sortMs=\d+ pageMs=\d+", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?(?:\[INF\] )?\[BSQI\] (?:Progress done=\d+ total=\d+ phase=[0-6]|Stats slices=\d+ maxSliceMs=\d+ restored=[01]|Input preparing=[01] action=1)", line.strip()):
+        return line.strip()
+    ledger = re.search(
+        r"\[(?:BSS|REFRESH)\] ((?:RHT12 phase=\d+ connections=\d+ handshakes=\d+|R012 phase=\d+ us=\d+ cpuUs=\d+ httpUs=\d+ requests=\d+ received=\d+|RIO12 phase=\d+ halUs=\d+ reads=\d+ readBytes=\d+ writes=\d+ writeBytes=\d+|RFS12 phase=\d+ opens=\d+ metadata=\d+ seeks=\d+ closes=\d+ syncs=\d+))$",
+        line,
+    )
+    if ledger:
+        return prefix + "[REFRESH] " + ledger[1]
+    rx_error = re.fullmatch(
+        r"(?:\[\d+\] )?E tailnet: (invalid Wi-Fi software packet length|Wi-Fi software packet allocation refused|Wi-Fi software packet copy refused)\s*",
+        line,
+    )
+    if rx_error:
+        return prefix + "[ERR] [WIFI-RX] " + rx_error[1]
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[ERR\] \[WIFI-RX\] (invalid Wi-Fi software packet length|Wi-Fi software packet allocation refused|Wi-Fi software packet copy refused)",
+        line.strip(),
+    ):
+        return line.strip()
+    # telemetry sanitizes the already sanitized console a second time.
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[IMPORT\] (?:(?:BookOrbit|native sync|catalog|Wi-Fi) (?:absent|source unresolved|restored|imported|already imported|saved snapshot|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|unavailable)|service (?:selected|local mode retained)|activation (?:restored|unavailable|storage or memory unavailable))",
+        line.strip(),
+    ):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[SYNC\] result=\d+ catalog=\d+", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[MATCH\] deferred reason=1", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[BSM\] Match deferred reason=1; captured evidence retained", line.strip()):
+        return prefix + "[MATCH] deferred reason=1"
+    if re.fullmatch(r"(?:\[\d+\] )?\[TRANSPORT\] tcp-connect-failed", line.strip()):
+        return line.strip()
+    if re.search(r"\[SecureClient\] TCP connect failed \((?:auto|tls1\.2)\)\s*$", line):
+        return prefix + "[TRANSPORT] tcp-connect-failed"
+    tls_read = re.search(
+        r"\[SecureClient\] read failed: (-?\d+), free heap (\d+), max block (\d+)\s*$",
+        line,
+    )
+    if tls_read:
+        return prefix + "[TRANSPORT] tls-read-failed " + " ".join(tls_read.groups())
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[TRANSPORT\] tls-read-failed -?\d+ \d+ \d+", line.strip()
+    ):
+        return line.strip()
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[TAILNET-EVENT\] (?:[1-9]|1\d|2[0-3]) \d+", line.strip()
+    ):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-FAULT\] [1-6] \d+ \d+", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-RATE\](?: \d+){11}", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[EMU-WAKE\] initial-usb-sleep", line.strip()):
+        return line.strip()
+    catalog_site = re.search(r"Catalog stopped: ([0-6]) site=(\d+)", line)
+    if catalog_site:
+        return (
+            prefix
+            + "[ERR] [CATALOG] stopped="
+            + catalog_site[1]
+            + " site="
+            + catalog_site[2]
+        )
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[ERR\] \[CATALOG\] stopped=[0-6] site=\d+", line.strip()
+    ):
+        return line.strip()
+    session = re.search(r"Session state=(\d+) internal=(\d+) largest=(\d+)\s*$", line)
+    if session:
+        return prefix + "[TAILNET-STATE] " + " ".join(session.groups())
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-STATE](?: \d+){3}", line.strip()):
+        return line.strip()
+    if "tailnet: Tailscale login needed" in line:
+        return prefix + "[TAILNET-LOGIN-REQUIRED]"
+    if re.fullmatch(r"(?:\[\d+\] )?\[TAILNET-LOGIN-REQUIRED]", line.strip()):
+        return line.strip()
+    event = re.search(
+        r"Event registration failed err=(\d+) default=(\d+) internal=(\d+) largest=(\d+)",
+        line,
+    )
+    if event:
+        return prefix + "[EVENT-ALLOC] " + " ".join(event.groups())
+    if re.fullmatch(r"(?:\[\d+\] )?\[EVENT-ALLOC](?: \d+){4}", line.strip()):
+        return line.strip()
+    if re.fullmatch(r"(?:\[\d+\] )?\[WIFI-BUDGET\](?: \d+){9}", line.strip()):
+        return line.strip()
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[TAILNET\] (?:MicroLink teardown incomplete; retaining service ownership|microlink_stop timed out; retrying|MicroLink started|WireGuard session ready)",
+        line.strip(),
+    ):
+        return line.strip()
+    for pattern, category in (
+        (
+            r"Failed to configure netif.*config or if_key is NULL or duplicate key",
+            "invalid-config",
+        ),
+        (r"Failed to create dhcp server handle", "dhcp-server-failed"),
+        (r"Initial configuration of esp_netif failed", "initial-config-failed"),
+        (r"Init netif failed", "lwip-init-failed"),
+    ):
+        if re.search(pattern, line):
+            return prefix + "[NETIF] " + category
+    netif_alloc = re.search(
+        r"Failed to allocate (\d+) bytes \(free heap size (\d+)\)", line
+    )
+    if netif_alloc:
+        return (
+            prefix
+            + "[NETIF] allocation-failed bytes="
+            + netif_alloc[1]
+            + " free="
+            + netif_alloc[2]
+        )
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[NETIF\] (?:invalid-config|dhcp-server-failed|initial-config-failed|lwip-init-failed|allocation-failed bytes=\d+ free=\d+)",
+        line.strip(),
+    ):
+        return line.strip()
+    call = re.match(r"^expression: ([A-Za-z_][A-Za-z_0-9:]*)\(", line.strip())
+    if call:
+        return prefix + "[CHECK-CALL] " + call[1]
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[CHECK-CALL\] [A-Za-z_][A-Za-z_0-9:]*", line.strip()
+    ):
+        return line.strip()
+    check = re.search(
+        r"ESP_ERROR_CHECK(?:_WITHOUT_ABORT)? failed: esp_err_t (0x[0-9a-fA-F]+) \(([A-Z][A-Z_0-9]+)\)",
+        line,
+    )
+    if check:
+        return prefix + "[CHECK] " + check[1] + " " + check[2]
+    function = re.fullmatch(r"func: ([A-Za-z_][A-Za-z_0-9:]*)", line.strip())
+    if function:
+        return prefix + "[CHECK-FUNCTION] " + function[1]
+    abort_pc = re.search(r"abort\(\) was called at PC (0x[0-9a-fA-F]+)", line)
+    if abort_pc:
+        return prefix + "[ABORT] " + abort_pc[1]
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[(?:CHECK|CHECK-FUNCTION|ABORT)\] (?:0x[0-9a-fA-F]+(?: [A-Z][A-Z_0-9]+)?|[A-Za-z_][A-Za-z_0-9:]*)",
+        line.strip(),
+    ):
+        return line.strip()
+    assertion = re.search(
+        r"assert failed: ([A-Za-z_][A-Za-z_0-9:]*) [^\s]*?([A-Za-z_][A-Za-z_0-9]*\.[ch](?:pp)?):(\d+)",
+        line,
+    )
+    if assertion:
+        return (
+            prefix
+            + "[ASSERT] "
+            + assertion[1]
+            + " "
+            + assertion[2]
+            + ":"
+            + assertion[3]
+        )
+    if re.fullmatch(
+        r"(?:\[\d+\] )?\[ASSERT\] [A-Za-z_][A-Za-z_0-9:]* [A-Za-z_][A-Za-z_0-9]*\.[ch](?:pp)?:\d+",
+        line.strip(),
+    ):
+        return line.strip()
+    radio = re.search(
+        r"tailnet: WiFi buffers static RX (\d+)->(\d+), dynamic RX (\d+)->(\d+), dynamic TX (\d+)->(\d+), AMPDU TX (\d+)->0, RX BA window (\d+)->(\d+)\s*$",
+        line,
+    )
+    if radio:
+        return prefix + "[WIFI-BUDGET] " + " ".join(radio.groups())
+    catalog_error = re.search(r"\[BSC\] Catalog stopped: ([0-6])\s*$", line)
+    if catalog_error:
+        return prefix + "[ERR] [CATALOG] stopped=" + catalog_error[1]
+    if re.fullmatch(r"(?:\[\d+\] )?\[ERR\] \[CATALOG\] stopped=[0-6]", line.strip()):
+        return line.strip()
+    framing = re.search(
+        r"\[HTTP\] Framing status=(-?\d+) bytes=(\d+) complete=([01]) aborted=([01]) callback=([01]) resource=([01])\s*$",
+        line,
+    )
+    if framing:
+        return prefix + "[HTTP] " + framing[0].split("[HTTP] ", 1)[1].strip()
+    heap_proof = re.search(r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])\s*$", line)
+    if heap_proof:
+        return prefix + heap_proof[0]
+    safe_numeric = re.search(
+        r"\[ADMISSION\] (worker joined|sync selected|sync catalog|sync network|display before park|display parked|display restored|sync published): internal free=(\d+) largest=(\d+) psram free=(\d+) stack never-used=(\d+) bytes\s*$",
+        line,
+    )
+    if safe_numeric:
+        return (
+            prefix
+            + "[ADMISSION] "
+            + safe_numeric[0].split("[ADMISSION] ", 1)[1].strip()
+        )
+    reason = re.search(
+        r"\[BSA\] (wrong-credentials|unreachable|server-reply|bad-reply|low-memory|no-credentials)\s*$",
+        line,
+    )
+    if reason:
+        return prefix + "[BSA] " + reason[1]
+    for literal in (
+        "MicroLink teardown incomplete; retaining service ownership",
+        "microlink_stop timed out; retrying",
+        "MicroLink started",
+        "WireGuard session ready",
+    ):
+        if line.rstrip().endswith("tailnet: " + literal):
+            return prefix + "[TAILNET] " + literal
+    for literal in LITERALS:
+        if line.rstrip().endswith("] " + literal):
+            return prefix + ("[ERR] " if "[ERR]" in line else "[INF] ") + literal
+    match = re.search(
+        r"\[BSA\] (BookOrbit|native sync|catalog|Wi-Fi) import: (absent|source unresolved|restored|imported|already imported|saved snapshot|server required|unresolved format or credential|snapshot conflict|storage or memory unavailable|ready|unavailable|invalid|complete)\s*$",
+        line,
+    )
+    if match:
+        return prefix + "[IMPORT] " + match[1] + " " + match[2]
+    match = re.search(
+        r"\[BSA\] Imported login service: (selected|local mode retained)\s*$", line
+    )
+    if match:
+        return prefix + "[IMPORT] service " + match[1]
+    match = re.search(
+        r"\[BSS\] Library sync settled: result=(\d+) catalog=(\d+)\s*$", line
+    )
+    if match:
+        return prefix + "[SYNC] result=" + match[1] + " catalog=" + match[2]
+    heap_split = heap_split_line(line)
+    if heap_split:
+        return prefix + heap_split
+    if "[ERR]" in line:
+        for prefix_text, template in ERROR_TEMPLATES:
+            if prefix_text in line:
+                return prefix + "[ERR] " + template
+    match = re.search(
+        r"\[BSA\] Credential activation: (restored|unavailable|storage or memory unavailable)\s*$",
+        line,
+    )
+    if match:
+        return prefix + "[IMPORT] activation " + match[1]
+    return original_sanitize(line, redactor)
+
+
+r.sanitize_console = sanitize
+
+
+def cold_boot_wake(state, monitor, is_pro, now=None):
+    """Wake only initial Pro USB sleep; its guest clock may already be stopped."""
+    if not is_pro:
+        return
+    now = time.monotonic() if now is None else now
+    if getattr(state, "cold_wake_clock", None) is not None:
+        clock = monitor.call("qom-get", path="/objects/eink-clock", property="ns")
+        if (
+            clock - state.cold_wake_clock >= 1_500_000_000
+            or now - state.cold_wake_host >= 20
+        ):
+            monitor.call(
+                "qom-set", path="/machine/x4pro-keys", property="power", value=False
+            )
+            state.cold_wake_clock = None
+        return
+    if getattr(state, "cold_wake_done", False) or tuple(state.resets) != ("0x1",):
+        return
+    clock = monitor.call("qom-get", path="/objects/eink-clock", property="ns")
+    # Host suspension must not expire the initial boot window before the
+    # guest executes it. A later auto-sleep is outside this guest-time window.
+    if clock > 30_000_000_000:
+        state.cold_wake_done = True
+        return
+    asleep = monitor.call(
+        "qom-get", path="/machine/soc/rtc_cntl", property="deep-sleep"
+    )
+    if not asleep:
+        return
+    # Initial power-boot hold may itself be frozen. Release it before a fresh
+    # edge, then hold for the same 1500 guest ms used by the original runner.
+    monitor.call("qom-set", path="/machine/x4pro-keys", property="power", value=False)
+    state.cold_wake_clock = monitor.call(
+        "qom-get", path="/objects/eink-clock", property="ns"
+    )
+    state.cold_wake_host = now
+    state.cold_wake_done = True
+    monitor.call("qom-set", path="/machine/x4pro-keys", property="power", value=True)
+    print("[EMU-WAKE] initial-usb-sleep", flush=True)
+
+
+original_reboot_check = r.rom_reboot_hang
+
+
+def checked_reboot(state, monitor):
+    if "BOOKSYNC_CONSOLE" in os.environ:
+        directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
+        if (directory / "probe-request").exists() and not (
+            directory / "control-probe.json"
+        ).exists():
+            host_diag.write_control_probe(monitor, directory)
+    is_pro = any(arg == "x4pro" or arg.startswith("x4pro,") for arg in sys.argv)
+    cold_boot_wake(state, monitor, is_pro)
+    return original_reboot_check(state, monitor)
+
+
+r.rom_reboot_hang = checked_reboot
+
+
+def startup_command(command, args):
+    command = list(command)
+    if args.device == "x4pro":
+        for i in range(len(command) - 1):
+            if command[i:i + 2] == ["wait:5", "press:power"]:
+                del command[i:i + 2]
+                break
+    if getattr(args, "monitor_refresh", False):
+        # A resumed explicit refresh owns foreground/storage admission. The
+        # legacy runner's Home press revokes it; terminal/heap gates still apply.
+        bounded = []
+        for step in command:
+            if step == "press:home":
+                continue
+            if step == "ready":
+                step = "wait:5"
+            elif isinstance(step, str) and step.startswith("wait-quiet:"):
+                step = "wait:" + step.split(":", 1)[1]
+            bounded.append(step)
+        return bounded
+    if args.device == "x3" and "-bookorbit.1" not in args.binary.name:  # 0.11 release builds (1025, 1142)
+        return ["wait:5" if x == "ready" else x for x in command]
+    return command
+
+
+class Session(r.Session):
+    def __init__(self, args, directory):
+        super().__init__(args, directory)
+        for p in self.shim.iterdir():
+            p.unlink()
+            p.symlink_to(Path(__file__).resolve())
+
+    def stop(self):
+        self.identity_stopping = True
+        (self.directory / "stop-request").touch()
+        try:
+            return super().stop()
+        finally:
+            if SUPERVISOR is not None:
+                SUPERVISOR.unregister(self.process)
+
+    def start(self):
+        self.host_admissions = [host_diag.wait_host_capacity()]
+        self.identity_stopping = False
+        self.identity_conflicts = []
+        self.identity_started = time.monotonic()
+        tracing = getattr(self.args, "trace", False)
+        if tracing:
+            self.env["EINK_QEMU_PLUGINS"] = str(
+                self.args.emulator / "build/contrib/plugins"
+            )
+        launch = r.subprocess.Popen
+
+        def traced(command, *a, **kw):
+            owned = (
+                len(command) > 2
+                and str(command[0]) == str(self.cli)
+                and command[1] == "run"
+            )
+            if owned:
+                command = startup_command(command, self.args)
+                if tracing:
+                    command[3:3] = [
+                        "--trace",
+                        "--elf",
+                        str(self.args.binary.with_suffix(".elf")),
+                    ]
+            process = launch(command, *a, **kw)
+            if owned and SUPERVISOR is not None:
+                SUPERVISOR.register(process)
+            return process
+
+        r.subprocess.Popen = traced
+        try:
+            value = super().start()
+            check_identity(self)
+            return value
+        finally:
+            r.subprocess.Popen = launch
+
+
+original_command = Session.command
+
+
+def check_identity(session):
+    if getattr(getattr(session, "args", None), "signed_identity", False) and not getattr(session, "identity_stopping", False):
+        conflicts = host_diag.external_signed_copies(BASE, session.args.state)
+        if conflicts:
+            session.identity_conflicts.append({"kind": "external-signed-copy", "peers": conflicts,
+                                               "observedHostMonotonic": time.monotonic()})
+            raise r.LoopFailure("shared-identity-interference")
+    started = getattr(session, "identity_started", None)
+    if (
+        SUPERVISOR is not None
+        and started is not None
+        and not getattr(session, "identity_stopping", False)
+        and SUPERVISOR.records_since(started)
+    ):
+        raise r.LoopFailure("shared-identity-interference")
+
+
+def audited_command(self, verb, *steps):
+    try:
+        check_identity(self)
+        if not getattr(self, "identity_stopping", False):
+            admission = host_diag.wait_host_capacity()
+            if admission["waited"]:
+                self.host_admissions.append(admission)
+            check_identity(self)
+        value = original_command(self, verb, *steps)
+        check_identity(self)
+        return value
+    except Exception:
+        LAST_FAILURE.update(
+            tool="eink-qemu",
+            step=steps[-1].split(":", 1)[0] if steps else verb,
+            launcherExitCode=(self.process.poll() if self.process else None),
+        )
+        if not (SUPERVISOR and SUPERVISOR.records_since(self.identity_started)) and not getattr(self, "identity_conflicts", []):
+            (self.directory / "probe-request").touch()
+            deadline = time.monotonic() + 25
+            while (
+                not (self.directory / "control-probe.json").exists()
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.05)
+        raise
+
+
+Session.command = audited_command
+r.Session = Session
+
+if Path(sys.argv[0]).name.startswith("qemu-system-"):
+    original_launch = r.subprocess.Popen
+
+    def observed_launch(command, *args, **kwargs):
+        process = original_launch(command, *args, **kwargs)
+        if Path(command[0]).name.startswith("qemu-system-"):
+            directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
+            host_diag.observe_exit(
+                process, directory / "emulator-exit.json", directory / "stop-request"
+            )
+        return process
+
+    r.subprocess.Popen = observed_launch
+    sys.exit(r.qemu_shim())
+
+LAST_FAILURE = {}
+
+
+def quiet(cmd, input=None):
+    result = subprocess.run(
+        [str(x) for x in cmd],
+        capture_output=True,
+        input=input,
+        check=False,
+    )
+    if result.returncode:
+        LAST_FAILURE.update(
+            tool=Path(cmd[0]).name,
+            code=result.returncode,
+            stderrKinds=[
+                label
+                for label in (
+                    "pixRead",
+                    "pixReadStream",
+                    "Error opening datafile",
+                    "Permission denied",
+                    "No such file",
+                    "read error",
+                    "not supported",
+                    "image file",
+                    "Tesseract",
+                    "Failed loading",
+                    "read_params_file",
+                )
+                if label in result.stderr.decode(errors="replace")
+            ],
+        )
+        raise ValueError("adapter subprocess failed")
+    return result.stdout.decode(errors="replace")
+
+
+def clone(source, target):
+    target.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in ("flash.bin", "sd.img"):
+        # APFS clones are independent copy-on-write files, not hard links.
+        quiet(
+            [
+                "cp",
+                "-c" if sys.platform == "darwin" else "--reflink=auto",
+                source / name,
+                target / name,
+            ]
+        )
+
+
+def arguments(state, device, output, binary, capture=False, timeout=300):
+    return argparse.Namespace(
+        state=state,
+        device=device,
+        emulator=BASE / "toolchains/eink-qemu",
+        parser=BASE / "wt/device-loop/tools/device-loop",
+        reports=output,
+        captures=output,
+        partitions=binary.parent / "partitions.bin",
+        test_only_captures=capture,
+        timeout=timeout,
+        rtc="now",
+        control="ui",
+        min_internal=32768,
+        min_block=16384,
+        success=r"\[ACT\].*Home",
+        elf=None,
+        binary=binary,
+        addr2line=None,
+    )
+
+
+def elapsed_guest(rows):
+    # Failed emulator steps can have an unknown timestamp. Preserve the failure
+    # and known clock samples instead of replacing it with a TypeError.
+    times = [x["guest_ms"] for x in rows if isinstance(x.get("guest_ms"), (int, float))]
+    return round(max(times, default=0) / 1000, 3)
+
+
+def numeric_heap_timeline(directory):
+    records = directory / "run.jsonl"
+    receipts = []
+    if not records.exists():
+        return receipts
+    for record in (json.loads(line) for line in records.read_text().splitlines()):
+        name = record.get("name", "")
+        if record.get("step") != "heap" or not record.get("ok") or not re.fullmatch(r"[a-z0-9-]+", name):
+            continue
+        snapshot = directory / "heaps" / (name + ".json")
+        if not snapshot.exists():
+            continue
+        data = json.loads(snapshot.read_text())
+        if data.get("missing", 0):
+            receipts.append({"name": name, "guestMs": record.get("guest_ms"),
+                             "complete": False, "missingRegions": data["missing"]})
+            continue  # An omitted region is never a numeric heap-floor sample.
+        regions = [region for region in data.get("heaps", [])
+                   if "INTERNAL" in region.get("caps", [])]
+        if regions:
+            receipts.append({"name": name, "guestMs": record.get("guest_ms"),
+                             "internalMin": sum(region["infoMinFree"] for region in regions),
+                             "internalLargest": max(region["largest"] for region in regions)})
+    return receipts
+
+
+# X4 Pro PSRAM floor, the same one Orbify's emu-loop applies (Orbify #327): firmware
+# catalog work must keep 1 MiB free and the device's radio/DERP buffers take about
+# 512 KiB more of it than the emulator does. Build 1142 passed internal floors at
+# 1.26 MB free PSRAM, then paused for memory on a real X4 Pro's second Full refresh.
+MIN_PSRAM = 1536 * 1024
+
+
+def psram_evidence(directory):
+    """Lowest PSRAM watermark (sum of SPIRAM heaps) and smallest largest block."""
+    records = directory / "run.jsonl"
+    low = block = None
+    samples = 0
+    if not records.exists():
+        return {"psramMin": None, "psramLargest": None, "psramSamples": 0}
+    for record in (json.loads(line) for line in records.read_text().splitlines()):
+        name = record.get("name", "")
+        if record.get("step") != "heap" or not record.get("ok") or not re.fullmatch(r"[a-z0-9-]+", name):
+            continue
+        snapshot = directory / "heaps" / (name + ".json")
+        if not snapshot.exists():
+            continue
+        data = json.loads(snapshot.read_text())
+        if data.get("missing", 0):
+            continue
+        regions = [region for region in data.get("heaps", []) if "SPIRAM" in region.get("caps", [])]
+        if not regions:
+            continue
+        samples += 1
+        value = sum(region["infoMinFree"] for region in regions)
+        largest = max(region["largest"] for region in regions)
+        low = value if low is None else min(low, value)
+        block = largest if block is None else min(block, largest)
+    return {"psramMin": low, "psramLargest": block, "psramSamples": samples}
+
+
+def boot_work_quiet(log):
+    """No sync job and no browse-directory preparation is running or about to."""
+    selected = re.findall(r"^\[\d+\] \[ADMISSION\] sync selected:", log, re.MULTILINE)
+    settled = re.findall(r"^\[\d+\] \[SYNC\] result=\d+ catalog=\d+\s*$", log, re.MULTILINE)
+    if len(selected) > len(settled) or browse_preparation(log)["active"]:
+        return False
+    starts = [m.end() for m in re.finditer(r"\[(?:BSQI|BSGI)\] (?:Start books=\d+|Stage stage=)", log)]
+    ends = [m.end() for m in re.finditer(
+        r"\[(?:BSGI|BSQI)\] (?:Prepared books=\d+ ms=\d+|Ready books=\d+ textBytes=\d+|Stats slices=\d+)", log)]
+    return not starts or (bool(ends) and ends[-1] > starts[-1])
+
+
+REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed", "full-refresh-request-not-admitted")
+# Scenarios that boot the state the first Full refresh published (a reader
+# with a saved full catalog): they clone it, its account and its server port.
+AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync", "library-no-sync")
+LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
+LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
+# Blind navigation retries (see request_full_refresh); never a refresh retry.
+REQUEST_ATTEMPTS = 3
+
+
+def psram_floor_reasons(device, evidence):
+    """X4 Pro only: the X3 has no PSRAM floor of its own in Orbify's loop."""
+    if device != "x4pro":
+        return []
+    low = evidence.get("psramMin")
+    return ["psram-floor"] if low is None or low < MIN_PSRAM else []
+
+
+def request_full_refresh(session):
+    """Ask for a Full refresh through Settings > Sync, as a reader does.
+
+    Used on a state whose catalog an earlier Full refresh published. Waits for
+    any boot-time job to settle first so the request starts its own job rather
+    than coalescing into a running one. Signed states cannot capture screens:
+    proof is a new numeric worker admission after the input.
+    """
+    selected = re.compile(r"^\[\d+\] \[ADMISSION\] sync selected:", re.MULTILINE)
+    wait_boot_work_quiet(session)
+    before = len(selected.findall(session.log()))
+    nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
+    home = home_route(session.args.device, nav)
+    row = nav["refresh"]
+    # Signed states cannot capture screens, so the route is blind: whether the
+    # notice is up yet when the Backs land is a race (build r12 showed it late,
+    # after Home, in one run). The menu and its Sync row log when they take the
+    # input; a step that did not land is retried from Home, and a row that took
+    # the input but started no job is a firmware failure of its own.
+    # The console filter keeps these literals without their tag (sanitize).
+    opened = re.compile(r"^\[\d+\] \[INF\] Home settings open\s*$", re.MULTILINE)
+    chosen = re.compile(r"^\[\d+\] \[INF\] Home settings sync row\s*$", re.MULTILINE)
+
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        menus, rows = len(opened.findall(session.log())), len(chosen.findall(session.log()))
+        session.command("do", *home)
+        session.command("do", *nav["settings"])
+        if not landed(session, opened, menus, 10):
+            continue
+        session.command("do", "wait:3", *row)
+        if landed(session, chosen, rows, 10):
+            break
+    else:
+        raise ValueError("full-refresh-request-not-observed")
+    for _ in range(24):  # 120 guest seconds
+        if len(selected.findall(session.log())) > before:
+            return {"fullRefreshRequested": True, "route": "settings-sync", "priorJobs": before,
+                    "attempts": attempt}
+        session.command("do", "wait:5")
+    raise ValueError("full-refresh-request-not-admitted")
+
+
+SHELVES = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSC\] Library shelves discover=(\d+)/([0-4]) recent=(\d+)/([0-4])\s*$",
+                     re.MULTILINE)
+SCENE = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSLIST\] Scene panel=\d+ root=\d+\s*$", re.MULTILINE)
+HUB = re.compile(r"^\[\d+\] (?:\[INF\] )?\[BSC\] Library hub rows=4 shelves=0\s*$", re.MULTILINE)
+HUB_ROWS = ("Catalog", "Authors", "Series", "On card")
+
+
+def open_library_after_sync(session):
+    """Home -> Library right after boot, on a saved full catalog.
+
+    X4 Pro: the hub's Discover and Recently added shelves read the saved
+    catalog. Proof is numeric: a new catalog scene, then the shelves' settle
+    line. X3 (no PSRAM): the hub has no shelves, only its four browse rows.
+    Proof is a new scene, then `[BSC] Library hub rows=4 shelves=0`, and on a
+    synthetic state a screenshot whose OCR shows the four rows. Floors and
+    [ERR] lines are judged by the shared telemetry.
+    """
+    wait_boot_work_quiet(session)
+    nav = json.loads((ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text())
+    home = home_route(session.args.device, nav)
+    x3 = session.args.device == "x3"
+    shelves_before = len(SHELVES.findall(session.log()))
+    hubs_before = len(HUB.findall(session.log()))
+    for attempt in range(1, REQUEST_ATTEMPTS + 1):
+        scenes = len(SCENE.findall(session.log()))
+        session.command("do", *home, *nav["library"])
+        if landed(session, SCENE, scenes, 10):
+            break
+    else:
+        raise ValueError("library-not-entered")
+    if x3:
+        evidence = {"libraryEntered": True, "attempts": attempt}
+        if session.capture:
+            # Shot before the verdict, so a failing build still leaves its hub;
+            # drive copies it into the scenario's captures as library-hub*.png.
+            text, _ = capture_text(session, "library-hub")
+            evidence["hubRowsShown"] = [row for row in HUB_ROWS if re.search(re.escape(row), text)]
+        if not landed(session, HUB, hubs_before, 10):
+            raise ValueError("library-hub-not-shown")
+        session.command("do", "wait:5", "heap:library-hub")
+        evidence["hubShelves"] = 0
+        return evidence
+    for _ in range(120):  # 10 guest minutes in 5-second steps
+        if len(SHELVES.findall(session.log())) > shelves_before:
+            break
+        session.command("do", "wait:5")
+    else:
+        raise ValueError("library-shelves-not-settled")
+    session.command("do", "wait:5", "heap:library-hub")
+    discover, discover_state, recent, recent_state = (int(x) for x in SHELVES.findall(session.log())[-1])
+    return {"libraryEntered": True, "attempts": attempt, "discover": discover, "discoverState": discover_state,
+            "recent": recent, "recentState": recent_state}
+
+
+def qualify_library_after_sync(result, log, device="x4pro", no_sync=False):
+    """X4 Pro: both shelves filled, no shelf allocation failure. X3: the
+    shelf-less hub with its four rows (OCR on synthetic states) and no
+    `Cannot allocate` line at all. `no_sync`: the boot sync could not join
+    Wi-Fi by design; that one visible error line is expected."""
+    lines = log.splitlines()
+    if no_sync:
+        errors = [x for x in lines if "[ERR]" in x and "[GYR] SDK IMU not found" not in x]
+        if errors and all(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in errors):
+            result["reasons"] = [x for x in result["reasons"] if x != "error-line"]
+    evidence = result.get("evidence", {})
+    if device == "x3":
+        if re.search(r"\[ERR\] (?:\[\w+\] )?Cannot allocate", log):
+            result["reasons"].append("library-allocation-failed")
+        if evidence.get("libraryEntered") and evidence.get("hubShelves") != 0:
+            result["reasons"].append("library-hub-not-shown")
+        if "hubRowsShown" in evidence and len(evidence["hubRowsShown"]) != len(HUB_ROWS):
+            result["reasons"].append("library-hub-rows-missing")
+        result["ok"] = not result["reasons"]
+        return
+    if re.search(r"\[ERR\] \[BSC\] Cannot allocate (?:saved catalog shelf|Recently added scan) workspace", log):
+        result["reasons"].append("library-shelf-allocation-failed")
+    ready = 1  # Availability::Ready
+    if evidence.get("libraryEntered") and not (
+        evidence.get("discoverState") == ready and evidence.get("recentState") == ready
+        and evidence.get("discover", 0) > 0 and evidence.get("recent", 0) > 0
+    ):
+        result["reasons"].append("library-shelves-not-ready")
+    result["ok"] = not result["reasons"]
+
+
+def wait_boot_work_quiet(session):
+    """Let the boot sync and any directory preparation finish, then stay quiet."""
+    session.command("do", "wait:30")
+    quiet_checks = 0
+    for _ in range(360):  # 30 guest minutes in 5-second steps
+        if boot_work_quiet(session.log()):
+            quiet_checks += 1
+            if quiet_checks == 3:  # stays quiet for 10 guest seconds
+                return
+        else:
+            quiet_checks = 0
+        session.command("do", "wait:5")
+    raise ValueError("boot-work-not-settled")
+
+
+def landed(session, pattern, count, seconds):
+    """A logged input took effect within `seconds` guest seconds."""
+    for _ in range(seconds):
+        if len(pattern.findall(session.log())) > count:
+            return True
+        session.command("do", "wait:1")
+    return False
+
+
+def home_route(device, nav):
+    """From a state the first pass left, back to Home.
+
+    The first pass never answers the 0.12 upgrade screens, so two can still
+    cover Home: the "A familiar place" News page (Recovery.cpp retires it on
+    Back) and then the upgrade notice (UpgradeNotice::back). Each needs its own
+    Back; one Back left the notice eating the Settings taps. On Home the same
+    spot is the clock, and Home returns from it. The X4 Pro has no Back key
+    (up/down/power/home only), so it touches the Back target, as the signed
+    list-timing route does (emu012_routes_timing.py).
+    """
+    touch = device == "x4pro"
+    return ([*nav["back"], "wait:3", *nav["back"], "wait:3", "press:home", "wait:5"]
+            if touch else ["press:back", "wait:2", "press:back", "wait:3"])
+
+
+def sdk_heap_evidence(log, min_internal, min_block):
+    """Combine historical SDK minima with fragmentation at publication seams."""
+    proof = [tuple(map(int, match)) for match in re.findall(
+        r"\[ADMISSION\] Heap proof: internalMin=(\d+) integrity=([01])", log)]
+    phases = [tuple(map(int, match)) for match in re.findall(
+        r"\[ADMISSION\] (?:worker joined|sync selected|sync catalog|sync network|display before park|display parked|display restored|sync published): internal free=(\d+) largest=(\d+) psram free=\d+ stack never-used=\d+ bytes", log)]
+    evidence, reasons = {}, []
+    if proof:
+        evidence.update(samples=len(proof), internalMin=min(x[0] for x in proof),
+                        integrity=all(x[1] for x in proof))
+        if not evidence['integrity']:
+            reasons.append('heap-integrity-failed')
+        if evidence['internalMin'] < min_internal:
+            reasons.append('internal-heap-floor')
+    if phases:
+        evidence.update(phaseSamples=len(phases), internalLargest=min(x[1] for x in phases))
+        if min(x[0] for x in phases) < min_internal and 'internal-heap-floor' not in reasons:
+            reasons.append('internal-heap-floor')
+        if evidence['internalLargest'] < min_block:
+            reasons.append('largest-block-floor')
+    return evidence, reasons
+
+
+def qualify_transport_ledger(log):
+    catalog = {1, 2, 5, 6, 8, 9, 12, 13, 14}
+    rows = [dict(zip(("phase", "connections", "handshakes"), map(int, row)))
+            for row in re.findall(r"\[REFRESH\] RHT12 phase=(\d+) connections=(\d+) handshakes=(\d+)\s*$", log, re.MULTILINE)]
+    requests = [(int(p), int(n)) for p, n in re.findall(r"\[REFRESH\] R012 phase=(\d+) us=\d+ cpuUs=\d+ httpUs=\d+ requests=(\d+) received=\d+\s*$", log, re.MULTILINE)]
+    count = sum(n for phase, n in requests if phase in catalog)
+    handshakes = sum(row["handshakes"] for row in rows if row["phase"] in catalog)
+    total = sum(row["handshakes"] for row in rows)
+    reason = ("transport-ledger-missing" if not rows or not count else
+              "catalog-handshake-budget" if handshakes > 3 else
+              "sync-handshake-budget" if total > 4 else "ok")
+    return {"ok": reason == "ok", "reason": reason, "catalogRequests": count,
+            "catalogHandshakes": handshakes, "maximumCatalogHandshakes": 3,
+            "connections": sum(row["connections"] for row in rows),
+            "handshakes": total, "maximumSyncHandshakes": 4, "phases": rows}
+
+
+def drive(args, binary, scenario, steps, monitor=False):
+    """Use upstream composition, QMP, ingress privacy filter and heap walker."""
+    import tempfile
+
+    args.binary = binary
+    args.monitor_refresh = monitor
+    r.compose(args, binary)
+    output = args.reports / scenario
+    output.mkdir(parents=True, mode=0o700)
+    started = time.monotonic()
+    error = None
+    evidence = {}
+    requested = None
+    with tempfile.TemporaryDirectory(prefix="emu012-", dir="/tmp") as tmp:
+        session = Session(args, Path(tmp))
+        try:
+            session.start()
+            initial_resets = len(
+                re.findall(r"rst:\s*(?:0x)?[0-9a-fA-F]+", session.log())
+            )
+            session.command("do", "mark:scenario-start")
+            if any(
+                step in steps for step in ("tour", "stress", "refresh", "progress-shot", "loaded-tour")
+            ):
+                evidence = tour_or_stress(session, output, steps)
+                response = ""
+            elif steps == ["full-refresh-request"]:
+                requested = request_full_refresh(session)
+                response = ""
+            elif steps == ["library-after-sync"] or steps == ["library-no-sync"]:
+                evidence = open_library_after_sync(session)
+                response = ""
+            else:
+                response = session.command("do", *steps)
+            (output / "steps.jsonl").write_text(response)
+            if monitor:
+                evidence = refresh_monitor(session, binary, output)
+                if requested:
+                    evidence["request"] = requested
+                if not evidence["complete"]:
+                    error = evidence["reason"]
+                else:
+                    evidence["timing"] = qualify_refresh_time(evidence, args.device, bool(requested))
+                    if not evidence["timing"]["ok"]:
+                        error = evidence["timing"]["reason"]
+        except Exception as exc:
+            import traceback
+
+            evidence["adapterException"] = type(exc).__name__
+            evidence["adapterLine"] = traceback.extract_tb(exc.__traceback__)[-1].lineno
+            evidence["subprocessFailure"] = dict(LAST_FAILURE)
+            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES + LIBRARY_FAILURES
+                     else "emulator-step-failed")
+        finally:
+            session.stop()
+        # Upstream telemetry retains all error/reset/heap gates. Home detection
+        # uses 0.11 logs and is superseded only by explicit OCR below.
+        result = r.telemetry(args, session, "boot", output)
+        result["hostAdmissions"] = getattr(session, "host_admissions", [])
+        if monitor:
+            result["transportLedger"] = qualify_transport_ledger((output / "firmware.log").read_text())
+            if not result["transportLedger"]["ok"]:
+                result["reasons"].append(result["transportLedger"]["reason"])
+                result["ok"] = False
+        result["heapTimeline"] = numeric_heap_timeline(session.out)
+        if any(not row.get("complete", True) for row in result["heapTimeline"]):
+            result["reasons"].append("heap-snapshot-incomplete")
+        sdk, sdk_reasons = sdk_heap_evidence(session.log(), args.min_internal, args.min_block)
+        if sdk:
+            result["sdkHeapProof"] = sdk
+            for key in ("internalMin", "internalLargest"):
+                if key in sdk:
+                    result[key] = min(result.get(key, sdk[key]), sdk[key])
+        result["reasons"].extend(sdk_reasons)
+        result.update(psram_evidence(session.out))
+        result["reasons"].extend(psram_floor_reasons(getattr(args, "device", None), result))
+        result["elapsedHostSeconds"] = round(time.monotonic() - started, 3)
+        result["identityInterruptions"] = (
+            SUPERVISOR.records_since(started) if SUPERVISOR is not None else []
+        ) + getattr(session, "identity_conflicts", [])
+        if result["identityInterruptions"]:
+            result["reasons"].append("shared-identity-interference")
+        result["adapterError"] = error
+        result["firmwareSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
+        result["runnerSHA256"] = RUNNER_SHA256
+        result["adapterSHA256"] = ADAPTER_SHA256
+        result["scenario"] = scenario
+        result["evidence"] = evidence
+        if monitor:
+            final_resets = len(re.findall(r"rst:\s*(?:0x)?[0-9a-fA-F]+", session.log()))
+            result["jobRestarts"] = max(
+                0, final_resets - locals().get("initial_resets", 0)
+            )
+            if result["jobRestarts"]:
+                result["reasons"].append("refresh-restarted")
+        timeline = session.out / "run.jsonl"
+        if timeline.exists():
+            rows = [json.loads(x) for x in timeline.read_text().splitlines()]
+            result["controlFailures"] = host_diag.control_failures(rows)
+            result["elapsedGuestSeconds"] = elapsed_guest(rows)
+            # Only numeric monitor output and fixed step names are retained.
+            (output / "timeline.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            k: row[k]
+                            for k in ("step", "name", "ok", "guest_ms", "output")
+                            if k in row
+                        }
+                        for row in rows
+                    ],
+                    indent=2,
+                )
+            )
+        result["reasons"] = [
+            x
+            for x in result["reasons"]
+            if x not in ("home-not-current", "terminal-success-missing")
+        ]
+        if error:
+            result["reasons"].append(error)
+        result["ok"] = not result["reasons"]
+        if session.capture:
+            for shot in (session.out / "shots").glob("*.png"):
+                r.shutil.copyfile(shot, output / shot.name)
+        diag = Path(tmp) / "diagnostics.json"
+        if diag.exists():
+            result["diagnostics"] = json.loads(diag.read_text())
+            state = r.ConsoleState()
+            state.panics = result["diagnostics"]["panics"]
+            status, frames = "decode-unavailable", []
+            with r.contextlib.suppress(Exception):
+                status, frames = r.decoded_panics(args, state, Path(tmp))
+            result["diagnostics"].update(decodeStatus=status, decodedFrames=frames)
+        exit_record = Path(tmp) / "emulator-exit.json"
+        if exit_record.exists():
+            # Numeric process status and teardown ordering only; no console text.
+            result["emulatorExit"] = json.loads(exit_record.read_text())
+        probe = Path(tmp) / "control-probe.json"
+        if probe.exists():
+            result["controlProbe"] = json.loads(probe.read_text())
+        (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def ocr(path):
+    import io
+
+    from PIL import Image, ImageDraw
+
+    path = path.resolve()
+    text = quiet(["tesseract", path, "stdout", "--psm", "11"])
+    # Long menu rules cause OCR to classify the focused row as a picture.
+    # Remove only full-length rules from an in-memory copy, at runtime size.
+    # The unmodified screenshot remains the visual evidence.
+    picture = Image.open(path).convert("L")
+    ink = picture.point(lambda value: 255 if value < 128 else 0)
+    draw = ImageDraw.Draw(picture)
+    width, height = picture.size
+    for y in range(height):
+        if ink.crop((0, y, width, y + 1)).histogram()[255] > width * 0.6:
+            draw.line((0, y, width, y), fill=255)
+    for x in range(width):
+        if ink.crop((x, 0, x + 1, height)).histogram()[255] > height * 0.6:
+            draw.line((x, 0, x, height), fill=255)
+    data = io.BytesIO()
+    picture.save(data, format="PNG")
+    rows = quiet(["tesseract", "stdin", "stdout", "--psm", "6"], input=data.getvalue())
+    return rows + "\n" + text
+
+
+def capture_text(session, name):
+    if not session.capture:
+        raise ValueError("OCR requires synthetic state")
+    session.command("do", "wait:3", "shot:" + name)
+    shots = sorted(
+        (session.out / "shots").glob(name + "*.png"), key=lambda p: p.stat().st_mtime_ns
+    )
+    shot = shots[-1].resolve()
+    return ocr(shot), shot
+
+
+def screen(session, output, name, pattern):
+    for attempt in range(6):
+        text, shot = capture_text(session, "verify-" + name + "-" + str(attempt))
+        if "Home widgets" in pattern and re.search(
+            r"A familiar place for your books", text, re.IGNORECASE
+        ):
+            session.command(
+                "do",
+                "touch:240,391" if session.args.device == "x4pro" else "press:confirm",
+            )
+            session.command(
+                "do",
+                "wait:3",
+                *json.loads(
+                    (
+                        ROOT / "tools/emu012-data" / f"{session.args.device}.json"
+                    ).read_text()
+                )["settings"],
+            )
+            continue
+        if re.search(pattern, text, re.IGNORECASE | re.DOTALL):
+            session.command("do", "heap:screen-" + name)
+            r.shutil.copyfile(shot, output / (name + ".png"))
+            (output / (name + ".ocr.txt")).write_text(text)
+            return text
+    r.shutil.copyfile(shot, output / (name + ".png"))
+    (output / (name + ".ocr.txt")).write_text(text)
+    raise ValueError("screen verification failed")
+
+
+def browse_preparation(log):
+    """Only actual bounded source reads / completed validation work advance."""
+    active, token = False, None
+    for line in log.splitlines():
+        match = re.search(r"\[BSGI\] Stage stage=([0-2]) done=(\d+) total=(\d+)\s*$", line)
+        if match:
+            stage, done, total = map(int, match.groups())
+            if total > 100000 or done > total or (stage and total != 32):
+                continue
+            active, token = True, (stage, done, total)
+        elif (query := re.search(r"\[BSQI\] Progress done=(\d+) total=(\d+) phase=([0-6])\s*$", line)):
+            done, total, phase = map(int, query.groups())
+            if total <= 12000 and done <= total:
+                active, token = True, (phase + 3, done, total)
+        elif re.search(r"\[(?:BSGI|BSQI)\] (?:Prepared books=\d+ ms=\d+|Ready books=\d+ textBytes=\d+)\s*$", line):
+            active = False
+    return {"active": active, "token": token}
+
+
+# The card Home's tab bar reads "Home Library Settings" on one OCR line; its
+# first page carries Continue Reading (or the Reading streak / Also reading).
+# While a library sync runs, Home parks its cards behind one Syncing card.
+HOME_TABS = r"(?m)^\W*Home\s+Library\s+Settings\W*$"
+HOME_CONTENT = r"Continue Reading|Also reading|Reading streak|Cards return when sync ends"
+
+
+# Recovery pages (upgrade news, first run) lead with their title directly under
+# the header, so the X4 Pro primary action sits 25 px higher than under the old
+# caption line: Continue is centred at y=391, Use saved books at y=247.
+def ensure_home(session, output):
+    idle_attempts = 0
+    previous = None
+    advanced = None
+    for attempt in range(600):
+        text, shot = capture_text(session, "home-probe-" + str(attempt))
+        if re.search(HOME_TABS, text) and re.search(HOME_CONTENT, text):
+            session.command("do", "heap:screen-home")
+            r.shutil.copyfile(shot, output / "tour-home.png")
+            return
+        preparation = browse_preparation(session.log())
+        if preparation["active"]:
+            response = session.command("do", "mark:browse-preparation")
+            rows = [json.loads(line) for line in response.splitlines() if line.startswith("{")]
+            guest = max(row["guest_ms"] for row in rows if isinstance(row.get("guest_ms"), (int, float))) / 1000
+            if preparation["token"] != previous:
+                previous, advanced = preparation["token"], guest
+            if advanced is not None and guest - advanced > 60:
+                raise ValueError("browse-preparation-stalled")
+            continue
+        idle_attempts += 1
+        if idle_attempts > 6:
+            break
+        if re.search(
+            r"Use saved books|A familiar place for your books", text, re.IGNORECASE
+        ):
+            session.command(
+                "do",
+                ("touch:240,391" if "A familiar place" in text else "touch:240,247")
+                if session.args.device == "x4pro"
+                else "press:confirm",
+            )
+        else:
+            session.command(
+                "do", "touch:45,30" if session.args.device == "x4pro" else "press:back"
+            )
+    raise ValueError("home unavailable")
+
+
+def loaded_tour(session, output):
+    if not session.capture or session.args.device != "x4pro":
+        raise ValueError("synthetic Pro capture required")
+    nav = json.loads((ROOT / "tools/emu012-data/x4pro.json").read_text())
+    for _ in range(8):
+        text, _ = capture_text(session, "loaded-home-navigation")
+        if re.search(HOME_TABS, text):
+            session.command("do", *nav["settings"], "wait:3", *nav["back"], "wait:3")
+            break
+        session.command("do", "touch:45,30")
+    ensure_home(session, output)
+    session.command("do", *nav["library"])
+    screen(session, output, "loaded-library", r"Authors.*Series.*On card")
+    session.command("do", "touch:120,560")
+    screen(session, output, "loaded-browse", r"All books.*Collections")
+    session.command("do", "touch:120,140")
+    for _ in range(240):
+        text, shot = capture_text(session, "loaded-all-books-ready")
+        if re.search(r"All books", text, re.IGNORECASE) and not re.search(r"Loading saved data", text, re.IGNORECASE):
+            r.shutil.copyfile(shot, output / "loaded-all-books.png")
+            break
+    else:
+        raise ValueError("catalog rows unavailable")
+    session.command("do", "touch:160,228:1200")
+    screen(session, output, "loaded-book-detail", r"Book details|Read now|Download")
+    # Supplemental review captures: the hub once its shelves settle, then Home.
+    # They never fail the tour; a shelf still loading is captured as it is.
+    ensure_home(session, output)
+    session.command("do", *nav["library"])
+    for _ in range(30):
+        text, shot = capture_text(session, "loaded-library-settled-probe")
+        if re.search(r"Discover", text) and not re.search(r"Loading", text, re.IGNORECASE):
+            break
+        session.command("do", "wait:2")
+    r.shutil.copyfile(shot, output / "loaded-library-settled.png")
+    ensure_home(session, output)
+    _, shot = capture_text(session, "loaded-home-after")
+    r.shutil.copyfile(shot, output / "loaded-home-after.png")
+    return {"screensVerified": True, "loadedScreensVerified": True}
+
+
+def tour_or_stress(session, output, steps):
+    if steps[0] == "loaded-tour":
+        return loaded_tour(session, output)
+    touch = session.args.device == "x4pro"
+    nav = json.loads(
+        (ROOT / "tools/emu012-data" / f"{session.args.device}.json").read_text()
+    )
+    if steps[0] == "progress-shot":
+        for attempt in range(12):
+            text, shot = capture_text(session, "progress-probe-" + str(attempt))
+            if re.search(
+                r"Refreshing|Preparing|Step [123]|working memory", text, re.IGNORECASE
+            ):
+                session.command("do", "heap:screen-progress")
+                r.shutil.copyfile(shot, output / "refresh-progress.png")
+                return {"screensVerified": True}
+            if "Welcome to BookSync 0.12" in text:
+                session.command("do", "touch:240,460" if touch else "press:confirm")
+            else:
+                ensure_home(session, output)
+                session.command("do", *nav["settings"])
+                screen(
+                    session,
+                    output,
+                    "progress-settings",
+                    r"Home widgets.*Device settings",
+                )
+                session.command(
+                    "do",
+                    *nav["refresh"],
+                )
+        raise ValueError("refresh progress screen unavailable")
+    # Let the imported synthetic connector finish its initial publication (or
+    # prove the expected rejection) before navigation deliberately cancels it.
+    if getattr(session.args, "test_port", None):
+        session.command("do", "wait:35", "heap:initial-server-work")
+    ensure_home(session, output)
+    if steps[0] == "refresh":
+        session.command("do", *nav["settings"])
+        screen(session, output, "refresh-settings", r"Home widgets.*Device settings")
+        session.command(
+            "do",
+            *nav["refresh"],
+        )
+        return {"refreshRequested": True}
+    cycles = int(steps[1]) if steps[0] == "stress" else 1
+    for cycle in range(cycles):
+        session.command("do", *nav["settings"])
+        screen(session, output, "settings", r"Home widgets.*Device settings")
+        session.command("do", *nav["device"])
+        screen(
+            session, output, "device-settings", r"Screen and display.*Button shortcuts"
+        )
+        session.command("do", "heap:cycle-" + str(cycle))
+        session.command("do", *nav["back"])
+        screen(session, output, "settings-return", r"Home widgets.*Device settings")
+        session.command("do", *nav["back"])
+        screen(session, output, "home-return", r"(?ms)\A(?=.*(?:" + HOME_CONTENT + ")).*" + HOME_TABS[4:])
+    if steps[0] == "stress":
+        return {"screensVerified": True, "cycles": cycles}
+    missing = []
+    try:
+        # The Library tab opens the catalog hub in one tap (X3: the side Up
+        # button); its On card tile lists the seeded tour book.
+        session.command("do", *nav["library"])
+        screen(session, output, "library", r"Authors.*Series.*On card")
+        session.command("do", *nav["on_card"])
+        screen(session, output, "on-card", r"On card")
+        session.command("do", *nav["detail"])
+        screen(session, output, "book-detail", r"Details|Read now|Download")
+        session.command("do", "heap:detail")
+    except Exception:
+        missing.append("library-or-book-detail")
+    if getattr(session.args, "offline_tour", False):
+        return {"screensVerified": not missing, "missing": missing}
+    ensure_home(session, output)
+    session.command("do", *nav["settings"])
+    screen(session, output, "refresh-settings", r"Home widgets.*Device settings")
+    session.command(
+        "do", *nav["refresh"]
+    )
+    try:
+        screen(
+            session,
+            output,
+            "refresh-progress",
+            r"Refreshing|Preparing|Step [123]|working memory",
+        )
+    except Exception:
+        missing.append("refresh-progress")
+    return {"screensVerified": not missing, "missing": missing}
+
+
+def fresh(state, device):
+    target = state / device
+    target.mkdir(parents=True)
+    (target / "flash.bin").write_bytes(b"\xff" * 0x1000000)
+    quiet(
+        [
+            sys.executable,
+            BASE / "toolchains/eink-qemu/eink-qemu/mksd.py",
+            target / "sd.img",
+        ]
+    )
+
+
+def require_matching_elf(binary):
+    # Never inspect an address from another build: it could contain private data.
+    elf = binary.with_suffix(".elf")
+    if not elf.is_file() or hashlib.sha256(elf.read_bytes()).digest() != binary.read_bytes()[176:208]:
+        raise ValueError("matching progress ELF required")
+    return elf
+
+
+def progress_address(binary):
+    require_matching_elf(binary)
+    # Resolve the tested ELF each time. Never assume an address across builds.
+    nm = (
+        Path.home()
+        / ".platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm"
+    )
+    if binary.parent.name == "default":
+        nm = (
+            Path.home()
+            / ".platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-nm"
+        )
+    text = quiet([nm, "-C", binary.with_suffix(".elf")])
+    found = re.findall(
+        r"^([0-9a-f]+) [bBdD] (?:booksync::\(anonymous namespace\)::progress|_ZN8booksync12_GLOBAL__N_18progressE(?:\.lto_priv\.\d+)?)$",
+        text,
+        re.MULTILINE,
+    )
+    if len(found) != 1:
+        raise ValueError("progress symbol unavailable")
+    return int(found[0], 16)
+
+
+def monitor_words(row):
+    words = []
+    for line in row.get("output", "").splitlines():
+        if ":" in line:
+            words += [int(x) for x in re.findall(r"\b\d+\b", line.split(":", 1)[1])]
+    return words
+
+
+def coherent_progress(first, after):
+    words, serial = monitor_words(first), monitor_words(after)
+    if len(words) != 7 or len(serial) != 1 or words[0] % 2 or words[0] != serial[0]:
+        return None
+    if words[1] > 9 or words[5] > 100 or words[6] > 1:
+        raise ValueError("invalid progress sample")
+    return words
+
+
+def qualify_refresh_time(evidence, device, requested=False):
+    """Bound a dedicated fresh guest from boot through first main-loop settlement.
+
+    A refresh requested later in the session (the repeat pass) is bounded from
+    its own job start; the boot and settle wait before the input are not refresh work.
+    """
+    terminal = evidence.get("terminal", {})
+    start = terminal.get("jobStartedGuestSeconds")
+    end = terminal.get("guestSeconds")
+    limit = 900 if device == "x4pro" else 1800
+    if (type(start) not in (int, float) or type(end) not in (int, float)
+            or not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start):
+        return {"ok": False, "limitGuestSeconds": limit, "reason": "refresh-time-missing"}
+    # Selection is logged after scope recovery. Counting this dedicated fresh
+    # session from guest zero includes that work instead of silently dropping it.
+    elapsed = end - start if requested else end
+    return {"ok": elapsed <= limit, "limitGuestSeconds": limit,
+            "measurement": "job-start-to-main-loop-success" if requested else "guest-boot-to-first-main-loop-success",
+            "selectedToTerminalGuestSeconds": round(end - start, 3),
+            "elapsedGuestSeconds": round(elapsed, 3),
+            "reason": "ok" if elapsed <= limit else "refresh-time-budget"}
+
+
+def refresh_monitor(session, binary, output=None):
+    address = progress_address(binary)
+    end = time.monotonic() + session.args.timeout
+    samples = []
+    last = None
+    high = -1
+    browse_seen = None
+    # This dedicated session runs one initial refresh. Anchor it before polling;
+    # a slow emulated refresh can finish after the periodic interval has elapsed,
+    # allowing the next job to start before the next progress sample.
+    starts = re.findall(
+        r"^\[(\d+)\] \[ADMISSION\] sync selected:", session.log(), re.MULTILINE
+    )
+    job_started_ms = int(starts[-1]) if starts else None
+    while time.monotonic() < end:
+        response = session.command(
+            "do",
+            "wait:5",
+            "heap:refresh-" + str(len(samples)),
+            "hmp:xp /7uw " + hex(address),
+            "hmp:xp /1uw " + hex(address),
+        )
+        rows = [json.loads(x) for x in response.splitlines() if x.startswith("{")]
+        snapshots = [x for x in rows if x.get("step") == "hmp"]
+        if len(snapshots) != 2:
+            raise ValueError("monitor output absent")
+        row = snapshots[0]
+        words = coherent_progress(*snapshots)
+        if words is None:
+            continue  # A writer crossed the two reads; never use a torn sample.
+        _serial, phase, done, total, _eta, percent, running = words
+        guest = row["guest_ms"] / 1000
+        samples.append(
+            {
+                "guestSeconds": guest,
+                "phase": phase,
+                "done": done,
+                "total": total,
+                "percent": percent,
+                "running": running,
+            }
+        )
+        with ((output or session.args.reports) / "refresh-monitor.jsonl").open(
+            "a"
+        ) as stream:
+            stream.write(json.dumps(samples[-1]) + "\n")
+        if (
+            last is None
+            or percent > high
+            or (
+                len(samples) > 1
+                and (done > samples[-2]["done"] or phase != samples[-2]["phase"])
+            )
+        ):
+            last, high = guest, max(high, percent)
+        # Main-loop settlement follows publication and resource/display adoption.
+        # Its durable marker cannot be lost when the progress view is cleared.
+        log = session.log()
+        preparation = browse_preparation(log)
+        token = preparation["token"]
+        if token is not None and token != browse_seen:
+            browse_seen, last = token, guest
+            samples[-1]["browsePreparation"] = dict(zip(("stage", "done", "total"), token))
+        if job_started_ms is None:
+            starts = re.findall(
+                r"^\[(\d+)\] \[ADMISSION\] sync selected:", log, re.MULTILINE
+            )
+            if starts:
+                job_started_ms = int(starts[0])
+        terminals = re.finditer(
+            r"^\[(\d+)\] \[SYNC\] result=(\d+) catalog=(\d+)\s*$", log, re.MULTILINE
+        )
+        for terminal in terminals:
+            stamp, result, catalog = (int(value) for value in terminal.groups())
+            if job_started_ms is None or stamp < job_started_ms:
+                continue
+            # Consume the target's first result: a later periodic success must
+            # never hide a failed first attempt. Keep the actual sampled view.
+            complete = result == 0 and catalog == 1
+            return {
+                "complete": complete,
+                "reason": "ok" if complete else "refresh-terminal-failed",
+                "samples": samples,
+                "terminal": {
+                    "source": "main-loop",
+                    "jobStartedGuestSeconds": job_started_ms / 1000,
+                    "guestSeconds": stamp / 1000,
+                    "result": result,
+                    "catalog": catalog,
+                    "progressCleared": phase == 0,
+                    "sampleRunning": bool(running),
+                },
+            }
+        if phase in (7, 8, 9) and not running:
+            return {
+                "complete": False,
+                "reason": "refresh-terminal-failed",
+                "samples": samples,
+            }
+        if guest > 1800:
+            return {"complete": False, "reason": "refresh-hard-time-budget", "samples": samples}
+        if guest - last > 60:
+            return {"complete": False, "reason": "progress-stalled", "samples": samples}
+    return {"complete": False, "reason": "terminal-timeout", "samples": samples}
+
+
+def ocr_checks(output, device):
+    expectations = json.loads(
+        (ROOT / "tools/emu012-data/expectations.json").read_text()
+    )
+    if device == "x3":
+        expectations["library"] = ["On card"]
+    checks = {}
+    for name, expected in expectations.items():
+        path = output / (name + ".png")
+        if not path.exists():
+            checks[name] = {"ok": False, "reason": "capture-missing"}
+            continue
+        text = ocr(path)
+        # OCR and shots are permitted on fresh/synthetic cards only.
+        (output / (name + ".ocr.txt")).write_text(text)
+        checks[name] = {
+            "ok": all(re.search(pattern, text, re.IGNORECASE) for pattern in expected),
+            "placeholder": bool(
+                re.search(
+                    r"Loading saved data|Could not load this widget|/\.booksync/|/\.crosspoint/",
+                    text,
+                )
+            ),
+        }
+        checks[name]["ok"] &= not checks[name]["placeholder"]
+    return checks
+
+
+def fixture_ports(state):
+    """Accept only a completed disposable synthetic shape, never saved accounts."""
+    state = state.resolve()
+    if not state.is_relative_to((BASE / "emu-runs").resolve()):
+        raise ValueError("fixture must be under disposable emu-runs")
+    if not (state / "ready").is_file():
+        raise ValueError("fixture is not ready")
+    summary = json.loads((state / "numeric-summary.json").read_text())
+    if type(summary.get("books")) is not int or summary["books"] < 10020:
+        raise ValueError("fixture requires at least 10020 books")
+    ports = json.loads((state / "ports.json").read_text())
+    if any(type(ports.get(k)) is not int or not 1024 <= ports[k] < 65536 for k in ("app", "proxy")):
+        raise ValueError("invalid fixture ports")
+    return ports
+
+
+def fixture_catalog_shape(device):
+    """Retain only numeric consistency proof from the owned plugin API."""
+    try:
+        first = device.call("GET", "/plugin/catalog/books?size=100&page=1")
+        total = first.get("total")
+        if type(total) is not int or not 10020 <= total <= 20000:
+            raise ValueError("synthetic size")
+        samples = []
+        for page in sorted({1, 51, (total + 99) // 100}):
+            reply = first if page == 1 else device.call(
+                "GET", "/plugin/catalog/books?size=100&page=" + str(page))
+            count = min(100, total - (page - 1) * 100)
+            if (reply.get("total") != total or reply.get("page") != page or reply.get("size") != 100
+                    or not isinstance(reply.get("items"), list) or len(reply["items"]) != count):
+                raise ValueError("synthetic page")
+            samples.append({"page": page, "items": count})
+        return {"books": total, "samples": samples}
+    except Exception:
+        raise ValueError("synthetic catalog preflight failed") from None
+
+
+def start_test_proxy(wrong, ports=None, listen_port=0):
+    kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_fixture_kit")
+    from urllib.parse import urlsplit
+
+    if ports is not None:
+        kit.SERVER = "http://localhost:" + str(ports["app"])
+    if urlsplit(kit.SERVER).hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("synthetic fixture must use a loopback server")
+    if kit.request("GET", kit.SERVER + "/api/v1/health")[0] != 200:
+        raise ValueError("synthetic server health failed")
+    shape = fixture_catalog_shape(kit.Device(base=kit.SERVER)) if ports else None
+    fault = r.module(r.ROOT / "tools/e2e/bofault.py", "emu012_fixture_fault")
+    rules = (
+        [
+            {
+                "match": {"path": "^/api/v1/koreader/"},
+                "action": "status",
+                "status": 401,
+                "body": "{}",
+            }
+        ]
+        if wrong
+        else []
+    )
+    proxy = fault.serve(listen_port, kit.SERVER, rules=rules)
+    proxy.handle_error = lambda *args: None
+    proxy.fixture_shape = shape
+    proxy.guest_requests = proxy.guest_401 = 0
+    handler = proxy.RequestHandlerClass
+    parse = handler.parse_request
+    respond = handler.send_response
+
+    def guest_request(request):
+        valid = parse(request)
+        if valid and not request.path.startswith("/__bofault/"):
+            with proxy.state.lock:
+                proxy.guest_requests += 1
+        return valid
+
+    def guest_response(request, status, message=None):
+        if status == 401 and not request.path.startswith("/__bofault/"):
+            with proxy.state.lock:
+                proxy.guest_401 += 1
+        return respond(request, status, message)
+
+    handler.parse_request = guest_request
+    handler.send_response = guest_response
+    return proxy
+
+
+def seed(args, wrong=False, books=0):
+    import base64
+    import struct
+    import tempfile
+
+    args.books = books
+    # Fixture generation stays outside the shared Orbify checkout.
+    os.environ.setdefault(
+        "ORBIFY_E2E_STATE", str(BASE / "emu-runs/emu012-e2e-fixtures")
+    )
+    ports = getattr(args, "fixture_ports", None)
+    original_module = r.module
+
+    def with_ports(path, name):
+        module = original_module(path, name)
+        if name == "emu_kit" and ports is not None:
+            module.ENV.update(APP_PORT=str(ports["app"]), BOFAULT_PORT=str(ports["proxy"]))
+        return module
+
+    try:
+        r.module = with_ports
+        r.seed_e2e(args)
+    finally:
+        r.module = original_module
+    # This function only accepts the fresh synthetic state marked by seed-e2e.
+    if not (args.state / args.device / "test-only").is_file():
+        raise ValueError("synthetic state marker missing")
+    image = str(args.state / args.device / "sd.img") + "@@1048576"
+    account = json.loads(quiet(["mtype", "-i", image, "::/.crosspoint/bookorbit.json"]))
+    account["serverUrl"] = "http://10.0.2.2:" + str(args.test_port)
+    if wrong:
+        key = bytes.fromhex("525400123456")
+        password = b"emu012-intentionally-wrong"
+        checksum = 2166136261
+        for byte in key + password:
+            checksum = ((checksum ^ byte) * 16777619) & 0xFFFFFFFF
+        payload = b"CPV1" + struct.pack("<I", checksum) + password
+        account["password_obf"] = base64.b64encode(
+            bytes(b ^ key[i % 6] for i, b in enumerate(payload))
+        ).decode()
+    with tempfile.TemporaryDirectory(dir=args.state) as tmp:
+        path = Path(tmp) / "test-account.json"
+        path.write_text(json.dumps(account))
+        quiet(["mcopy", "-o", "-i", image, path, "::/.crosspoint/bookorbit.json"])
+
+
+def qualify_rejected_sign_in(result, log):
+    proof = result.get("syntheticHttp", {})
+    if not proof.get("guestRequests") or not proof.get("unauthorized"):
+        return
+    if not re.search(r"\[SYNC\] result=3\b", log):
+        return
+    errors = [
+        line
+        for line in log.splitlines()
+        if "[ERR]" in line and "[GYR] SDK IMU not found" not in line
+    ]
+    expected = [
+        line
+        for line in errors
+        if re.fullmatch(
+            r"(?:\[\d+\] )?\[ERR\] \[CATALOG\] stopped=2(?: site=\d+)?", line
+        )
+    ]
+    if expected and len(expected) == len(errors):
+        result["expectedAuthRejections"] = len(expected)
+        result["reasons"] = [
+            reason for reason in result["reasons"] if reason != "error-line"
+        ]
+
+
+def seed_tour_book(args):
+    kit = r.module(r.ROOT / "tools/e2e/kit.py", "emu012_tour_kit")
+    fixture = BASE / "emu-runs/emu012-e2e-fixtures/tour-book"
+    spec = json.loads(kit.SPEC.read_text())
+    spec.update(
+        series=[],
+        standalones=1,
+        chapters=1,
+        paragraphs_per_chapter=1,
+        cover_every_but=1,
+    )
+    books = kit.generate(fixture, spec)
+    image = str(args.state / args.device / "sd.img") + "@@1048576"
+    quiet(
+        [
+            "mcopy",
+            "-o",
+            "-i",
+            image,
+            fixture / books[0]["file"],
+            "::/Emulator-Book.epub",
+        ]
+    )
+
+
+# Friends upgrade from the last 0.11.4 X4 firmware (build 1166, Orbify
+# test/011-all), never an older pre-release: its saved login, Wi-Fi and
+# library are the real start. 1166 writes validated octet Wi-Fi passwords
+# (Orbify 0091) and retains unreadable profiles (0092); 1142 wrote neither.
+OLD_FIRMWARE = {
+    "x4pro": "dl/xteink-1166/pro/firmware-x4-pro-v2.0.0.1166-bookorbit.1.bin",
+    "x3": "dl/xteink-1166/default/firmware-x3-x4-v2.0.0.1166-bookorbit.1.bin",
+}
+
+# Saved networks exactly as build 1166's own WifiCredentialStore wrote them,
+# keyed to eink-qemu's default station MAC (test/fixtures/upgrade-011/
+# generate.py): a validated CPV1 octet password (Orbify 0091), a retained
+# unreadable profile (0092, not seeded; see saved_011_rows) and the open
+# emulated AP. 1166 loads its Wi-Fi
+# store only on demand, so a 15 s old boot never rewrites a seeded file
+# itself. Names and values are synthetic.
+SAVED_011_WIFI = "test/fixtures/upgrade-011/emulator/.crosspoint/wifi.json"
+
+
+def wifi_image(args):
+    return str(args.state / args.device / "sd.img") + "@@1048576"
+
+
+def saved_011_rows():
+    """The 1166-written rows, without the profile 0.11 itself could not read:
+    0.12 truthfully logs that one as unreadable, which this gate fails as a
+    credential read error. Host tests cover keeping it (CredentialsTest,
+    ActivationTest Saved1166*)."""
+    rows = json.loads((ROOT / SAVED_011_WIFI).read_text())["credentials"]
+    return [row for row in rows if row["password_obf"] != "not-base64!"]
+
+
+def seed_011_saved_networks(args):
+    """Prepend the 1166-written rows to the copy's saved networks; the open
+    emulated AP stays the last connected network. Disposable copies only."""
+    r.require_disposable_state(args)
+    image = wifi_image(args)
+    settings = json.loads(quiet(["mtype", "-i", image, "::/.crosspoint/wifi.json"]))
+    names = {row.get("ssid") for row in settings["credentials"]}
+    settings["credentials"] = [
+        row for row in saved_011_rows() if row["ssid"] not in names
+    ] + settings["credentials"]
+    folder = args.state / "wifi-011"
+    folder.mkdir(exist_ok=True, mode=0o700)
+    path = folder / "wifi.json"
+    path.write_text(json.dumps(settings, separators=(",", ":")))
+    quiet(["mcopy", "-o", "-i", image, path, "::/.crosspoint/wifi.json"])
+    path.unlink()
+
+
+def written_by_011(args):
+    """After the old boot the 1166-written rows are still on the card exactly,
+    so 0.12 imports what 0.11 saved. Compares values, never reports them."""
+    rows = json.loads(
+        quiet(["mtype", "-i", wifi_image(args), "::/.crosspoint/wifi.json"])
+    ).get("credentials", [])
+    saved = [row for row in saved_011_rows() if row["ssid"] != "PICSimLabWifi"]
+    return all(row in rows for row in saved) and all("password" not in row for row in rows)
+
+
+def signed_in_after_upgrade(log, outcome):
+    """The retained BookOrbit login is active: imported (first boot) or read
+    from its frozen copy (later boots), restored into the account, and no
+    activation failure retained the sources instead."""
+    return (
+        "[IMPORT] BookOrbit " + outcome in log
+        and "[IMPORT] activation restored" in log
+        and "[IMPORT] service selected" in log
+        and "Upgrade activation unavailable" not in log
+    )
+
+
+def signed_snapshot(device):
+    """Each model's own signed-in copy. A device's network identity, routing
+    cache and board records belong to that model; another model's snapshot
+    shares its tailnet node key and never connects (X3 on the Pro copy)."""
+    return BASE / "emu/snapshots" / device / "signed-in"
+
+
+# A synthetic AP the emulator never offers (not a real network name).
+MISSING_AP = "BookSyncEmuMissingAP"
+VISIBLE_SYNC_FAILURE = "Sync failed: saved Wi-Fi could not be joined"
+VISIBLE_SYNC_FAILURE_LINE = re.compile(
+    r"(?:\[\d+\] )?\[ERR\] (?:\[BSS\] )?" + re.escape(VISIBLE_SYNC_FAILURE)
+)
+
+
+def replace_saved_wifi_with_missing_ap(args):
+    """The 0.11 -> 0.12 upgrade on a real X4 Pro kept the sign-in but not a
+    joinable Wi-Fi; its first sync ended with no request and no message."""
+    import tempfile
+
+    image = str(args.state / args.device / "sd.img") + "@@1048576"
+    with tempfile.TemporaryDirectory(prefix="emulator-wifi-", dir=args.state) as temporary:
+        path = Path(temporary) / "wifi.json"
+        path.write_text(json.dumps({
+            "lastConnectedSsid": MISSING_AP,
+            "credentials": [{"ssid": MISSING_AP, "password_obf": ""}],
+        }))
+        quiet(["mcopy", "-o", "-i", image, str(path), "::/.crosspoint/wifi.json"])
+
+
+def qualify_upgrade_sync(result, log, old_result):
+    """After the upgrade the retained sign-in starts a sync; the saved Wi-Fi
+    cannot be joined. The sync must end with the specific visible issue, never
+    a silent settlement (0.12 base: requests=0 and no message)."""
+    result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
+    lines = log.splitlines()
+    result["visibleSyncFailure"] = any(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in lines)
+    result["oldBootOk"] = old_result["ok"]
+    # The expected failure is an error line by design; any other one still fails.
+    errors = [x for x in lines if "[ERR]" in x and "[GYR] SDK IMU not found" not in x]
+    if errors and all(VISIBLE_SYNC_FAILURE_LINE.fullmatch(x.strip()) for x in errors):
+        result["reasons"] = [x for x in result["reasons"] if x != "error-line"]
+    if not result["retainedLoginImported"]:
+        result["reasons"].append("retained-import-not-proven")
+    if not result["visibleSyncFailure"]:
+        result["reasons"].append("sync-failure-not-visible")
+    result["ok"] = not result["reasons"] and old_result["ok"]
+    return result
+
+
+def write_result(output, name, value):
+    folder = output / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(value, indent=2) + "\n")
+    return value
+
+
+class InterruptedBaseline(Exception):
+    def __init__(self, result):
+        self.result = result
+
+
+def run_all(ns, output, states):
+    binary, device = ns.binary.resolve(), ns.device
+    if not binary.is_file():
+        raise ValueError("firmware binary absent")
+    # Refresh monitoring reads progress through the build's own ELF. Check it
+    # before any emulator starts or the shared identity is leased: a bundle
+    # without firmware.elf otherwise failed mid-scenario as a step fault.
+    require_matching_elf(binary)
+    ports = fixture_ports(ns.fixture_state) if getattr(ns, "fixture_state", None) else None
+    results = []
+    inconclusive = []
+    attempts = {}
+    signed = device == "x4pro" or ns.x3_baseline == "signed"
+    # Never share mutable state between scenarios, except that the repeat Full
+    # refresh clones the state its first pass published: a reader refreshes over
+    # the catalog an earlier refresh saved (build 1142 paused only there). It
+    # runs on the real signed account; the synthetic X3 baseline omits it.
+    planned = [
+        scenario
+        for scenario in (
+            "upgrade",
+            "upgrade-sync",
+            "full-refresh",
+            "full-refresh-repeat",
+            "library-after-sync",
+            "library-no-sync",
+            "screens",
+            "settings-no-wifi",
+            "settings-wifi",
+            "settings-failed-sign-in",
+        )
+        if (ns.only is None or scenario == ns.only
+            or (ns.only in AFTER_FULL_REFRESH and scenario == "full-refresh"))
+        and (scenario not in AFTER_FULL_REFRESH or signed or ns.x3_baseline == "e2e")
+        # The no-sync entry guards the no-PSRAM X3; the X4 Pro hub keeps shelves.
+        and (scenario != "library-no-sync" or device == "x3")
+    ]
+    # The synthetic X3 repeat must reach the same loopback port its first pass
+    # saved in the reader's account.
+    e2e_port = None
+    pending = list(planned)
+    while pending:
+        scenario = pending.pop(0)
+        attempts[scenario] = attempts.get(scenario, 0) + 1
+        state = states / scenario
+        proxy = None
+        identity_lease = None
+        try:
+            if scenario == "upgrade-sync":
+                # Synthetic loopback account (never the user's server): sign in
+                # on 0.11 build 1166, lose the joinable Wi-Fi, upgrade, sync.
+                fresh(state, device)
+                args = arguments(state, device, output, binary, True, ns.timeout)
+                args.trace = ns.trace
+                args.signed_identity = False
+                args.fixture_ports = ports
+                proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
+                args.test_port = proxy.server_address[1]
+                seed(args)
+                replace_saved_wifi_with_missing_ap(args)
+                args.partitions = (BASE / OLD_FIRMWARE[device]).with_suffix(".parttable")
+                old_result = drive(args, BASE / OLD_FIRMWARE[device], scenario + "-old", ["wait:15"])
+                args.partitions = binary.parent / "partitions.bin"
+                result = drive(args, binary, scenario, ["wait:90"])
+                log = (output / scenario / "firmware.log").read_text()
+                qualify_upgrade_sync(result, log, old_result)
+                write_result(output, scenario, result)
+            else:
+                if scenario in ("upgrade", "full-refresh") and signed and not signed_snapshot(device).is_dir():
+                    raise r.LoopFailure("matching-signed-in-baseline-unavailable")
+                if scenario in ("upgrade", "full-refresh", *AFTER_FULL_REFRESH) and signed:
+                    if SUPERVISOR is not None:
+                        SUPERVISOR.wait_available()
+                    host_diag.wait_signed_identity(BASE)
+                capture = scenario == "screens" or scenario.startswith("settings-")
+                # Synthetic (unsigned) library states keep a hub screenshot.
+                capture = capture or (scenario in LIBRARY_SCENARIOS and not signed)
+                if scenario in AFTER_FULL_REFRESH:
+                    first = next((x for x in results if x.get("scenario") == "full-refresh"), None)
+                    if not first or not first["ok"]:
+                        raise r.LoopFailure("first-full-refresh-required")
+                    clone(states / "full-refresh" / device, state / device)
+                    if capture:
+                        # clone() omits trust markers. A synthetic library state
+                        # regains its marker only after the same origin/key checks
+                        # clone_synthetic uses, so its hub can be screenshotted.
+                        synthetic_copy_port(state, device, allow_x3=True, require_marker=False)
+                        (state / device / "test-only").touch()
+                elif scenario in ("upgrade", "full-refresh"):
+                    if signed:
+                        clone(signed_snapshot(device), state / device)
+                    else:
+                        fresh(state, device)
+                        capture = True
+                else:
+                    fresh(state, device)
+                args = arguments(state, device, output, binary, capture, ns.timeout)
+                args.trace = ns.trace
+                args.signed_identity = scenario in ("upgrade", "full-refresh", *AFTER_FULL_REFRESH) and signed
+                if args.signed_identity:
+                    identity_lease = host_diag.acquire_identity(r, args, BASE)
+                args.fixture_ports = ports
+                if scenario in ("screens", "settings-wifi", "settings-failed-sign-in"):
+                    proxy = (start_test_proxy(scenario == "settings-failed-sign-in", ports) if ports
+                             else start_test_proxy(scenario == "settings-failed-sign-in"))
+                    args.test_port = proxy.server_address[1]
+                    seed(args, scenario == "settings-failed-sign-in")
+                    if scenario == "screens":
+                        seed_tour_book(args)
+                        # The layout tour uses local saved data; a separate fresh
+                        # connected fixture supplies the truthful progress screen.
+                        quiet(
+                            [
+                                "mdel",
+                                "-i",
+                                str(args.state / device / "sd.img") + "@@1048576",
+                                "::/.crosspoint/bookorbit.json",
+                            ]
+                        )
+                        args.offline_tour = True
+                        del args.test_port
+                old = BASE / OLD_FIRMWARE[device]
+                if (
+                    device == "x3"
+                    and ns.x3_baseline == "e2e"
+                    and scenario in ("upgrade", "full-refresh")
+                ):
+                    proxy = start_test_proxy(False, ports) if ports else start_test_proxy(False)
+                    args.test_port = proxy.server_address[1]
+                    seed(args, books=0 if ports else 10020)
+                    if scenario == "full-refresh":
+                        e2e_port = args.test_port
+                if device == "x3" and not signed and scenario in AFTER_FULL_REFRESH:
+                    proxy = start_test_proxy(False, ports, listen_port=e2e_port)
+                    args.test_port = proxy.server_address[1]
+                if scenario in ("upgrade", "full-refresh"):
+                    adaptation = r.provision_emulator_wifi(args)
+                if scenario == "upgrade":
+                    seed_011_saved_networks(args)
+                if scenario == "upgrade" or (device == "x3" and scenario == "full-refresh"):
+                    args.partitions = old.with_suffix(".parttable")
+                    old_result = drive(
+                        args, old, scenario + "-old", ["wait:15", "heap:old"]
+                    )
+                    if old_result.get("identityInterruptions"):
+                        # A later app boot cannot repair an interrupted baseline.
+                        # Retain its receipts and stop before launching more work
+                        # with the shared identity.
+                        raise InterruptedBaseline(old_result)
+                    if scenario == "upgrade":
+                        adaptation["savedNetworksWrittenBy011"] = written_by_011(args)
+                    args.partitions = binary.parent / "partitions.bin"
+                if scenario == "upgrade":
+                    result = drive(args, binary, scenario, ["wait:5"], True)
+                    result["wifiAdaptation"] = adaptation
+                    log = (output / scenario / "firmware.log").read_text()
+                    result["retainedLoginImported"] = signed_in_after_upgrade(log, "imported")
+                    result["retainedWifiImported"] = "[IMPORT] Wi-Fi imported" in log
+                    if not adaptation.get("savedNetworksWrittenBy011"):
+                        result["reasons"].append("011-saved-networks-not-seeded")
+                    result["oldBootOk"] = old_result["ok"]
+                    # A real reader restarts. The second app boot reads only the
+                    # frozen copy; it must stay signed in (a device came up signed
+                    # out on its next boot while one boot passed).
+                    reboot = drive(args, binary, scenario + "-reboot", ["wait:5"])
+                    reboot_log = (output / (scenario + "-reboot") / "firmware.log").read_text()
+                    result["signedInAfterReboot"] = signed_in_after_upgrade(reboot_log, "saved snapshot")
+                    if not result["signedInAfterReboot"]:
+                        result["reasons"].append("signed-out-after-reboot")
+                    result["reasons"].extend("reboot:" + reason for reason in reboot.get("reasons", []))
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if signed and "wireguard-ready" not in events:
+                        result["reasons"].append("retained-connectivity-not-proven")
+                    # The saved 0.11 network itself must join, on every model.
+                    if not events & {"wifi-associated", "wifi-joined", "wifi-ip-ready"}:
+                        result["reasons"].append("retained-wifi-not-connected")
+                    if device == "x3" and proxy:
+                        result["baseline"] = (
+                            "synthetic-0.11.4-build-1166-10020-books-no-tailnet"
+                        )
+                        with proxy.state.lock:
+                            guest_success = any(
+                                row.get("status") == 200 for row in proxy.state.entries
+                            )
+                        if not guest_success:
+                            result["reasons"].append(
+                                "synthetic-baseline-server-not-reached"
+                            )
+                    if (
+                        not result["retainedLoginImported"]
+                        or not result["retainedWifiImported"]
+                    ):
+                        result["reasons"].append("retained-import-not-proven")
+                    result["ok"] = not result["reasons"] and old_result["ok"]
+                elif scenario == "full-refresh":
+                    result = drive(
+                        args,
+                        binary,
+                        scenario,
+                        ["wait:5"],
+                        True,
+                    )
+                    result["wifiAdaptation"] = adaptation
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if signed and (
+                        "wireguard-ready" not in events
+                        or not events
+                        & {
+                            "wifi-associated",
+                            "wifi-joined",
+                            "wifi-ip-ready",
+                        }
+                    ):
+                        result["reasons"].append("retained-network-not-ready")
+                    result["ok"] = not result["reasons"]
+                elif scenario == "full-refresh-repeat":
+                    result = drive(args, binary, scenario, ["full-refresh-request"], True)
+                    start = result["evidence"].get("terminal", {}).get("jobStartedGuestSeconds")
+                    log = (output / scenario / "firmware.log").read_text()
+                    if start is not None and any(
+                        int(stamp) >= start * 1000
+                        for stamp in re.findall(r"^\[(\d+)\] \[BSC\] Delta committed", log, re.MULTILINE)
+                    ):
+                        result["reasons"].append("repeat-was-not-full-refresh")
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    if ("wireguard-ready" not in events and signed) or not events & {
+                        "wifi-associated", "wifi-joined", "wifi-ip-ready"}:
+                        result["reasons"].append("retained-network-not-ready")
+                    result["firstPass"] = {key: first.get(key) for key in (
+                        "internalMin", "internalLargest", "psramMin", "psramLargest")}
+                    result["ok"] = not result["reasons"]
+                elif scenario in LIBRARY_SCENARIOS:
+                    if scenario == "library-no-sync":
+                        # Same saved catalog; the boot sync cannot join Wi-Fi.
+                        replace_saved_wifi_with_missing_ap(args)
+                    result = drive(args, binary, scenario, [scenario])
+                    qualify_library_after_sync(result, (output / scenario / "firmware.log").read_text(), device,
+                                               scenario == "library-no-sync")
+                elif scenario == "screens":
+                    steps = ["tour"]
+                    result = drive(args, binary, scenario, steps)
+                    progress_state = states / "screens-progress"
+                    fresh(progress_state, device)
+                    progress_args = arguments(
+                        progress_state, device, output, binary, True, ns.timeout
+                    )
+                    progress_args.fixture_ports = ports
+                    progress_args.test_port = proxy.server_address[1]
+                    seed(progress_args)
+                    progress_result = drive(
+                        progress_args, binary, "screens-progress", ["progress-shot"]
+                    )
+                    progress_capture = output / "screens-progress/refresh-progress.png"
+                    if progress_capture.exists():
+                        r.shutil.copyfile(
+                            progress_capture, output / scenario / "refresh-progress.png"
+                        )
+                    result["progressFixture"] = {
+                        key: progress_result.get(key)
+                        for key in (
+                            "ok",
+                            "reasons",
+                            "internalMin",
+                            "internalLargest",
+                            "psramMin",
+                            "elapsedHostSeconds",
+                        )
+                    }
+                    result["reasons"] += [
+                        "progress-fixture-" + reason
+                        for reason in progress_result["reasons"]
+                    ]
+                    result["elapsedHostSeconds"] += progress_result["elapsedHostSeconds"]
+                    for key in ("internalMin", "internalLargest"):
+                        values = [
+                            value
+                            for value in (result.get(key), progress_result.get(key))
+                            if value is not None
+                        ]
+                        result[key] = min(values) if len(values) == 2 else None
+                    result["screenChecks"] = ocr_checks(output / scenario, device)
+                    if not result["evidence"].get("screensVerified"):
+                        result["reasons"].append("screen-transitions-incomplete")
+                    if not all(v["ok"] for v in result["screenChecks"].values()):
+                        result["reasons"].append("screen-expectations-failed")
+                    result["ok"] = not result["reasons"]
+                else:
+                    cycles = 6 if scenario == "settings-failed-sign-in" else 7
+                    result = drive(args, binary, scenario, ["stress", str(cycles)])
+                    # Count completed heap walks and verify the actual screens.
+                    timeline = json.loads((output / scenario / "timeline.json").read_text())
+                    walks = sum(
+                        x.get("step") == "heap"
+                        and x.get("name", "").startswith("cycle")
+                        and x.get("ok", False)
+                        for x in timeline
+                    )
+                    result["cycles"] = walks
+                    if walks != cycles:
+                        result["reasons"].append("stress-cycles-incomplete")
+                    events = {
+                        event
+                        for row in result.get("diagnostics", {}).get("networkEvents", [])
+                        for event in row["events"]
+                    }
+                    connected = bool(
+                        events & {"wifi-joined", "wifi-associated", "wifi-ip-ready"}
+                    )
+                    if proxy:
+                        with proxy.state.lock:
+                            statuses = [row.get("status") for row in proxy.state.entries]
+                        result["syntheticHttp"] = {
+                            "guestRequests": proxy.guest_requests,
+                            "responses": len(statuses),
+                            "success": statuses.count(200),
+                            "unauthorized": proxy.guest_401,
+                        }
+                        if getattr(proxy, "fixture_shape", None) is not None:
+                            result["syntheticFixture"] = proxy.fixture_shape
+                        connected |= bool(statuses)
+                    if scenario == "settings-wifi" and not result.get(
+                        "syntheticHttp", {}
+                    ).get("success"):
+                        result["reasons"].append("stress-server-response-missing")
+                    if scenario == "settings-failed-sign-in" and not result.get(
+                        "syntheticHttp", {}
+                    ).get("unauthorized"):
+                        result["reasons"].append("synthetic-auth-response-missing")
+                    if scenario == "settings-failed-sign-in" and not re.search(
+                        r"\[SYNC\] result=3\b",
+                        (output / scenario / "firmware.log").read_text(),
+                    ):
+                        result["reasons"].append("stress-auth-rejection-not-proven")
+                    if not result["evidence"].get("screensVerified"):
+                        result["reasons"].append("stress-screens-not-verified")
+                    if scenario == "settings-failed-sign-in":
+                        qualify_rejected_sign_in(
+                            result, (output / scenario / "firmware.log").read_text()
+                        )
+                    result["ok"] = not result["reasons"]
+                if proxy and getattr(proxy, "fixture_shape", None) is not None:
+                    result["syntheticFixture"] = proxy.fixture_shape
+                write_result(output, scenario, result)
+        except InterruptedBaseline as error:
+            result = dict(error.result)
+            result.update(scenario=scenario, oldBootOk=False, ok=False)
+            write_result(output, scenario, result)
+        except Exception as error:
+            reason = (
+                str(error)
+                if isinstance(error, r.LoopFailure)
+                and str(error)
+                in (
+                    "matching-signed-in-baseline-unavailable",
+                    "partition layout changed; app-only update refused",
+                    "first-full-refresh-required",
+                )
+                else "adapter-or-emulator-failed"
+            )
+            import traceback
+
+            frames = traceback.extract_tb(error.__traceback__)
+            result = write_result(
+                output,
+                scenario,
+                {
+                    "ok": False,
+                    "scenario": scenario,
+                    "reasons": [reason],
+                    "adapterException": type(error).__name__,
+                    "adapterLine": frames[-1].lineno,
+                    "subprocessFailure": dict(LAST_FAILURE),
+                },
+            )
+        except BaseException:
+            # Cancellation must not let proxy cleanup reuse the preceding
+            # scenario's successful result. The process still exits nonzero.
+            result = write_result(output, scenario, {
+                "ok": False, "scenario": scenario, "reasons": ["scenario-interrupted"]})
+            raise
+        finally:
+            if identity_lease:
+                identity_lease.close()
+            if proxy:
+                with proxy.state.lock:
+                    statuses = [row.get("status") for row in proxy.state.entries]
+                result["syntheticHttp"] = {
+                    "guestRequests": proxy.guest_requests,
+                    "responses": len(statuses),
+                    "success": statuses.count(200),
+                    "unauthorized": proxy.guest_401,
+                }
+                write_result(output, scenario, result)
+                proxy.shutdown()
+                proxy.server_close()
+        print(
+            json.dumps(
+                {
+                    k: result[k]
+                    for k in (
+                        "scenario",
+                        "ok",
+                        "internalMin",
+                        "internalLargest",
+                        "psramMin",
+                        "psramLargest",
+                        "elapsedHostSeconds",
+                        "reasons",
+                    )
+                    if k in result
+                }
+            ),
+            flush=True,
+        )
+        if result.get("identityInterruptions"):
+            # A verified external suspension invalidates this attempt, not the
+            # earlier independent scenarios. Preserve all evidence and replay
+            # only this scenario from a new copy after the controller releases.
+            name = f"inconclusive-{scenario}-{attempts[scenario]}"
+            for suffix in ("", "-old"):
+                folder = output / (scenario + suffix)
+                if folder.exists():
+                    folder.rename(output / (name + suffix))
+            if state.exists():
+                state.rename(states / name)
+            inconclusive.append(dict(result, artifact=name))
+            pending.insert(0, scenario)
+            print(
+                "[EMU-ISOLATION] retained interrupted attempt; retrying fresh state",
+                flush=True,
+            )
+        else:
+            results.append(result)
+            if not result["ok"]:
+                pending.clear()  # Genuine firmware/setup failures are never retried.
+        summary = {
+            "ok": len(results) == len(planned) and all(x["ok"] for x in results),
+            "device": device,
+            "scenarios": results,
+            "inconclusiveAttempts": inconclusive,
+        }
+        (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    summary = {
+        "ok": len(results) == len(planned) and all(x["ok"] for x in results),
+        "device": device,
+        "scenarios": results,
+        "inconclusiveAttempts": inconclusive,
+    }
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return 0 if summary["ok"] and ns.only is None else 1
+
+
+def synthetic_copy_port(state, device, *, allow_x3=False, require_marker=True):
+    from urllib.parse import urlsplit
+
+    try:
+        state = state.resolve()
+        if (device != "x4pro" and not (allow_x3 and device == "x3")) or not state.is_relative_to((BASE / "emu-runs").resolve()):
+            raise ValueError()
+        if require_marker and not (state / device / "test-only").is_file():
+            raise ValueError()
+        if host_diag._wireguard_key(state / device / "flash.bin") is not None:
+            raise ValueError()
+        account = json.loads(quiet(["mtype", "-i", str(state / device / "sd.img") + "@@1048576",
+                                    "::/.crosspoint/bookorbit.json"]))
+        origin = urlsplit(account["serverUrl"])
+        if (origin.scheme != "http" or origin.hostname != "10.0.2.2" or origin.username or origin.password
+                or origin.query or origin.fragment or origin.path not in ("", "/")
+                or not origin.port or not 1024 <= origin.port < 65536):
+            raise ValueError()
+        return origin.port
+    except Exception:
+        raise ValueError("owned synthetic state required") from None
+
+
+def clone_synthetic(state, device, target, *, allow_x3=False):
+    target = target.resolve()
+    if target.exists() or not target.is_relative_to((BASE / "emu-runs").resolve()):
+        raise ValueError("fresh synthetic copy target required")
+    port = (synthetic_copy_port(state, device, allow_x3=True) if allow_x3 else synthetic_copy_port(state, device))
+    clone(state / device, target / device)
+    # clone() deliberately omits trust markers for signed-state use. Restore
+    # this marker only after the independent synthetic origin/key checks.
+    (target / device / "test-only").touch()
+    return port
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "signed-probe", "all"))
+    p.add_argument("binary", type=Path)
+    p.add_argument("--device", choices=("x4pro", "x3"), default="x4pro")
+    p.add_argument(
+        "--only",
+        choices=(
+            "screens",
+            "upgrade",
+            "upgrade-sync",
+            "full-refresh",
+            "full-refresh-repeat",
+            "library-after-sync",
+            "library-no-sync",
+            "settings-no-wifi",
+            "settings-wifi",
+            "settings-failed-sign-in",
+        ),
+    )
+    p.add_argument("--synthetic-state", type=Path, help="completed test-only synthetic state; copied before use")
+    p.add_argument("--trace", action="store_true")
+    p.add_argument(
+        "--x3-baseline", choices=("signed", "e2e"), default="signed"
+    )
+    p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
+    p.add_argument("--timeout", type=int, default=14400)
+    ns = p.parse_args()
+    if ns.synthetic_state is not None and ns.scenario != "loaded-tour":
+        raise ValueError("synthetic copy is only supported by loaded-tour")
+    os.umask(0o077)
+    emulator = BASE / "toolchains/eink-qemu"
+    if (
+        quiet(["git", "-C", emulator, "rev-parse", "HEAD"]).strip() != r.PIN
+        or r.emulator_patch_hash(emulator) != r.LOCAL_PATCH_SHA256
+    ):
+        raise ValueError("reviewed emulator required")
+    stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + str(os.getpid())
+    output = BASE / "captures/emu012" / stamp / ns.device
+    states = BASE / "emu-runs" / ("emu012-" + stamp)
+    if ns.scenario == "all":
+        baseline = signed_snapshot(ns.device)
+        before = {
+            name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+            for name in ("flash.bin", "sd.img")
+            if (baseline / name).is_file()
+        }
+        global SUPERVISOR
+        host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
+        try:
+            with host.Supervisor(output / "identity-isolation.jsonl") as SUPERVISOR:
+                code = run_all(ns, output, states)
+        finally:
+            SUPERVISOR = None
+        unchanged = all(
+            hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+            == value
+            for name, value in before.items()
+        )
+        (output / "baseline-integrity.json").write_text(
+            json.dumps({"signedInSnapshotUnchanged": unchanged}) + "\n"
+        )
+        return code if unchanged else 1
+    binary = ns.binary.resolve()
+    if ns.scenario == "loaded-tour":
+        if ns.synthetic_state is None or ns.fixture_state is None:
+            raise ValueError("synthetic state and fixture required")
+        port = clone_synthetic(ns.synthetic_state, ns.device, states)
+        proxy = start_test_proxy(False, fixture_ports(ns.fixture_state), port)
+        try:
+            args = arguments(states, ns.device, output, binary, True, ns.timeout)
+            result = drive(args, binary, "loaded-tour", ["loaded-tour"])
+            return 0 if result["ok"] and result["evidence"].get("loadedScreensVerified") else 1
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+    if ns.synthetic_state is not None:
+        raise ValueError("synthetic copy is only supported by loaded-tour")
+    if ns.scenario == "signed-probe":
+        host_diag.wait_signed_identity(BASE)
+        clone(signed_snapshot(ns.device), states / ns.device)
+    else:
+        fresh(states, ns.device)
+    args = arguments(
+        states, ns.device, output, binary, ns.scenario != "signed-probe", ns.timeout
+    )
+    args.signed_identity = ns.scenario == "signed-probe"
+    steps = (
+        ["wait:5", "heap:imported", "hmp:xp /7uw " + hex(progress_address(binary))]
+        if ns.scenario == "signed-probe"
+        else ["tour"]
+    )
+    if ns.scenario == "tour":
+        steps = ["tour"]
+    lease = host_diag.acquire_identity(r, args, BASE) if args.signed_identity else None
+    try:
+        result = drive(args, binary, "probe", steps)
+    finally:
+        if lease is not None:
+            lease.close()
+    print(
+        json.dumps(
+            {
+                k: result[k]
+                for k in (
+                    "ok",
+                    "internalMin",
+                    "internalLargest",
+                    "elapsedHostSeconds",
+                    "adapterError",
+                    "reasons",
+                )
+            }
+        )
+    )
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        print("FAIL emu012 runtime/input error (private details suppressed)")
+        sys.exit(1)

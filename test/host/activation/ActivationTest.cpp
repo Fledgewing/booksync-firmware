@@ -470,3 +470,150 @@ TEST(Activation, CutEachUnresolvedUpgradeWriteAndRecover) {
       EXPECT_EQ(card.files.at("/.crosspoint/bookorbit.json"), oldBookOrbit());
     }
 }
+// Real X4 Pro upgrade (0.11.4 -> 0.12): a frozen snapshot left unreadable by an
+// earlier build made every boot fail "sources retained", signing the reader out.
+TEST(Activation, DamagedFrozenSnapshotRestagesFromRetainedSourceOnRetry) {
+  for (const char* damaged : {"/.booksync/import/sync", "/.booksync/import/networks"}) {
+    for (const char* bytes : {"torn", "BSI1"}) {
+      seed();
+      const auto before = card.files;
+      Credentials credentials(key);
+      Activation first;
+      ASSERT_EQ(first.boot(credentials, identity()), ActivationResult::Active);
+      card.files[damaged] = bytes;
+      card.disk = card.files;
+      card.restart();
+      Activation retry;
+      ASSERT_EQ(retry.boot(credentials, identity()), ActivationResult::Active) << damaged;
+      EXPECT_EQ(card.files.at(std::string(damaged) + ".damaged0"), bytes);
+      Adapter adapter;
+      Account account(adapter);
+      EXPECT_EQ(retry.restore(credentials, CredentialFamily::LibrarySync, account), ImportResult::Restored);
+      EXPECT_TRUE(retry.hasLogin(CredentialFamily::LibrarySync));
+      EXPECT_TRUE(card.files.count("/.booksync/wifi.json"));
+      sourcesUnchanged(before);
+      card.restart();
+      Activation again;
+      ASSERT_EQ(again.boot(credentials, identity()), ActivationResult::Active);
+      EXPECT_TRUE(again.hasLogin(CredentialFamily::LibrarySync));
+      EXPECT_FALSE(card.files.count(std::string(damaged) + ".damaged1"));
+    }
+  }
+}
+TEST(Activation, DamagedSnapshotNeverRevivesRemovedLoginOrBlocksOtherFamilies) {
+  seed();
+  Credentials credentials(key);
+  Activation first;
+  ASSERT_EQ(first.boot(credentials, identity()), ActivationResult::Active);
+  Adapter adapter;
+  Account account(adapter);
+  ASSERT_EQ(first.restore(credentials, CredentialFamily::LibrarySync, account), ImportResult::Restored);
+  ASSERT_EQ(account.removeLogin(LoginKind::Sync, account.snapshot().ticket), AuthError::None);
+  card.files["/.booksync/import/sync"] = "torn";
+  card.disk = card.files;
+  card.restart();
+  Activation removed;
+  ASSERT_EQ(removed.boot(credentials, identity()), ActivationResult::Active);
+  Account fresh(adapter);
+  EXPECT_NE(removed.restore(credentials, CredentialFamily::LibrarySync, fresh), ImportResult::Restored);
+  EXPECT_EQ(card.files.at("/.booksync/import/sync"), "torn");
+
+  seed();
+  Activation wifiGone;
+  ASSERT_EQ(wifiGone.boot(credentials, identity()), ActivationResult::Active);
+  card.files.erase("/.crosspoint/wifi.json");
+  card.files["/.booksync/import/networks"] = "torn";
+  card.disk = card.files;
+  card.restart();
+  Activation retry;
+  ASSERT_EQ(retry.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_TRUE(retry.hasLogin(CredentialFamily::LibrarySync));
+  EXPECT_EQ(card.files.at("/.booksync/import/networks"), "torn");
+}
+// Real X4 Pro 0.11.4 build 1166 -> 0.12 upgrade. 1166 saves a validated octet
+// Wi-Fi password (Orbify 0091) and a retained unreadable profile (0092);
+// 0.12 must import the saved networks, not drop the whole Wi-Fi family.
+namespace {
+std::string saved1166() {
+  std::ifstream in(std::string(UPGRADE_011_ROOT) + "/sd/.crosspoint/wifi.json");
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+constexpr const char* recordPath = "/.booksync/import/activation";
+bool wifiImported() { return card.files.at(recordPath)[5] & 8; }
+// Rewrites the frozen record the way an earlier 0.12 build left it after it
+// failed to parse the saved networks: Wi-Fi unresolved, never imported.
+void freezeWifiUnresolved() {
+  auto& record = card.files.at(recordPath);
+  record[5] = static_cast<char>(record[5] & ~8);
+  record[6] = static_cast<char>(record[6] | 8);
+  uint32_t value = 2166136261u;
+  for (unsigned i = 0; i < 60; ++i) value = (value ^ static_cast<uint8_t>(record[i])) * 16777619u;
+  for (unsigned i = 0; i < 4; ++i) record[60 + i] = static_cast<char>(value >> (8 * i));
+  card.files.erase(std::string(recordPath) + ".bak");
+}
+}  // namespace
+TEST(Activation, Saved1166WifiImportsOnFirstUpgradeBoot) {
+  seed();
+  card.files["/.crosspoint/wifi.json"] = saved1166();
+  card.disk = card.files;
+  const auto before = card.files;
+  Credentials credentials(key);
+  for (unsigned boot = 0; boot < 2; ++boot) {
+    Activation activation;
+    ASSERT_EQ(activation.boot(credentials, identity()), ActivationResult::Active);
+    EXPECT_TRUE(wifiImported());
+    EXPECT_EQ(card.files.at("/.booksync/wifi.json"), saved1166());
+    EXPECT_TRUE(activation.hasLogin(CredentialFamily::LibrarySync));
+    sourcesUnchanged(before);
+    card.restart();
+  }
+}
+// The reported device: 0.11 -> 0.12 (snapshot frozen) -> 0.11 build 1166 ->
+// 0.12, whose stricter parse dropped Wi-Fi as unresolved. The next boot of a
+// fixed build restages it from the retained 1166 source, keeps the stale
+// snapshot for diagnosis and never replaces the runtime Wi-Fi store.
+TEST(Activation, Unresolved1166WifiRecoversOnLaterBootAndKeepsRuntimeStore) {
+  seed();
+  // The earlier 0.12 build froze an older saved-network file.
+  ASSERT_EQ(card.files.at("/.crosspoint/wifi.json"), fixture("wifi.json"));
+  Credentials credentials(key);
+  Activation earlierBuild;
+  ASSERT_EQ(earlierBuild.boot(credentials, identity()), ActivationResult::Active);
+  ASSERT_TRUE(card.files.count("/.booksync/import/networks"));
+  const auto stale = card.files.at("/.booksync/import/networks");
+  const auto runtime = card.files.at("/.booksync/wifi.json");
+  freezeWifiUnresolved();
+  card.files["/.crosspoint/wifi.json"] = saved1166();
+  card.disk = card.files;
+  const auto before = card.files;
+  card.restart();
+  Activation fixed;
+  ASSERT_EQ(fixed.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_TRUE(wifiImported());
+  EXPECT_EQ(card.files.at("/.booksync/import/networks.damaged0"), stale);
+  EXPECT_EQ(card.files.at("/.booksync/import/networks").substr(16), saved1166());
+  EXPECT_EQ(card.files.at("/.booksync/wifi.json"), runtime);
+  EXPECT_TRUE(fixed.hasLogin(CredentialFamily::LibrarySync));
+  EXPECT_EQ(card.files.at("/.crosspoint/wifi.json"), before.at("/.crosspoint/wifi.json"));
+  card.restart();
+  Activation again;
+  ASSERT_EQ(again.boot(credentials, identity()), ActivationResult::Active);
+  EXPECT_TRUE(wifiImported());
+  EXPECT_FALSE(card.files.count("/.booksync/import/networks.damaged1"));
+}
+TEST(Activation, UnparseableWifiSourceStaysUnresolvedWithoutBlockingActivation) {
+  seed();
+  card.files["/.crosspoint/wifi.json"] = "{\"credentials\":[{\"ssid\":\"a\",\"password_obf\":\"not-base64!\"}]}";
+  card.disk = card.files;
+  const auto before = card.files;
+  Credentials credentials(key);
+  for (unsigned boot = 0; boot < 3; ++boot) {
+    Activation activation;
+    ASSERT_EQ(activation.boot(credentials, identity()), ActivationResult::Active);
+    EXPECT_FALSE(wifiImported());
+    EXPECT_FALSE(card.files.count("/.booksync/wifi.json"));
+    EXPECT_TRUE(activation.hasLogin(CredentialFamily::LibrarySync));
+    sourcesUnchanged(before);
+    card.restart();
+  }
+}

@@ -59,6 +59,9 @@ void tailnet_logout(void);
 bool tailnet_wait_connected(uint32_t timeout_ms);
 // Read-only UI status; no render or network work on the main thread.
 bool tailnet_session_connecting(void);
+// Connections to a Tailscale address that failed because no WireGuard session
+// came up while the job still held the network (not cancels). Monotonic.
+uint32_t tailnet_unreachable_count(void);
 // The same, logging "<what> waiting for Tailscale (up to N ms)" and the outcome.
 // Never waits on MicroLink's own tasks, lwIP's or the Tailscale worker.
 bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);

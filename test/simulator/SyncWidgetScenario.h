@@ -7,6 +7,7 @@
 #include <filesystem>
 
 #include "WidgetActionReference.h"
+#include "fontIds.h"
 #include "activities/Activity.h"
 #include "booksync/services/Layout.h"
 #include "booksync/services/widgets/Sync.h"
@@ -31,7 +32,8 @@ class Fixture final : public Library {
   bool requestHomePage(uint8_t) override { return true; }
   Subscription subscribe() const override { return {publication.publication, 1, true}; }
   CommandStatus submit(Intent intent) override {
-    if (intent != Intent::Sync) std::_Exit(8);
+    // The fixture injects a short activation: everyday refresh must use delta.
+    if (intent != Intent::QuickSync) std::_Exit(8);
     ++commands;
     return CommandStatus::Accepted;
   }
@@ -169,7 +171,7 @@ inline bool tick() {
             unsigned(sizeof(WidgetHost)));
     std::fflush(nullptr);
     if (!fixture.page.textOnly)
-      widgetActionReference(output, "specimen-role.pgm", "ago", BookSyncPresentation::Type::Value, 256, false);
+      widgetActionReference(output, "specimen-role.pgm", "ago", BookSyncPresentation::Type::Value, 256, false, false, BOOKSYNC_VALUE_FONT_ID);
     std::_Exit(0);
   }
   return true;

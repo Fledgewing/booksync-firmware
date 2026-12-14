@@ -1,9 +1,11 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <XteinkDetect.h>
 
 #include "HalSpiBus.h"
+#include "LentRange.h"
 
 namespace {
 // Some SDK revisions omit the optional Quick Resume baseline restore API.
@@ -118,7 +120,26 @@ EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
   }
 }
 
+HalDisplay::PanelClock HalDisplay::panelClock;
+
+namespace {
+// Times one blocking panel call. The bus lock is taken inside the scope so
+// time spent waiting for SD/radio users of the shared bus is counted too.
+class PanelCall {
+ public:
+  PanelCall() : started(millis()) {}
+  ~PanelCall() {
+    HalDisplay::panelClock.calls.fetch_add(1, std::memory_order_relaxed);
+    HalDisplay::panelClock.ms.fetch_add(millis() - started, std::memory_order_relaxed);
+  }
+
+ private:
+  uint32_t started;
+};
+}  // namespace
+
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
@@ -150,7 +171,10 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  PanelCall clock;
+  einkDisplay.waitRefreshComplete();
+}
 #if FREEINK_DEVICE_PICCO
 void HalDisplay::powerOffBetweenFrames() { einkDisplay.powerOffBetweenFrames(); }
 #endif
@@ -164,12 +188,14 @@ HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMod
 bool HalDisplay::supportsAsyncGrayscaleBase() const { return grayscaleCapabilities().asyncBase; }
 
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
   if (gpio.deviceIsX3() && fallback == HALF_REFRESH) einkDisplay.requestResync(1);
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
 
 void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
 
   if (gpio.deviceIsX3() && mode == RefreshMode::HALF_REFRESH) {
@@ -220,6 +246,7 @@ void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) 
   // the prior home/reader frame ghosts through the soft aa_pre_bw_mid
   // waveform. Forcing a resync makes displayGrayscaleBase clear first,
   // matching displayBuffer(HALF)/displayBuffer(FULL).
+  PanelCall clock;
   if (gpio.deviceIsX3() && fallback != RefreshMode::FAST_REFRESH) {
     einkDisplay.requestResync(1);
   }
@@ -240,6 +267,7 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t* msbBuffer) { einkDisplay
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.cleanupGrayscaleBuffers(bwBuffer); }
 
 void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
+  PanelCall clock;
   HalSpiBus::Lock spiLock;
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }
@@ -307,17 +335,54 @@ bool HalDisplay::releaseNetworkBuffers() {
     return false;
   }
   einkDisplay.waitRefreshComplete();
+#if !FREEINK_FB_PSRAM
+  // Remember the extent so its return can prove nothing outlived the session.
+  LentRange::lend(einkDisplay.getFrameBuffer(), einkDisplay.getBufferSize());
+#endif
   einkDisplay.releaseBuffers();
   return einkDisplay.getFrameBuffer() == nullptr;
 #else
   return true;
 #endif
 }
-bool HalDisplay::restoreNetworkBuffers() {
+bool HalDisplay::restoreNetworkBuffers(size_t reserveInternalBytes, bool* deferred) {
+  if (deferred) *deferred = false;
 #ifndef SIMULATOR
   HalSpiBus::Lock spiLock;
-  return einkDisplay.reallocBuffers();
+#if !FREEINK_FB_PSRAM
+  // Every network-session owner has freed or was created before the lend:
+  // the freed framebuffer extent must still be one free block. Checked before
+  // the temporary reserve below can take part of it. A survivor is logged by
+  // address and size; the frame is still restored.
+  if (!einkDisplay.getFrameBuffer()) (void)LentRange::verifyReturn();
+  HeapByteBuffer reserve;
+  if (!einkDisplay.getFrameBuffer() && reserveInternalBytes) {
+    // A heap reservation proves two separate extents can coexist. Requiring
+    // frame + reserve in one block unnecessarily rejects fragmented heaps.
+    // This short-lived owner is not another frame or payload buffer; stack or
+    // static storage cannot reserve the internal heap used by foreground owners.
+    if (byteHeapSnapshot(MemoryPool::Internal).largest < reserveInternalBytes) {
+      if (deferred) *deferred = true;
+      return false;
+    }
+    reserve = makeInternalByteBufferNoThrow(reserveInternalBytes);
+    if (!reserve) {
+      LOG_ERR("DISPLAY", "Foreground heap reservation failed");
+      return false;
+    }
+    if (byteHeapSnapshot(MemoryPool::Internal).largest < getBufferSize()) {
+      if (deferred) *deferred = true;
+      return false;
+    }
+  }
 #else
+  (void)reserveInternalBytes;
+#endif
+  const bool restored = einkDisplay.reallocBuffers();
+  if (restored) LentRange::forget();
+  return restored;
+#else
+  (void)reserveInternalBytes;
   clearScreen();
   return true;
 #endif

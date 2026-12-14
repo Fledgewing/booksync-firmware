@@ -26,7 +26,7 @@ class BatteryJournal {
   uint32_t limit_, count_ = 0;
   bool ready_ = false, capped_ = false, uncertain_ = false, future_ = false;
   char current_[128]{}, staging_[132]{}, backup_[132]{};
-  uint32_t recoverySegment_ = 0;
+  uint32_t recoverySegment_ = 0, recoverySlots_ = 0;
   bool recovering_ = false, recoveryTail_ = false;
   bool paths(uint32_t segment);
   PublishedFile select(uint32_t segment, uint32_t& rows);

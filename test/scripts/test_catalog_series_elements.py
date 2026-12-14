@@ -26,6 +26,33 @@ class ParityElementsTest(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, 'offset beyond acceptance'):
                     elements.measure(record, image, boxes)
 
+    def test_native_frame_keeps_four_pixel_word_limit(self):
+        record = {'row': 'series-ready', 'profile': 'pro',
+                  'expected': {'word': 'Download', 'mockup_ink_bbox': [138, 300, 181, 312]}}
+        boxes = [{'text': 'Download', 'x': 137, 'y': 313, 'width': 45, 'height': 25}]
+        for delta in (0, 4, 5):
+            image = Image.new('L', (480, 800), 255)
+            ImageDraw.Draw(image).rectangle((138, 316 + delta, 180, 327 + delta), fill=0)
+            if delta <= 4:
+                self.assertEqual(elements.measure(record, image, boxes, native_frame=True)['vertical_delta'], delta)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'offset beyond acceptance'):
+                    elements.measure(record, image, boxes, native_frame=True)
+
+    def test_native_modal_reflow_keeps_four_pixel_center_limit(self):
+        record = {'row': 'series-preview', 'profile': 'pro', 'expected': {
+            'mockup_shadow': 5, 'mockup_modal_edges': [[223, 24, 456], [578, 24, 456]]}}
+        for delta in (0, 4, 5):
+            image = Image.new('L', (480, 800), 255)
+            draw = ImageDraw.Draw(image)
+            draw.rectangle((29, 233 + delta, 460, 587 + delta), fill=153)
+            draw.rectangle((24, 228 + delta, 455, 582 + delta), fill=255, outline=0, width=2)
+            if delta <= 4:
+                self.assertEqual(elements.measure(record, image, [], native_frame=True)['shadow_width'], 5)
+            else:
+                with self.assertRaisesRegex(AssertionError, 'native panel center'):
+                    elements.measure(record, image, [], native_frame=True)
+
     def test_shadow_requires_presence_lightness_and_five_pixel_extent(self):
         record = {'expected': {'mockup_shadow': 5, 'mockup_modal_edges': [[223, 24, 456], [578, 24, 456]]}}
         for width in [0, 5, 10]:

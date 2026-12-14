@@ -9,12 +9,13 @@
 #include "lwip/sockets.h"
 extern "C" int __wrap_lwip_getaddrinfo(const char*, const char*, const addrinfo*, addrinfo**);
 extern "C" int __wrap_lwip_connect(int, const sockaddr*, socklen_t);
-static bool started = true, ready = true, peer = true, enabled = true;
+static bool started = true, ready = true, peer = true, enabled = true, permitted = true;
 static int waits = 0, demands = 0, ensures = 0, connects = 0;
 static std::string resolved;
 extern "C" bool tailnet_lwip_started() { return started; }
 extern "C" bool tailnet_enabled() { return enabled; }
 extern "C" void tailnet_log_emit(const char*, ...) {}
+extern "C" bool tailnet_service_wait_permitted() { return permitted; }
 extern "C" uint32_t tailnet_resolve(const char* name) { return ready && strcmp(name, "peer") == 0 ? 0x64400001u : 0; }
 extern "C" bool tailnet_start_on_demand(const char*) {
   ++demands;
@@ -69,9 +70,16 @@ int main() {
   address.sin_addr.s_addr = htonl(0x64400001u);
   peer = false;
   assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == -1 && ensures == 1);
+  // A job still holding the network saw an unreachable server: counted for the UI.
+  assert(errno == EHOSTUNREACH && tailnet_unreachable_count() == 1);
+  // A canceled job also ends the wait; that is not an unreachable server.
+  permitted = false;
+  assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == -1 && ensures == 2);
+  assert(tailnet_unreachable_count() == 1);
+  permitted = true;
   peer = true;
   assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 31 && connects == 1);
   enabled = false;
   peer = false;
-  assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 31 && ensures == 2);
+  assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 31 && ensures == 3);
 }

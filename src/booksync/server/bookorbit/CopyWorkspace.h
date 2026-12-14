@@ -7,18 +7,37 @@ namespace booksync::server {
 template <typename T>
 class CopyWorkspace final {
  public:
+  CopyWorkspace() = default;
   template <typename... Args>
   explicit CopyWorkspace(Args&&... args) {
+    init(std::forward<Args>(args)...);
+  }
+  template <typename... Args>
+  bool init(Args&&... args) {
+    if (owner_) return false;
 #if FREEINK_FB_PSRAM && !defined(SIMULATOR)
     owner_.init(MemoryPool::Psram, std::forward<Args>(args)...);
 #else
     owner_ = makeUniqueNoThrow<T>(std::forward<Args>(args)...);
 #endif
+    return bool(owner_);
   }
   void reset() { owner_.reset(); }
+  void swap(CopyWorkspace& other) { owner_.swap(other.owner_); }
+  template <typename... Args>
+  bool reconstruct(Args&&... args) {
+    if (!owner_) return false;
+    auto* p = owner_.get();
+    p->~T();
+    ::new (static_cast<void*>(p)) T(std::forward<Args>(args)...);
+    return true;  // Bounded metadata constructors do not allocate or throw.
+  }
   T* get() { return owner_.get(); }
+  const T* get() const { return owner_.get(); }
   T* operator->() { return owner_.get(); }
-  T& operator*() { return *owner_; }
+  const T* operator->() const { return owner_.get(); }
+  T& operator*() { return *owner_.get(); }
+  const T& operator*() const { return *owner_.get(); }
   explicit operator bool() const { return bool(owner_); }
 
  private:

@@ -1,0 +1,29 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 10 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 10 tests from Memory
+[ RUN      ] Memory.DataPrefersPsramAndReleasesExactlyOnce
+[       OK ] Memory.DataPrefersPsramAndReleasesExactlyOnce (0 ms)
+[ RUN      ] Memory.FallbackNeedsLargestInternalBlockAndFloor
+[       OK ] Memory.FallbackNeedsLargestInternalBlockAndFloor (0 ms)
+[ RUN      ] Memory.BothAllocationFailuresReturnEmptyWithoutLeaks
+[       OK ] Memory.BothAllocationFailuresReturnEmptyWithoutLeaks (0 ms)
+[ RUN      ] Memory.BoundAndOverflowFailBeforeAllocator
+[       OK ] Memory.BoundAndOverflowFailBeforeAllocator (0 ms)
+[ RUN      ] Memory.TlsPsramFailureCannotConsumeInternalReserve
+[       OK ] Memory.TlsPsramFailureCannotConsumeInternalReserve (0 ms)
+[ RUN      ] Memory.SharedCryptoAllocatorPreservesLargeReaderAllocations
+[       OK ] Memory.SharedCryptoAllocatorPreservesLargeReaderAllocations (0 ms)
+[ RUN      ] Memory.CryptoResizePreservesOldDataOnFailureAndGrowth
+[       OK ] Memory.CryptoResizePreservesOldDataOnFailureAndGrowth (0 ms)
+[ RUN      ] Memory.ReservedTlsSurvivesFragmentationWithoutHeapFallback
+[       OK ] Memory.ReservedTlsSurvivesFragmentationWithoutHeapFallback (0 ms)
+[ RUN      ] Memory.ReservedTlsIsTaskScopedAndReserveFailureIsFallible
+[       OK ] Memory.ReservedTlsIsTaskScopedAndReserveFailureIsFallible (0 ms)
+[ RUN      ] Memory.BootTlsReserveTransfersToWorkerWithoutASecondAllocation
+[       OK ] Memory.BootTlsReserveTransfersToWorkerWithoutASecondAllocation (0 ms)
+[----------] 10 tests from Memory (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 10 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 10 tests.

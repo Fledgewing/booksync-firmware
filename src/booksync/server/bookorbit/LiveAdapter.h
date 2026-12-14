@@ -2,15 +2,28 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <span>
 
 #include "AccountPassword.h"
 #include "Auth.h"
 #include "Catalog.h"
+#include "CopyWorkspace.h"
 #include "booksync/services/AchievementSummary.h"
 #include "booksync/services/BookStatus.h"
 #include "booksync/services/ServerAdapter.h"
 
+namespace booksync::storage {
+class ProjectionStore;
+}
 namespace booksync::server {
+class MatchBindings;
+struct CopyBorrow {
+  storage::ProjectionStore& projection;
+  MatchBindings& bindings;
+  CatalogRow& row;
+  storage::IndexRecord& record;
+  std::span<char> scratch;
+};
 // Private, bounded copies: restore callers erase their borrowed inputs. Secret
 // slots exist only for retained live logins and are wiped on local revocation.
 struct HttpLogin final {
@@ -24,6 +37,17 @@ struct HttpLogin final {
   std::unique_ptr<AchievementSummary> awards;
   uint64_t awardsRevision = 0;
   bool awardsWanted = false, awardsStale = false;
+  // Only an explicit plaintext origin needs no sync TLS workspace. Missing or
+  // unrecognized schemes retain the existing HTTPS default; never downgrade.
+  bool usesTls() const {
+    constexpr std::string_view plain = "http://";
+    for (size_t i = 0; i < plain.size(); ++i) {
+      char c = origin[i];
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      if (c != plain[i]) return true;
+    }
+    return false;
+  }
   ~HttpLogin() {
     awards.reset();
     eraseSecret(this, sizeof(*this));
@@ -54,6 +78,7 @@ class HttpPort {
   virtual bool htmlResponse() const { return false; }
   virtual bool hostnameMismatch() const { return false; }
   virtual bool resourceFailure() const { return false; }
+  virtual bool canceled() const { return false; }
   virtual bool sessionPermitted() const { return true; }
   virtual int read(char*, size_t) = 0;
   virtual int finish() = 0;
@@ -96,6 +121,7 @@ class SyncHttp final : public HttpPort {
   bool hostnameMismatch() const override { return port_.hostnameMismatch(); }
   bool requestStarted() const override { return started_; }
   bool resourceFailure() const override { return stopped_ == LocalFailure && port_.resourceFailure(); }
+  bool canceled() const override { return port_.canceled(); }
   int read(char* out, size_t bytes) override { return port_.read(out, bytes); }
   int finish() override { return observe(port_.finish()); }
   void close() override { port_.close(); }
@@ -130,6 +156,8 @@ class LiveCopyCoordinator {
  public:
   virtual ~LiveCopyCoordinator() = default;
   virtual bool recover(DeliveryTicket) = 0;
+  virtual bool bindingsChanged() const { return false; }
+  virtual void bindingsAdopted() {}
   virtual bool recovered(storage::ScopeView, const CatalogRow&, DownloadStatus&, uint8_t&) const { return false; }
   virtual bool reservesFile(const char*) const { return true; }
   virtual bool claim(storage::ScopeView, const CatalogRow&, storage::IndexRecord&) { return false; }
@@ -140,6 +168,10 @@ class LiveCopyCoordinator {
   }
   virtual bool run(LiveAdapter&, HttpPort&, const HttpLogin&, const SyncWorkRequest&, storage::ScopeView,
                    bool resumeOnly) = 0;
+  virtual bool runBorrowed(LiveAdapter& adapter, HttpPort& http, const HttpLogin& login, const SyncWorkRequest& request,
+                           storage::ScopeView scope, bool resumeOnly, CopyBorrow&) {
+    return run(adapter, http, login, request, scope, resumeOnly);
+  }
 };
 std::unique_ptr<LiveCopyCoordinator> liveCopyCoordinator();
 class LiveAdapter final : public ServerAdapter {
@@ -167,6 +199,7 @@ class LiveAdapter final : public ServerAdapter {
   Capabilities capabilities() const override {
     Capabilities value{true, true, bool(copyFactory_ && runner_)};
     value.bookStatus = statusFactory_ && runner_;
+    value.quickRefresh = true;
     return value;
   }
   Snapshot cachedSnapshot() const override { return {}; }
@@ -174,6 +207,10 @@ class LiveAdapter final : public ServerAdapter {
   bool selectSyncSession(uint32_t owner) override;
   void endSyncSession() override;
   bool startCatalog(std::string_view device) override;
+  bool startCatalogFeed(CatalogRequest request);
+  bool readCatalogClock(uint64_t& milliseconds);
+  bool resumeCatalog(std::string_view, CatalogFeed, CatalogCheckpoint&, bool (*)(void*, const CatalogCheckpoint&),
+                     void*);
   bool startMetadata(std::string_view device);
   bool requestAchievementSummary(uint32_t owner) override;
   bool cachedAchievementSummary(uint32_t, AchievementSummary&, uint64_t&, bool&) const override;
@@ -232,9 +269,9 @@ class LiveAdapter final : public ServerAdapter {
   SyncRunner runner_;
   LoginTransport authTransport_{*this};
   Auth auth_{authTransport_};
-  std::array<std::unique_ptr<HttpLogin>, 10> logins_{};
-  std::unique_ptr<HttpLogin> candidate_;
-  std::unique_ptr<Cursor> cursor_;
+  std::array<CopyWorkspace<HttpLogin>, 10> logins_{};
+  CopyWorkspace<HttpLogin> candidate_;
+  CopyWorkspace<Cursor> cursor_;
   HttpLogin* selected_ = nullptr;
   uint32_t nextOwner_ = 1;
   void* phaseContext_ = nullptr;
@@ -244,5 +281,6 @@ class LiveAdapter final : public ServerAdapter {
                   std::string_view);
   void finishAuth(bool);
   void refreshAchievementSummary();
+  void refreshCatalogAchievements();
 };
 }  // namespace booksync::server

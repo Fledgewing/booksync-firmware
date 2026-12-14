@@ -1,0 +1,41 @@
+Running main() from <repo>/build/host/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 16 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 16 tests from Fixture
+[ RUN      ] Fixture.SubmissionOnlyQueuesAndReadingDefersTheFirstOpportunity
+[       OK ] Fixture.SubmissionOnlyQueuesAndReadingDefersTheFirstOpportunity (0 ms)
+[ RUN      ] Fixture.MissingChoiceCredentialsOrActivationNeverStarts
+[       OK ] Fixture.MissingChoiceCredentialsOrActivationNeverStarts (0 ms)
+[ RUN      ] Fixture.PeriodicCadenceIsBoundedAndTheWorkersOwnConnectionDoesNotRetrigger
+[       OK ] Fixture.PeriodicCadenceIsBoundedAndTheWorkersOwnConnectionDoesNotRetrigger (0 ms)
+[ RUN      ] Fixture.ExternalWifiUpAndExplicitIntentEachQueueOneOpportunity
+[       OK ] Fixture.ExternalWifiUpAndExplicitIntentEachQueueOneOpportunity (0 ms)
+[ RUN      ] Fixture.AccountSwitchCancelsAndWaitsForTheOldWorkerBeforeStartingNewScope
+[       OK ] Fixture.AccountSwitchCancelsAndWaitsForTheOldWorkerBeforeStartingNewScope (0 ms)
+[ RUN      ] Fixture.AdmissionRetryAndContinuationAreThrottledAcrossClockWrap
+[       OK ] Fixture.AdmissionRetryAndContinuationAreThrottledAcrossClockWrap (0 ms)
+[ RUN      ] Fixture.ReadingOrRevocationCancelsOnlyOnceAndNeverStartsASecondWriter
+[       OK ] Fixture.ReadingOrRevocationCancelsOnlyOnceAndNeverStartsASecondWriter (0 ms)
+[ RUN      ] Fixture.UnauthorizedStopsAutomaticManualAndWifiRetriesUntilNewLoginEpoch
+[       OK ] Fixture.UnauthorizedStopsAutomaticManualAndWifiRetriesUntilNewLoginEpoch (0 ms)
+[ RUN      ] Fixture.RateLimitBacksOffAcrossWrapAndCannotBeBypassedByManualOrWifi
+[       OK ] Fixture.RateLimitBacksOffAcrossWrapAndCannotBeBypassedByManualOrWifi (0 ms)
+[ RUN      ] Fixture.OldAccountUnauthorizedResultDoesNotBlockNewAccount
+[       OK ] Fixture.OldAccountUnauthorizedResultDoesNotBlockNewAccount (0 ms)
+[ RUN      ] Fixture.ChangingSelectionCannotResetAuthenticationFailureOrThrottle
+[       OK ] Fixture.ChangingSelectionCannotResetAuthenticationFailureOrThrottle (0 ms)
+[ RUN      ] Fixture.ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle
+[       OK ] Fixture.ReadingCancellationCannotHideAConfirmedAuthFailureOrThrottle (0 ms)
+[ RUN      ] Fixture.FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers
+[       OK ] Fixture.FailureRequiresExplicitRetryDespitePeriodicOrWifiTriggers (0 ms)
+[ RUN      ] Fixture.LocalDeferralKeepsTheExistingPeriodicSchedule
+[       OK ] Fixture.LocalDeferralKeepsTheExistingPeriodicSchedule (0 ms)
+[ RUN      ] Fixture.SixMinuteWorkerWaitKeepsMainLoopAndReadingCancellationLive
+[       OK ] Fixture.SixMinuteWorkerWaitKeepsMainLoopAndReadingCancellationLive (0 ms)
+[ RUN      ] Fixture.ExplicitCancelBeforeAdmissionAndDuringWorkerRequiresNewIntent
+[       OK ] Fixture.ExplicitCancelBeforeAdmissionAndDuringWorkerRequiresNewIntent (0 ms)
+[----------] 16 tests from Fixture (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 16 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 16 tests.

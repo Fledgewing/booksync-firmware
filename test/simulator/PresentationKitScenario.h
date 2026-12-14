@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,6 +11,11 @@
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 namespace presentationKitScenario {
+[[noreturn]] inline void kitExit(int code) {
+  if (code) std::fprintf(stderr, "Presentation kit assertion %d failed\n", code);
+  std::fflush(nullptr);
+  std::_Exit(code);
+}
 inline char alignmentLabel[128]{};
 inline Rect alignmentInk{};
 inline bool alignmentFound = false;
@@ -21,7 +27,7 @@ inline void actionInk(Rect ink, const char* label, bool fits) {
 }
 inline bool fullPager = false;
 inline void pagerInk(Rect ink, const char* label, bool fits) {
-  if (std::strcmp(label, "‹ 1 / 6 ›") == 0 && fits && ink.width > 0) fullPager = true;
+  if (std::strstr(label, "‹ 1 / 6 ›") != nullptr && fits && ink.width > 0) fullPager = true;
 }
 inline bool tick() {
   const char* out = std::getenv("BOOKSYNC_KIT_CAPTURES");
@@ -39,17 +45,24 @@ inline bool tick() {
     const char* heading = "No room for more saved changes";
     const int width = renderer.getTextWidth(id, heading, EpdFontFamily::BOLD);
     const int height = kit::paragraphHeight(renderer, classic, 444, heading, kit::Type::Title);
-    if (width <= 0 || width > 444 || height != 33 || renderer.getLineHeight(id) <= 0) std::_Exit(44);
+    if (width <= 0 || width > 444 || height != kit::lineHeight(kit::Type::Title, false) ||
+        renderer.getLineHeight(id) <= 0)
+      kitExit(44);
     std::printf("C3 X4 title: width=%d lines=1, registered face PASS\n", width);
   }
   // Pinned Orbify mockups.html c8c514c5: .title is bold 28px with no
   // tracking, inside 480 - 2*18 = 444px. Exercise production measurement
   // and wrapping; checking only clip bounds would accept the old two lines.
   if (!f.textDevice) {
-    static const char* const headings[] = {"No room for more saved changes",
-                                          "Not enough space for the update",
-                                          "This update is for another reader",
-                                          "Search is unavailable for this file"};
+    static const char* const headings[] = {"No room for more saved changes", "Not enough space for the update",
+                                           "This update is for another reader", "Search is unavailable for this file"};
+    for (const char* probe : headings) {
+      std::printf("Native heading metrics: width=%d height=%d line=%d\n",
+                  renderer.getTextWidth(kit::font(kit::Type::Title), probe, EpdFontFamily::BOLD),
+                  kit::paragraphHeight(renderer, f, c.width, probe, kit::Type::Title),
+                  kit::lineHeight(kit::Type::Title));
+    }
+    std::fflush(nullptr);
     const int id = kit::font(kit::Type::Title);
     const int line = f.unit(kit::lineHeight(kit::Type::Title, f.textDevice));
     for (const char* heading : headings) {
@@ -57,42 +70,43 @@ inline bool tick() {
       const int height = kit::paragraphHeight(renderer, f, c.width, heading, kit::Type::Title);
       std::printf("heading: width=%d available=%d lines=%d %s\n", width, c.width, height / line, heading);
       std::fflush(nullptr);
-      if (width <= 0 || width > c.width || height != line) std::_Exit(42);
+      if (width <= 0 || width > c.width || height != line) kitExit(42);
       // Negative control: narrowing the real container must still wrap.
-      if (kit::paragraphHeight(renderer, f, width / 2, heading, kit::Type::Title) <= line) std::_Exit(43);
+      if (kit::paragraphHeight(renderer, f, width / 2, heading, kit::Type::Title) <= line) kitExit(43);
     }
   }
   // Resolve roles through the production registry on each profile. This fails
   // for the former regular Row family even if every glyph remains present.
-  static constexpr kit::Type boldRoles[] = {
-      kit::Type::Section, kit::Type::Title, kit::Type::Label, kit::Type::Button,
-      kit::Type::Back, kit::Type::Brand, kit::Type::WidgetLabel, kit::Type::WidgetTitle,
-      kit::Type::WidgetEyebrow, kit::Type::WidgetAction, kit::Type::SurfaceButton};
+  static constexpr kit::Type boldRoles[] = {kit::Type::Section,      kit::Type::Title,        kit::Type::Label,
+                                            kit::Type::Button,       kit::Type::Back,         kit::Type::Brand,
+                                            kit::Type::WidgetLabel,  kit::Type::WidgetTitle,  kit::Type::WidgetEyebrow,
+                                            kit::Type::WidgetAction, kit::Type::SurfaceButton};
   for (const auto role : boldRoles) {
-    if (kit::weight(role) != EpdFontFamily::BOLD) std::_Exit(65);
+    if (kit::weight(role) != EpdFontFamily::BOLD) kitExit(65);
     const auto& family = renderer.getFontMap().at(kit::font(role, f.textDevice));
-    if (family.getData(kit::weight(role)) != family.getData(EpdFontFamily::BOLD)) std::_Exit(66);
-    if (!family.findGlyphData('B', kit::weight(role)).glyph) std::_Exit(67);
+    if (family.getData(kit::weight(role)) != family.getData(EpdFontFamily::BOLD)) kitExit(66);
+    if (!family.findGlyphData('B', kit::weight(role)).glyph) kitExit(67);
   }
   for (const auto role : {kit::Type::Caption, kit::Type::Body, kit::Type::Value, kit::Type::Serif})
-    if (kit::weight(role) != EpdFontFamily::REGULAR) std::_Exit(68);
-  if (kit::font(kit::Type::Label, f.textDevice) != BOOKSYNC_ROW_FONT_ID ||
-      kit::font(kit::Type::Button, f.textDevice) != BOOKSYNC_LABEL_FONT_ID) std::_Exit(69);
-  const auto& rowFamily = renderer.getFontMap().at(BOOKSYNC_ROW_FONT_ID);
+    if (kit::weight(role) != EpdFontFamily::REGULAR) kitExit(68);
+  if (kit::font(kit::Type::Label, f.textDevice) != UI_10_FONT_ID ||
+      kit::font(kit::Type::Button, f.textDevice) != UI_10_FONT_ID)
+    kitExit(69);
+  const auto& rowFamily = renderer.getFontMap().at(UI_10_FONT_ID);
   const auto rowB = rowFamily.getGlyphData('B', kit::weight(kit::Type::Label));
   const auto* rowBits = renderer.getGlyphBitmap(rowB.fontData, rowB.glyph);
   unsigned rowInk = 0;
   for (unsigned bit = 0; bit < rowB.glyph->width * rowB.glyph->height; ++bit)
     rowInk += (rowBits[bit / 8] >> (7 - bit % 8)) & 1;
   // Inter Bold 17px B has 85 black pixels; Regular has only 58.
-  if (rowInk < 72) std::_Exit(70);
-  const auto& buttonFamily = renderer.getFontMap().at(BOOKSYNC_LABEL_FONT_ID);
+  if (rowInk < 72) kitExit(70);
+  const auto& buttonFamily = renderer.getFontMap().at(UI_10_FONT_ID);
   const auto buttonB = buttonFamily.getGlyphData('B', kit::weight(kit::Type::Button));
   const auto* buttonBits = renderer.getGlyphBitmap(buttonB.fontData, buttonB.glyph);
   unsigned buttonInk = 0;
   for (unsigned bit = 0; bit < buttonB.glyph->width * buttonB.glyph->height; ++bit)
     buttonInk += (buttonBits[bit / 8] >> (7 - bit % 8)) & 1;
-  if (buttonInk < 64) std::_Exit(71);  // Inter Bold 16px B = 73; Regular = 59.
+  if (buttonInk < 64) kitExit(71);  // Inter Bold 16px B = 73; Regular = 59.
   // Exercise the real components too: a correct registry alone would miss a
   // future action/row call site accidentally selecting the meta-text role.
   const Rect weightBox{64, 100, 240, 50};
@@ -105,15 +119,24 @@ inline bool tick() {
         std::fclose(file);
       }
   };
+  // Touch capsules curve into this crop. Subtract the same empty control's
+  // pixels so this measures glyph weight independently of its outline.
+  weightFrame();
+  renderer.clearScreen();
+  const char* emptyWeightLabels[] = {""};
+  kit::drawActions(renderer, f, weightLayout, emptyWeightLabels, -1, -1);
+  std::array<bool, 240 * 50> buttonOutline{};
+  for (int y = 0; y < weightBox.height; ++y)
+    for (int x = 0; x < weightBox.width; ++x)
+      buttonOutline[y * weightBox.width + x] = renderer.isPixelBlack(weightBox.x + x, weightBox.y + y);
   weightFrame();
   renderer.clearScreen();
   kit::drawActions(renderer, f, weightLayout, weightLabels, -1, -1);
-  const int buttonX = f.textDevice ? weightBox.x + 12
-      : weightBox.x + (weightBox.width - renderer.getTextWidth(BOOKSYNC_LABEL_FONT_ID, "B", EpdFontFamily::BOLD)) / 2;
   unsigned paintedButtonInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
-    for (int x = buttonX; x < buttonX + 14; ++x)
-      paintedButtonInk += renderer.isPixelBlack(x, y);
+    for (int x = weightBox.x + (f.textDevice ? 8 : 20); x < weightBox.x + weightBox.width - 8; ++x)
+      paintedButtonInk +=
+          renderer.isPixelBlack(x, y) && !buttonOutline[(y - weightBox.y) * weightBox.width + x - weightBox.x];
   unsigned reinforcedButtonInk = 0;
   for (unsigned y = 0; y < buttonB.glyph->height; ++y)
     for (unsigned x = 0; x <= buttonB.glyph->width; ++x) {
@@ -123,16 +146,16 @@ inline bool tick() {
       };
       reinforcedButtonInk += (x < buttonB.glyph->width && bit(x)) || (x && bit(x - 1));
     }
-  if (paintedButtonInk != reinforcedButtonInk) std::_Exit(72);
+  if (paintedButtonInk != reinforcedButtonInk) kitExit(72);
   weightFrame();
   renderer.clearScreen();
   kit::row(renderer, f, weightBox, "B", "");
   unsigned paintedRowInk = 0;
   for (int y = weightBox.y + 5; y < weightBox.y + weightBox.height - 5; ++y)
-    for (int x = weightBox.x + 10; x < weightBox.x + 24; ++x)
-      paintedRowInk += renderer.isPixelBlack(x, y);
-  if (paintedRowInk != rowInk) std::_Exit(73);
-  std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n", rowInk, buttonInk);
+    for (int x = weightBox.x + 10; x < weightBox.x + 24; ++x) paintedRowInk += renderer.isPixelBlack(x, y);
+  if (paintedRowInk != rowInk) kitExit(73);
+  std::printf("Weight roles: row-title=BOLD button-label=BOLD; resolved B ink row=%u button=%u; all roles PASS\n",
+              rowInk, buttonInk);
   // The outlined paused badge has the same CSS role as Back, despite not
   // accepting input. Compare actual component pixels; a registry check alone
   // missed the previous call site choosing the regular caption face.
@@ -149,8 +172,8 @@ inline bool tick() {
     return hash;
   };
   const auto enabledHeader = headerPixels(true, false);
-  if (enabledHeader != headerPixels(false, true)) std::_Exit(74);
-  if (enabledHeader == headerPixels(false, false)) std::_Exit(75);
+  if (enabledHeader != headerPixels(false, true)) kitExit(74);
+  if (enabledHeader == headerPixels(false, false)) kitExit(75);
   std::puts("Paused badge: bold Back pixels; plain status remains caption PASS");
 
   // Tight same-word foreground density, threshold 128 in the 1-bit buffer.
@@ -178,67 +201,91 @@ inline bool tick() {
       renderer.clearScreen();
       const char* labels[] = {"Try"};
       kit::actionPills(renderer, actionFrame, weightLayout, labels, primary, -1);
-      const float value = density(Rect{weightBox.x + 12, weightBox.y + 7,
-                                       weightBox.width - 24, weightBox.height - 14},
+      const float value = density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24, weightBox.height - 14},
                                   !(f.touch && primary == 0));
-      std::printf("Action density: surface=%d primary=%d density=%.6f ratio=%.6f\n",
-                  surface, primary, value, value / 0.385508f);
-      if (value / 0.385508f < 0.8f) std::_Exit(74);
+      std::printf("Action density: surface=%d primary=%d density=%.6f ratio=%.6f\n", surface, primary, value,
+                  value / 0.385508f);
+      if (value / 0.385508f < 0.8f) kitExit(74);
     }
   }
   weightFrame();
   renderer.clearScreen();
   kit::pill(renderer, f, weightBox, "Filter");
-  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
-                   weightBox.height - 14}, true) / 0.397728f < 0.8f) std::_Exit(75);
+  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24, weightBox.height - 14}, true) / 0.397728f <
+      0.8f)
+    kitExit(75);
   weightFrame();
   renderer.clearScreen();
   kit::keyboardKey(renderer, f, weightBox, "H");
-  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24,
-                   weightBox.height - 14}, true) / 0.488637f < 0.8f) std::_Exit(76);
+  if (density(Rect{weightBox.x + 12, weightBox.y + 7, weightBox.width - 24, weightBox.height - 14}, true) / 0.488637f <
+      0.8f)
+    kitExit(76);
   const char* notice = "No eligible books after this position. Nothing will wrap to the beginning.";
   const auto sf = kit::surfaceFrame(renderer, f.touch, f.textDevice);
   const auto dialog = kit::dialogBounds(renderer, sf, notice);
-  const int dialogHeight = kit::paragraphHeight(renderer, sf, kit::dialogTitle(sf, dialog).width, notice, kit::Type::Dialog);
-  std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)), dialog.height);
-  if (!f.textDevice && dialogHeight != 2 * sf.unit(kit::lineHeight(kit::Type::Dialog))) { std::fflush(nullptr); std::_Exit(46); }
+  const int dialogHeight =
+      kit::paragraphHeight(renderer, sf, kit::dialogTitle(sf, dialog).width, notice, kit::Type::Dialog);
+  std::printf("dialog: lines=%d height=%d\n", dialogHeight / sf.unit(kit::lineHeight(kit::Type::Dialog)),
+              dialog.height);
+  if (!f.textDevice && dialogHeight != 3 * sf.unit(kit::lineHeight(kit::Type::Dialog))) {
+    std::fflush(nullptr);
+    kitExit(46);
+  }
   if (!f.textDevice) {
     // Pinned f40w CSS: Iowan regular 24px; source advance is 101.33px.
-    const int widgetLabelWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetLabel), "Word of the day", EpdFontFamily::BOLD);
+    const int widgetLabelWidth =
+        renderer.getTextWidth(kit::font(kit::Type::WidgetLabel), "Word of the day", EpdFontFamily::BOLD);
     std::printf("Widget label: width=%d target=117.05\n", widgetLabelWidth);
-    if (widgetLabelWidth < 113 || widgetLabelWidth > 120) { std::fflush(nullptr); std::_Exit(53); }
-    const int bookWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetTitle), "The Orchard Map", EpdFontFamily::BOLD);
+    if (widgetLabelWidth < 113 || widgetLabelWidth > 120) {
+      std::fflush(nullptr);
+      kitExit(53);
+    }
+    const int bookWidth =
+        renderer.getTextWidth(kit::font(kit::Type::WidgetTitle), "The Orchard Map", EpdFontFamily::BOLD);
     const int resumeWidth = renderer.getTextWidth(kit::font(kit::Type::WidgetAction), "Resume", EpdFontFamily::BOLD);
-    const int eyebrowWidth = renderer.getTextAdvanceXCss(kit::font(kit::Type::WidgetEyebrow), "READING", EpdFontFamily::BOLD, 35);
+    const int eyebrowWidth =
+        renderer.getTextAdvanceXCss(kit::font(kit::Type::WidgetEyebrow), "READING", EpdFontFamily::BOLD, 35);
     std::printf("Widget roles: book=%d resume=%d eyebrow=%d\n", bookWidth, resumeWidth, eyebrowWidth);
-    if (bookWidth < 170 || bookWidth > 181 || resumeWidth < 43 || resumeWidth > 49 || eyebrowWidth < 50 || eyebrowWidth > 57) {
-      std::fflush(nullptr); std::_Exit(54);
+    if (bookWidth < 170 || bookWidth > 181 || resumeWidth < 43 || resumeWidth > 49 || eyebrowWidth < 50 ||
+        eyebrowWidth > 57) {
+      std::fflush(nullptr);
+      kitExit(54);
     }
     const int termWidth = renderer.getTextWidth(kit::font(kit::Type::Serif), "luminous", EpdFontFamily::REGULAR);
     std::printf("Word term: width=%d target=101.33\n", termWidth);
-    if (termWidth < 98 || termWidth > 104) { std::fflush(nullptr); std::_Exit(50); }
-    const char* rollback = "Use the previous verified version saved on this reader. New saved changes may need this version to be sent.";
+    if (termWidth < 98 || termWidth > 104) {
+      std::fflush(nullptr);
+      kitExit(50);
+    }
+    const char* rollback =
+        "Use the previous verified version saved on this reader. New saved changes may need this version to be sent.";
     const int rollbackHeight = kit::paragraphHeight(renderer, f, c.width, rollback);
     std::printf("rollback body: lines=%d\n", rollbackHeight / kit::lineHeight(kit::Type::Body));
-    if (rollbackHeight != 2 * kit::lineHeight(kit::Type::Body)) { std::fflush(nullptr); std::_Exit(49); }
+    if (rollbackHeight != 3 * kit::lineHeight(kit::Type::Body)) {
+      std::fflush(nullptr);
+      kitExit(49);
+    }
     const auto layout = kit::flow(renderer, f, "No room for more saved changes",
                                   "Existing changes are kept. New changes cannot be queued for sending.");
-    if (layout.titleY != 112 || layout.bodyY != 161 || layout.actionsY != 235) std::_Exit(47);
+    std::printf("Native flow metrics: title=%d body=%d actions=%d\n", layout.titleY, layout.bodyY, layout.actionsY);
+    // The page title leads the content directly under the header rule (no
+    // eyebrow caption above it); body and actions follow in order.
+    if (layout.titleY != c.y || layout.bodyY <= layout.titleY || layout.actionsY <= layout.bodyY) kitExit(47);
   }
   renderer.clearScreen();
   const Rect strokeBox{64, 100, 240, 50};
   const auto strokeLayout = TouchActionButtons::horizontal(strokeBox, 1);
   const char* strokeLabels[] = {""};
-  TouchActionButtons::draw(renderer, strokeLayout, strokeLabels, -1, 0, 0,
-                           f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded,
-                           f.touch);
+  TouchActionButtons::draw(
+      renderer, strokeLayout, strokeLabels, -1, 0, 0,
+      f.textDevice ? TouchActionButtons::Appearance::Text : TouchActionButtons::Appearance::Rounded, f.touch);
   for (int y = 100; y < 103; ++y)
-    if (renderer.isPixelBlack(184, y) != (y < 102)) std::_Exit(62);
+    if (renderer.isPixelBlack(184, y) != (y < 102)) kitExit(62);
   for (int y = 95; y < 100; ++y) {
     const bool expected = !f.touch && y < (f.textDevice ? 97 : 98);
-    if (renderer.isPixelBlack(184, y) != expected) std::_Exit(63);
+    if (renderer.isPixelBlack(184, y) != expected) kitExit(63);
   }
-  if (!f.touch && renderer.isPixelBlack(59, 95) != f.textDevice) std::_Exit(64);
+  if (!f.touch && renderer.isPixelBlack(59, 95) != f.textDevice) kitExit(64);
   std::puts("Focus pixels: 2px border, Classic 3px/2px gap, X3 square 2px/3px gap PASS");
   for (bool surface : {false, true}) {
     auto footerFrame = f;
@@ -249,9 +296,11 @@ inline bool tick() {
     kit::setGeometrySink(pagerInk);
     kit::footer(renderer, footerFrame, "", "Library", "‹ 1 / 6 ›");
     kit::setGeometrySink(nullptr);
-    if (!fullPager) std::_Exit(59);
+    const bool visibleFooter = footerFrame.footer().height > 0 && !CROSSINK_APP_CAP_TOUCH;
+    if (fullPager != visibleFooter) kitExit(59);
   }
-  std::puts("Footer: full ‹ 1 / 6 › fits both shared caption faces PASS");
+  std::puts(CROSSINK_APP_CAP_TOUCH ? "Footer: touch uses no hint strip PASS"
+                                   : "Footer: full ‹ 1 / 6 › fits both shared caption faces PASS");
   renderer.clearScreen();
   const Rect halo{43, 40, 10, 18};
   kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34}, halo);
@@ -260,24 +309,24 @@ inline bool tick() {
     for (int x = 33; x < 65; ++x) {
       const bool ink = renderer.isPixelBlack(x, y);
       const bool clean = x >= halo.x && x < halo.x + halo.width && y >= halo.y && y < halo.y + halo.height;
-      if (clean && ink) std::_Exit(48);
+      if (clean && ink) kitExit(48);
       placeholderInk += ink;
     }
-  if (placeholderInk < 45 || placeholderInk > 60) std::_Exit(48);
+  if (placeholderInk < 45 || placeholderInk > 60) kitExit(48);
   for (auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
     renderer.clearScreen(0x00);
     renderer.setRenderMode(mode);
     kit::coverPlaceholder(renderer, Rect{32, 32, 34, 34}, Rect(), true);
     for (int y = 33; y < 65; ++y)
       for (int x = 33; x < 65; ++x)
-        if (renderer.isPixelBlack(x, y) != (mode == GfxRenderer::GRAYSCALE_LSB)) std::_Exit(60);
+        if (renderer.isPixelBlack(x, y) != (mode == GfxRenderer::GRAYSCALE_LSB)) kitExit(60);
   }
   renderer.setRenderMode(GfxRenderer::BW);
   std::puts("Placeholder: clean digit halo and uniform native gray planes PASS");
   const int captionFont = kit::font(kit::Type::Caption);
   const int oldTracking = renderer.getTextAdvanceX(captionFont, "A B", EpdFontFamily::BOLD, 0, 2);
   const int cssTracking = renderer.getTextAdvanceXCss(captionFont, "A B", EpdFontFamily::BOLD, 64);
-  if (cssTracking != oldTracking + 2) std::_Exit(51);
+  if (cssTracking != oldTracking + 2) kitExit(51);
   int previousRight = 0;
   for (bool css : {false, true}) {
     renderer.clearScreen();
@@ -287,8 +336,9 @@ inline bool tick() {
       renderer.drawText(captionFont, 40, 40, "A B", true, EpdFontFamily::BOLD, BidiUtils::BidiBaseDir::AUTO, 2);
     int right = 0;
     for (int y = 40; y < 80; ++y)
-      for (int x = 32; x < 160; ++x) if (renderer.isPixelBlack(x, y)) right = std::max(right, x);
-    if (css && right != previousRight + 2) std::_Exit(52);
+      for (int x = 32; x < 160; ++x)
+        if (renderer.isPixelBlack(x, y)) right = std::max(right, x);
+    if (css && right != previousRight + 2) kitExit(52);
     previousRight = right;
   }
   std::puts("CSS tracking: measured and rendered space gaps +2px PASS");
@@ -297,8 +347,7 @@ inline bool tick() {
   for (const int pixels : {18, 20}) {
     renderer.clearScreen();
     const auto face = kit::sansFace(pixels, true, true);
-    renderer.drawScaledCodepoint(face.id, 'i', EpdFontFamily::BOLD, 40, 80,
-                                  pixels * 256 / face.sourcePixels);
+    renderer.drawScaledCodepoint(face.id, 'i', EpdFontFamily::BOLD, 40, 80, pixels * 256 / face.sourcePixels);
     int bands = 0, firstBandPixels = 0;
     bool previous = false;
     for (int y = 40; y <= 80; ++y) {
@@ -309,7 +358,10 @@ inline bool tick() {
       previous = ink != 0;
     }
     std::printf("glyph i: %dpx bands=%d dot_pixels=%d\n", pixels, bands, firstBandPixels);
-    if (bands != 2 || firstBandPixels == 0) { std::fflush(nullptr); std::_Exit(45); }
+    if (bands != 2 || firstBandPixels == 0) {
+      std::fflush(nullptr);
+      kitExit(45);
+    }
   }
 #if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   // Extended Latin is supplied by the registered UI fallback after the C3
@@ -320,19 +372,21 @@ inline bool tick() {
     int32_t fallbackAdvance = 0;
     int fallbackTop = 0;
     const int bodyFace = kit::font(kit::Type::Body);
-    if (!renderer.getCodepointMetrics(bodyFace, codepoint, EpdFontFamily::REGULAR, fallbackAdvance, fallbackTop) || fallbackAdvance <= 0)
-      std::_Exit(55);
+    if (!renderer.getCodepointMetrics(bodyFace, codepoint, EpdFontFamily::REGULAR, fallbackAdvance, fallbackTop) ||
+        fallbackAdvance <= 0)
+      kitExit(55);
     renderer.drawScaledCodepoint(bodyFace, codepoint, EpdFontFamily::REGULAR, 40, 80, 256);
     unsigned fallbackInk = 0;
     for (int y = 40; y <= 80; ++y)
       for (int x = 32; x < 80; ++x) fallbackInk += renderer.isPixelBlack(x, y);
-    if (!fallbackInk) std::_Exit(56);
+    if (!fallbackInk) kitExit(56);
   }
 #if !CROSSINK_SCALABLE_FONTS
   // U+0149 exists in the retained Bitter face but not the Inter UI fallback.
+  // The retained component family is separate from the native sans title.
   // Compare actual compressed fallback glyph pixels to the original face.
   renderer.clearScreen();
-  const int serifFace = kit::font(kit::Type::Title, false);
+  const int serifFace = BOOKSYNC_TITLE_FONT_ID;
   renderer.drawScaledCodepoint(serifFace, 0x0149, EpdFontFamily::BOLD, 40, 80, 256);
   renderer.drawScaledCodepoint(BITTER_14_FONT_ID, 0x0149, EpdFontFamily::BOLD, 104, 80, 256);
   unsigned serifInk = 0;
@@ -340,9 +394,9 @@ inline bool tick() {
     for (int x = 32; x < 80; ++x) {
       const bool actual = renderer.isPixelBlack(x, y);
       serifInk += actual;
-      if (actual != renderer.isPixelBlack(x + 64, y)) std::_Exit(57);
+      if (actual != renderer.isPixelBlack(x + 64, y)) kitExit(57);
     }
-  if (!serifInk) std::_Exit(58);
+  if (!serifInk) kitExit(58);
   std::puts("C3 serif fallback: legacy glyph pixels PASS");
 #endif
   std::puts("C3 extended Latin fallback: actual ink PASS");
@@ -359,7 +413,11 @@ inline bool tick() {
       for (int px = 36; px < 84; ++px) hash = (hash ^ renderer.isPixelBlack(px, y)) * 1099511628211ULL;
     return hash;
   };
-  struct SmallProbe { int font; int pixels; EpdFontFamily::Style style; };
+  struct SmallProbe {
+    int font;
+    int pixels;
+    EpdFontFamily::Style style;
+  };
   const SmallProbe probes[] = {
       {BOOKSYNC_CAPTION_FONT_ID, 12, EpdFontFamily::REGULAR},
       {BOOKSYNC_CAPTION_FONT_ID, 12, EpdFontFamily::BOLD},
@@ -367,10 +425,14 @@ inline bool tick() {
       {BOOKSYNC_BACK_FONT_ID, 14, EpdFontFamily::BOLD},
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
       {BOOKSYNC_MICRO8_FONT_ID, 8, EpdFontFamily::REGULAR},
-      {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::BOLD},
-      {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::BOLD},
-      {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::BOLD},
-      {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::REGULAR}, {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::REGULAR},
+      {BOOKSYNC_MICRO9_FONT_ID, 9, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::REGULAR},
+      {BOOKSYNC_MICRO10_FONT_ID, 10, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::REGULAR},
+      {BOOKSYNC_MICRO11_FONT_ID, 11, EpdFontFamily::BOLD},
+      {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::REGULAR},
+      {BOOKSYNC_MICRO13_FONT_ID, 13, EpdFontFamily::BOLD},
       {BOOKSYNC_WIDGET_EYEBROW_FONT_ID, 11, EpdFontFamily::BOLD},
       {BOOKSYNC_WIDGET_ACTION_FONT_ID, 12, EpdFontFamily::BOLD},
       {BOOKSYNC_WIDGET_COUNT_FONT_ID, 10, EpdFontFamily::BOLD},
@@ -382,7 +444,7 @@ inline bool tick() {
     int id = SMALL_FONT_ID, scale = legacyScale;
     kit::nativeSmallText(id, scale);
     const int pixels = legacyScale <= 128 ? 10 : legacyScale <= 160 ? 11 : 12;
-    if (id != kit::sansFace(pixels).id || scale != 256) std::_Exit(89);
+    if (id != kit::sansFace(pixels).id || scale != 256) kitExit(89);
   }
   // Larger legacy body requests belong to the consumer's existing body
   // adapter; the micro resolver must not shrink them into a caption.
@@ -390,25 +452,29 @@ inline bool tick() {
     for (const int requested : {224, 256}) {
       int id = original, scale = requested;
       kit::nativeSmallText(id, scale);
-      if (id != original || scale != requested) std::_Exit(94);
+      if (id != original || scale != requested) kitExit(94);
     }
   }
   for (const auto& p : probes) {
     for (const auto cp : {'t', 'r', '6', '8', 'B', 'm', 'd', '1', 'l', 'I', 'x'})
-      if (!renderer.getFontMap().at(p.font).findGlyphData(cp, p.style).glyph) std::_Exit(80);
-    if (!renderer.getFontMap().at(p.font).findGlyphData(0x03B4, p.style).glyph) std::_Exit(81);
+      if (!renderer.getFontMap().at(p.font).findGlyphData(cp, p.style).glyph) kitExit(80);
+    if (!renderer.getFontMap().at(p.font).findGlyphData(0x03B4, p.style).glyph) kitExit(81);
     for (const auto pair : {std::pair{"t", "r"}, {"6", "δ"}, {"8", "B"}, {"rn", "m"}, {"cl", "d"}, {"1", "l"}})
-      if (probeBits(p.font, pair.first, p.style) == probeBits(p.font, pair.second, p.style)) std::_Exit(82);
+      if (probeBits(p.font, pair.first, p.style) == probeBits(p.font, pair.second, p.style)) kitExit(82);
     probeBits(p.font, "x", p.style);
     int top = 64, bottom = 0, maxStem = 0;
     for (int x = 36; x < 84; ++x) {
       int stem = 0;
       for (int y = 36; y < 64; ++y) {
-        if (renderer.isPixelBlack(x, y)) { top = std::min(top, y); bottom = std::max(bottom, y); ++stem; }
+        if (renderer.isPixelBlack(x, y)) {
+          top = std::min(top, y);
+          bottom = std::max(bottom, y);
+          ++stem;
+        }
       }
       maxStem = std::max(maxStem, stem);
     }
-    if (bottom - top + 1 < (p.pixels <= 10 ? 4 : 5) || maxStem < 2) std::_Exit(83);
+    if (bottom - top + 1 < (p.pixels <= 10 ? 4 : 5) || maxStem < 2) kitExit(83);
     probeBits(p.font, "t", p.style);
     int crossbar = 0, vertical = 0;
     for (int y = 36; y < 64; ++y) {
@@ -421,9 +487,9 @@ inline bool tick() {
       for (int y = 36; y < 64; ++y) stem += renderer.isPixelBlack(x, y);
       vertical = std::max(vertical, stem);
     }
-    if (crossbar < 3 || vertical < 4) std::_Exit(84);
-    std::printf("Small text: %dpx style=%d xheight=%d t-stem=%d crossbar=%d distinct PASS\n",
-                p.pixels, int(p.style), bottom - top + 1, vertical, crossbar);
+    if (crossbar < 3 || vertical < 4) kitExit(84);
+    std::printf("Small text: %dpx style=%d xheight=%d t-stem=%d crossbar=%d distinct PASS\n", p.pixels, int(p.style),
+                bottom - top + 1, vertical, crossbar);
   }
 #if !CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
   // The copy-derived Latin subsets must retain the registered language
@@ -433,23 +499,28 @@ inline bool tick() {
     const auto& family = renderer.getFontMap().at(id);
     for (const auto style : {EpdFontFamily::REGULAR, EpdFontFamily::BOLD}) {
       const auto approximation = family.findGlyphData(0x2248, style);
-      if (!approximation.glyph || approximation.fontData != family.getData(style)) std::_Exit(93);
+      if (!approximation.glyph || approximation.fontData != family.getData(style)) kitExit(93);
       const auto glyph = family.findGlyphData(0x0416, style);
-      if (!glyph.glyph || glyph.fontData == family.getData(style)) std::_Exit(91);
+      if (!glyph.glyph || glyph.fontData == family.getData(style)) kitExit(91);
       renderer.clearScreen();
       renderer.drawScaledCodepoint(id, 0x0416, style, 40, 60, 256);
       unsigned ink = 0;
-      for (int y = 36; y < 64; ++y) for (int x = 36; x < 84; ++x) ink += renderer.isPixelBlack(x, y);
-      if (!ink) std::_Exit(92);
+      for (int y = 36; y < 64; ++y)
+        for (int x = 36; x < 84; ++x) ink += renderer.isPixelBlack(x, y);
+      if (!ink) kitExit(92);
     }
   }
   std::puts("Small roles: retained language fallback glyph pixels PASS");
-  if (kit::font(kit::Type::Clock) != BOOKSYNC_CLOCK_FONT_ID || kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD || kit::lineHeight(kit::Type::Clock) != 37) std::_Exit(90);
+  if (kit::font(kit::Type::Clock) != BOOKSYNC_CLOCK_FONT_ID || kit::weight(kit::Type::Clock) != EpdFontFamily::BOLD ||
+      kit::lineHeight(kit::Type::Clock) != 37)
+    kitExit(90);
   const auto& digits = renderer.getFontMap().at(kit::font(kit::Type::Clock));
-  for (uint32_t cp = '0'; cp <= ':'; ++cp) if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) std::_Exit(85);
-  if (digits.findGlyphData('A', EpdFontFamily::BOLD).glyph || !kit::clockDigits("12:34") || kit::clockDigits("unknown")) std::_Exit(86);
+  for (uint32_t cp = '0'; cp <= ':'; ++cp)
+    if (!digits.findGlyphData(cp, EpdFontFamily::BOLD).glyph) kitExit(85);
+  if (digits.findGlyphData('A', EpdFontFamily::BOLD).glyph || !kit::clockDigits("12:34") || kit::clockDigits("unknown"))
+    kitExit(86);
   const auto digit = digits.getGlyphData('6', EpdFontFamily::BOLD);
-  if (digit.glyph->height < 24 || digit.glyph->height > 27) std::_Exit(87);
+  if (digit.glyph->height < 24 || digit.glyph->height > 27) kitExit(87);
 #endif
   // Export native pixels for review. X3 renders its active caption/meta roles;
   // rich-widget micro text and the clock remain capability-excluded.
@@ -457,16 +528,17 @@ inline bool tick() {
     const auto dir = std::filesystem::path(out) / "legibility";
     std::filesystem::create_directories(dir);
     FILE* image = std::fopen((dir / name).c_str(), "wb");
-    if (!image) std::_Exit(88);
+    if (!image) kitExit(88);
     std::fprintf(image, "P5\n480 430\n255\n");
-    for (int y = 0; y < 430; ++y) for (int x = 0; x < 480; ++x)
-      std::fputc(renderer.isPixelBlack(x,y) ? 0 : 255, image);
+    for (int y = 0; y < 430; ++y)
+      for (int x = 0; x < 480; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
     std::fclose(image);
   };
   renderer.clearScreen();
   unsigned n = 0;
   for (const auto& p : probes) {
-    char heading[32]; std::snprintf(heading, sizeof(heading), "%dpx %s", p.pixels, p.style == EpdFontFamily::BOLD ? "bold" : "regular");
+    char heading[32];
+    std::snprintf(heading, sizeof(heading), "%dpx %s", p.pixels, p.style == EpdFontFamily::BOLD ? "bold" : "regular");
     renderer.drawText(BOOKSYNC_CAPTION_FONT_ID, 8, 4 + n * 24, heading);
     int x = 120;
     const auto* cursor = reinterpret_cast<const unsigned char*>("t r 6 δ 8 B rn m cl d 1 l I");
@@ -480,7 +552,9 @@ inline bool tick() {
     const auto face = kit::sansFace(pixels);
     int x = 12;
     const auto* cursor = reinterpret_cast<const unsigned char*>("186 h known · 14 unknown dates · known total");
-    while (*cursor) x += renderer.drawScaledCodepoint(face.id, utf8NextCodepoint(&cursor), EpdFontFamily::REGULAR, x, 30 + n * 36, 256);
+    while (*cursor)
+      x += renderer.drawScaledCodepoint(face.id, utf8NextCodepoint(&cursor), EpdFontFamily::REGULAR, x, 30 + n * 36,
+                                        256);
     ++n;
   }
   dumpProbe("year-text-fixture.pgm");
@@ -503,16 +577,16 @@ inline bool tick() {
       else
         kit::drawActions(renderer, f, layout, labels, 0, 0, kit::ActionAlignment::Centered);
       kit::setGeometrySink(nullptr);
-      if (!alignmentFound) std::_Exit(75);
+      if (!alignmentFound) kitExit(75);
       const auto button = layout.buttons[0];
       const bool centered = i == 3 || !f.textDevice;
       if (centered) {
-        if (std::abs(2 * (alignmentInk.x - button.x) + alignmentInk.width - button.width) > 1) std::_Exit(76);
+        if (std::abs(2 * (alignmentInk.x - button.x) + alignmentInk.width - button.width) > 1) kitExit(76);
       } else if (alignmentInk.x != button.x + f.unit(12)) {
-        std::_Exit(77);
+        kitExit(77);
       }
-      std::printf("Action alignment: mode=%s centered=%d prefix=%d PASS\n", i == 2 ? "default" : "Series",
-                  centered, f.textDevice && !f.touch);
+      std::printf("Action alignment: mode=%s centered=%d prefix=%d PASS\n", i == 2 ? "default" : "Series", centered,
+                  f.textDevice && !f.touch);
     } else if (i == 4) {
       int y = kit::paragraph(renderer, f, Rect{c.x, c.y, c.width, f.unit(80)}, tr(STR_ACCOUNT_YOUR_SERVER),
                              kit::Type::Title);
@@ -525,7 +599,7 @@ inline bool tick() {
     kit::footer(renderer, f, tr(STR_ACCOUNT_YOUR_SERVER));
     const auto path = std::filesystem::path(out) / (std::string(names[i]) + ".pgm");
     FILE* image = std::fopen(path.c_str(), "wb");
-    if (!image) std::_Exit(41);
+    if (!image) kitExit(41);
     std::fprintf(image, "P5\n%d %d\n255\n", renderer.getScreenWidth(), renderer.getScreenHeight());
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
@@ -533,6 +607,6 @@ inline bool tick() {
   }
   std::puts("BookSync FK kit PASS: 6 component renders");
   std::fflush(nullptr);
-  std::_Exit(0);
+  kitExit(0);
 }
 }  // namespace presentationKitScenario

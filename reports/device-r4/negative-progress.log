@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/catalog_jobs/refresh_integration_contract_test.py", line 21, in <module>
+    assert 'source->checkpoint()' in catalog and 'frame->update(frame->checkpoint)' in catalog, 'Counters must come from committed pages including resumed pages'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Counters must come from committed pages including resumed pages

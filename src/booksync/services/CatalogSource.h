@@ -28,14 +28,14 @@ enum class CatalogReading : uint8_t {
   OnHold,
   Abandoned
 };
-struct CatalogRow {
+// Metadata can be preserved while the same row decodes checked inventory files.
+struct CatalogMetadata {
   std::array<char, 64> alias{};
   std::array<char, 96> title{}, series{};
   std::array<char, 32> sequence{};
   std::array<std::array<char, 96>, 8> authors{};
   std::array<std::array<char, 16>, 8> formats{};
-  std::array<CatalogFile, 4> files{};
-  uint8_t authorCount = 0, formatCount = 0, fileCount = 0;
+  uint8_t authorCount = 0, formatCount = 0;
   std::array<char, 64> seriesAlias{};
   std::array<char, 40> added{}, updated{}, lastOpened{};
   std::array<char, 513> artwork{}, detail{};
@@ -44,11 +44,23 @@ struct CatalogRow {
   bool fractionKnown = false, artworkKnown = false, artworkPresent = false;
   bool titleTruncated = false;
 };
+struct CatalogRow : CatalogMetadata {
+  std::array<CatalogFile, 4> files{};
+  uint8_t fileCount = 0;
+};
 // Server-owned catalog-wide counts, captured with a completed enumeration.
 // These are entity totals, never primary-series membership counts.
 struct CatalogTotals {
   uint32_t books = 0, authors = 0, series = 0, collections = 0, libraries = 0, lists = 0, reading = 0;
   bool known = false;
+  uint64_t updatedThrough = 0;  // Committed with the projection, never a separate cursor file.
+};
+struct CatalogCheckpoint {
+  std::array<char, 1025> cursor{};
+  uint32_t rows = 0, page = 1, total = 0;
+  uint64_t lastId = 0;
+  bool complete = false;
+  uint64_t updatedThrough = 0;
 };
 enum class CatalogStep : uint8_t { Record, End, Error };
 enum class CatalogError : uint8_t { None, Unavailable, PermissionLost, Invalid, Oversized, RestartRequired, Canceled };
@@ -59,6 +71,7 @@ class CatalogSource {
   virtual CatalogError error() const = 0;
   virtual void cancel() = 0;
   virtual CatalogTotals totals() const { return {}; }
+  virtual bool checkpoint() { return true; }
 };
 // F21 owns scoped alias persistence and independent identity/path resolution.
 // This bridge feeds F13 without inventing paths or IDs from server hints. The

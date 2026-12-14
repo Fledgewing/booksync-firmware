@@ -1,11 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ReadOnlyCache.h"
 
+#include <Logging.h>
+#include <Memory.h>
+
 #include <cstring>
 namespace booksync::server {
+bool ReadOnlyCache::prepare() {
+  if (borrowed_) return scratch_ && capacity_;
+  if (!owned_) owned_ = makeUniqueNoThrow<char[]>(2048);
+  if (!owned_) {
+    LOG_ERR("BSS", "2048-byte memo workspace allocation failed");
+    return false;
+  }
+  scratch_ = owned_.get();
+  capacity_ = 2048;
+  return true;
+}
 bool ReadOnlyCache::load(const storage::SourceIdentity& source, bool progress, std::string_view& out) {
   out = {};
-  if (!paths_.set(scope_, source, progress ? ".sweep-progress" : ".sweep-state")) return false;
+  if (!prepare() || !paths_.set(scope_, source, progress ? ".sweep-progress" : ".sweep-state")) return false;
   storage::LifecycleJournal journal(paths_.paths(), {16384, 1});
   storage::JournalEntry entry;
   return journal.recover() == storage::JournalResult::Ok && journal.pending() == 1 &&
@@ -17,7 +31,7 @@ bool ReadOnlyCache::load(const storage::SourceIdentity& source, bool progress, s
          !std::memcmp(entry.payload.data() + 48, source.revision.bytes.data(), 32) && (out = entry.checkpoint, true);
 }
 bool ReadOnlyCache::save(const storage::SourceIdentity& source, bool progress, std::string_view value) {
-  if (!paths_.set(scope_, source, progress ? ".sweep-progress" : ".sweep-state")) return false;
+  if (!prepare() || !paths_.set(scope_, source, progress ? ".sweep-progress" : ".sweep-state")) return false;
   storage::LifecycleJournal journal(paths_.paths(), {16384, 1});
   if (journal.recover() != storage::JournalResult::Ok) return false;
   char identity[80];

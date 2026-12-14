@@ -27,7 +27,7 @@ struct PositionRecord {
 enum class PositionLoad { Ready, Missing, Conflict, Unreadable };
 // One file per exact account/source binding. Paths are caller-owned; never derive
 // authority from a path hash. Serialized on the existing sync worker, never paint.
-// Caller supplies reusable scratch (>= MaxBytes); returned views borrow it until
+// Caller supplies reusable scratch (>= validated file size); returned views borrow it until
 // the next load. save() streams borrowed values without allocating or copying a
 // whole record onto the task stack. Damaged/unknown files remain untouched.
 class PositionStore {
@@ -35,6 +35,9 @@ class PositionStore {
   static constexpr size_t MaxRaw = 4096, MaxLabel = 100, MaxScope = 128;
   static constexpr size_t MaxBytes = 16 * 1024;
   explicit PositionStore(PublishPaths paths) : paths_(paths) {}
+  // Validated current/backup size, bounded by MaxBytes; zero for absent or
+  // unreadable data. A hint only: load revalidates before borrowing the buffer.
+  size_t workspaceSize();
   PositionLoad load(ScopeView, const SourceIdentity&, PositionRecord&, char* scratch, size_t capacity);
   bool save(const PositionRecord&);
 

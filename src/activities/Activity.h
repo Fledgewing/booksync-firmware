@@ -95,6 +95,12 @@ class Activity {
   // Lists use spatial menu directions; text-selection/keyboard screens keep their own navigation rules.
   virtual bool usesMenuButtonOrientation() const { return !isBookReaderActivity(); }
   virtual bool isHomeActivity() const { return false; }
+  // A scalar-only progress observer may be pushed while its background worker
+  // owns networking/storage. Entry must not load fonts, files or start I/O.
+  virtual bool observesNetworkWork() const { return false; }
+  // Main loop under RenderLock while the network exclusively owns the display.
+  virtual void parkNetworkCaches() {}
+  virtual void restoreNetworkCaches() {}
   // Opt-in foreground surfaces; dialogs/keyboards and future activities defer.
   virtual bool allowsReminderOverlay() const { return isHomeActivity() || isBookReaderActivity(); }
   // The open book uses its vertical swipe actions across the entire page;

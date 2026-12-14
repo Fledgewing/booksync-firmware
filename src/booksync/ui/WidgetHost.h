@@ -59,7 +59,7 @@ class WidgetHost {
   uint8_t widgetRows(uint8_t widget, WidgetBox itemBox) const;
   uint8_t hitWidgetRow(uint8_t widget, WidgetBox itemBox, int x, int y) const;
   auto retryWidget(uint8_t widget) -> bool;
-  CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0);
+  CommandStatus dispatchWidget(uint8_t widget, uint8_t itemIndex = 0, bool fullRefresh = false);
   const ContinueValues& continueValues() const { return data_.resume; }
   const LibraryWidgetValues& libraryValues() const { return data_.librarySummary; }
   const ListsWidgetValues& listsValues(uint8_t widget) const {
@@ -72,21 +72,47 @@ class WidgetHost {
   Library& library_;
   HomePage page_{};
   LibraryWindow data_{};
+#if BOOKSYNC_WIDGET_NEXT_STOP
   NextStopWidget route_{};
+#endif
+#if BOOKSYNC_WIDGET_STATS
   StatsWidgetBatch stats_{};
+#endif
+#if BOOKSYNC_WIDGET_BATTERY
   BatteryWidgetValue battery_{};
+#endif
+#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
   PersonalWidgetBatch personal_{};
+#endif
+#if BOOKSYNC_WIDGET_WORD
   WordWidget word_{};
+#endif
+#if BOOKSYNC_WIDGET_BUDDY
   BuddyWidget buddy_{};
+#endif
+#if BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_ACHIEVEMENTS || BOOKSYNC_WIDGET_YEAR_AGO
   DeliveryTicket statsAccount_{};
+#endif
+#if BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_MOON || BOOKSYNC_WIDGET_GLYPH
   TimeWidgetBatch time_{};
+#endif
+#if BOOKSYNC_WIDGET_ACHIEVEMENTS
   AchievementWidget achievements_{};
   DeliveryTicket achievementAccount_{};
+#endif
+#if BOOKSYNC_WIDGET_DUST
   DustWidget dust_{};
+#endif
+#if BOOKSYNC_WIDGET_YEAR_AGO || BOOKSYNC_WIDGET_HIGHLIGHT
   DeliveryTicket personalScope_{};
+#endif
+#if BOOKSYNC_WIDGET_SYNC
   SyncWidget sync_{};
   bool syncPublished_ = false;
+#endif
+#if BOOKSYNC_WIDGET_QUICK_CONTROLS || BOOKSYNC_WIDGET_LIGHT
   DeviceWidgetBatch deviceCards_{};
+#endif
   WindowBatchRequest batch_{};
   uint8_t wanted_ = 0;
   bool pending_ = true, accepted_ = false;

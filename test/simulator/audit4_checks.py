@@ -1,4 +1,4 @@
-"""Round-four checks against measured mockup focus and counter placement."""
+"""Round-four checks: Download focus and the Series reading counter."""
 import json
 from PIL import Image
 
@@ -19,13 +19,16 @@ def check_download(image, data):
 
 
 def check_counter(image, boxes):
-    value = next(b for b in boxes if b['text'] == '1' and b['y'] == 160)
-    label = next(b for b in boxes if b['text'] == 'reading' and b['y'] == 181)
-    assert value['x'] == 188 and label['x'] == 206, ('reading counter position', value, label)
-    # The numeral's actual ink begins one pixel right of its text origin.
-    points = [(x, y) for y in range(160, 200) for x in range(180, 210)
-              if image.getpixel((x, y)) == 0]
-    assert points and min(x for x, _ in points) == 189, 'reading counter ink position'
+    # x4-redesign: the counter follows the one BookSync header, so it is
+    # checked relative to its own label rather than at mockup pixels.
+    value = next(b for b in boxes if b['text'] == '1' and b['layer'] == 0)
+    label = next(b for b in boxes if b['text'] == 'reading' and b['layer'] == 0)
+    gap = label['x'] - (value['x'] + value['width'])
+    assert 0 <= gap <= 24, ('reading counter label not beside its numeral', value, label)
+    assert value['y'] <= label['y'] < value['y'] + value['height'], ('reading counter label off its numeral line', value, label)
+    points = [(x, y) for y in range(value['y'], value['y'] + value['height'])
+              for x in range(value['x'], value['x'] + value['width'] + 4) if image.getpixel((x, y)) == 0]
+    assert points and min(x for x, _ in points) - value['x'] <= 2, 'reading counter ink missing at its origin'
 
 
 def check(directory, profile, area):

@@ -60,7 +60,7 @@ inline bool layoutTick() {
       char name[48];
       std::snprintf(name, sizeof(name), "about-landscape-page-%u", page + 1);
       settingsControlScenario::capture(directory, name);
-      const auto f = BookSyncPresentation::frame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
+      const auto f = BookSyncPresentation::settingsFrame(renderer, mappedInputManager.hasTouch(), gpio.deviceIsX3());
       for (uint8_t i = 0; i < 4; ++i) {
         int x = 0, y = 0;
         require(aboutControlCenter(i, x, y) && y < f.footer().y, "landscape controls above footer");

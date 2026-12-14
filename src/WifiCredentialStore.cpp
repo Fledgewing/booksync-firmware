@@ -58,7 +58,9 @@ bool WifiCredentialStore::fromJson(JsonVariantConst doc) {
     }
 
     obfuscation::DecodeStatus status = obfuscation::DecodeStatus::INVALID;
-    cred.password = obfuscation::deobfuscateFromBase64(obj["password_obf"] | "", MAX_PASSWORD_LENGTH, &status);
+    // 0.11 saved validated octet passwords (Orbify 0091); keep every byte.
+    cred.password =
+        obfuscation::deobfuscateWifiPasswordFromBase64(obj["password_obf"] | "", MAX_PASSWORD_LENGTH, &status);
     if (status == obfuscation::DecodeStatus::TOO_LONG) {
       LOG_ERR("WCS", "Skipping WiFi credential with oversized password");
       needsResave = true;

@@ -1,21 +1,19 @@
 #pragma once
 #include "Capabilities.h"
-#include "booksync/interface/Connections.h"
 #include "Commands.h"
 #include "Models.h"
-#include "booksync/interface/SavedChanges.h"
-#include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/AccountForm.h"
 #include "booksync/interface/AccountView.h"
 #include "booksync/interface/Achievements.h"
 #include "booksync/interface/BatteryWidget.h"
+#include "booksync/interface/BookDetail.h"
 #include "booksync/interface/BookRemoval.h"
 #include "booksync/interface/BookStatus.h"
-#include "booksync/interface/BookDetail.h"
 #include "booksync/interface/Buddy.h"
 #include "booksync/interface/CardControls.h"
 #include "booksync/interface/CatalogView.h"
 #include "booksync/interface/Clock.h"
+#include "booksync/interface/Connections.h"
 #include "booksync/interface/Covers.h"
 #include "booksync/interface/Device.h"
 #include "booksync/interface/DeviceWidgets.h"
@@ -28,8 +26,10 @@
 #include "booksync/interface/NextStop.h"
 #include "booksync/interface/PersonalWidgets.h"
 #include "booksync/interface/Queries.h"
+#include "booksync/interface/ReaderTools.h"
 #include "booksync/interface/Recovery.h"
 #include "booksync/interface/Reminders.h"
+#include "booksync/interface/SavedChanges.h"
 #include "booksync/interface/Series.h"
 #include "booksync/interface/SeriesFlow.h"
 #include "booksync/interface/SettingsControls.h"
@@ -84,6 +84,7 @@ class Library {
   virtual void connectionsPainted(uint64_t, uint64_t) {}
   virtual SavedChangesView savedChanges() const { return {}; }
   virtual CommandStatus savedChangesAction(SavedChangesRequest) { return CommandStatus::Unavailable; }
+  virtual CatalogPreparation catalogPreparation() const { return {}; }
   virtual Snapshot snapshot() const = 0;
   virtual UpdateView updateView() const { return {}; }
   virtual bool updateCommand(UpdateRequest) { return false; }
@@ -136,7 +137,18 @@ class Library {
   virtual CommandStatus cancelDownload(uint64_t) { return CommandStatus::Unavailable; }
   virtual bool requestQuery(const QueryRequest&) { return false; }
   virtual void retireQuery(uint64_t) {}
+  virtual void readBookList(WindowRequest, uint64_t requestId, CompactQueryResult& out) const {
+    out.clear();
+    out.requestId = requestId;
+    out.availability = Availability::Unsupported;
+  }
   virtual void readQuery(QueryResult& out) const {
+    out.clear();
+    out.availability = Availability::Unsupported;
+  }
+  // The same published query page, copied into a five-row text-only page. A
+  // settled selection larger than the page reads as Unavailable.
+  virtual void readCompactQuery(CompactQueryResult& out) const {
     out.clear();
     out.availability = Availability::Unsupported;
   }

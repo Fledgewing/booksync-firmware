@@ -139,7 +139,7 @@ inline bool tick() {
     std::fflush(nullptr);
     if (!fixture.page.textOnly)
       widgetActionReference(output, "specimen-role.pgm", "A little, every day.",
-                            BookSyncPresentation::Type::Button, 224, false);
+                            BookSyncPresentation::Type::Button, 224, false, false, BOOKSYNC_LABEL_FONT_ID);
     std::_Exit(0);
   }
   frame = 0;

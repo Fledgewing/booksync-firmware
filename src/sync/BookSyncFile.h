@@ -29,7 +29,7 @@ struct BookSyncFile {
   // Document id for the configured matching method: binary matching samples the current file. Empty on
   // failure. An unfinished EPUB is also recorded in sync_ids.bin, so the
   // progress pull can find it; XTC and finished books are not.
-  static std::string documentId(const std::string& bookPath);
+  static std::string documentId(const std::string& bookPath, bool persistSyncState = true);
   // Records that a catch-up run (`stamp`) has sent this book's stats or clippings.
   static void stamp(const std::string& bookPath, bool stats, uint32_t stamp);
   // True when this book already carries `stamp` for that catch-up.

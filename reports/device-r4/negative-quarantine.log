@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/catalog_jobs/refresh_integration_contract_test.py", line 28, in <module>
+    assert 'prepareLibraryRefreshBoot(rebootedFromPanic)' in main, 'Physical bypass must be applied before catalog consumers boot'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Physical bypass must be applied before catalog consumers boot

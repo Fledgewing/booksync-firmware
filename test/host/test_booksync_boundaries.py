@@ -95,9 +95,9 @@ class Boundaries(unittest.TestCase):
             self.assertTrue(boundary.ui_source_errors('src/booksync/interface/Probe.h', source))
 
     def test_query_value_references_do_not_admit_handles(self):
-        for source in ('void copy(QueryResult& out);', 'bool request(const QueryRequest&);'):
+        for source in ('void copy(QueryResult& out);', 'void copy(CompactQueryResult& out);', 'bool request(const QueryRequest&);'):
             self.assertFalse(boundary.ui_source_errors('src/booksync/interface/Probe.h', source))
-        for source in ('QueryResult* handle;', 'QueryResult& member;',
+        for source in ('QueryResult* handle;', 'CompactQueryResult* handle;', 'CompactQueryResult& member;', 'QueryResult& member;',
                        'const QueryRequest& member;', 'bool request(Secret&);',
                        'bool request(const QueryRequest*&);'):
             self.assertTrue(boundary.ui_source_errors('src/booksync/interface/Probe.h', source))
@@ -195,6 +195,20 @@ class Boundaries(unittest.TestCase):
             self.assertNotIn('int', names)
             self.assertNotIn('unsigned', names)
             self.assertIn('secretPort', names)
+
+    def test_qualified_calls_and_local_initializers_are_not_private_declarations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);private=root/'src/booksync/services';private.mkdir(parents=True)
+            (root/'src/booksync/interface').mkdir()
+            (private/'Probe.cpp').write_text("""
+              int secretPort(); class PrivateEngine { void privateMethod(int n=0); };
+              void run() { return Menu::item(1); }
+              void probe() { const std::string_view candidate(alias.data()); }
+              Owner::Owner(Value account): first_(0), account_(account) {}
+            """)
+            names=boundary.private_product_symbols(root)
+            for name in ('secretPort','PrivateEngine','privateMethod'):self.assertIn(name,names)
+            for name in ('item','candidate','account_','first_'):self.assertNotIn(name,names)
 
 
 if __name__ == '__main__':

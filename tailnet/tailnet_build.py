@@ -12,19 +12,22 @@ shim_dir = os.path.join(here, "shim")
 config_h = os.path.join(here, "ml_config.h")
 pioenv = env.subst("$PIOENV")
 packet_api = runpy.run_path(os.path.join(here, "packet_sources.py"))
+event_api = runpy.run_path(os.path.join(here, "public_events.py"))
+path_api = runpy.run_path(os.path.join(here, "path_sources.py"))
+recovery_api = runpy.run_path(os.path.join(here, "recovery_sources.py"))
 SIMULATOR = "simulator" in pioenv
 # The build matrix declares this capability; MCU family alone is not proof of PSRAM.
 has_psram = not SIMULATOR and "-DFREEINK_FB_PSRAM=1" in env.get("BUILD_FLAGS", [])
 SWITCHES = {'CONFIG_ML_LITE': (1, None, None),
- 'ML_LITE_TASKS': (1, 0, 0),
+ 'ML_LITE_TASKS': (1, 1, 0),
  'ML_LITE_CONTEXT': (1, 0, 0),
  'ML_LITE_NO_DIRECT': (2, 0, 0),
  'ML_LITE_SMALL_FILTER': (1, 0, 0),
  'ML_LITE_DERP_WOLFSSL': (1, 0, 0),
  'ML_LITE_CONTROL_PLAIN': (1, 0, 0),
- 'ML_LITE_CONTROL_ONESHOT': (1, 0, 0),
+ 'ML_LITE_CONTROL_ONESHOT': (1, 1, 0),
  'ML_LITE_STREAM_MAP': (1, 0, 0),
- 'ML_LITE_CACHED_START': (1, 0, 0),
+ 'ML_LITE_CACHED_START': (1, 1, 0),
  'ML_LITE_DERP_AFTER_CONTROL': (1, 0, 0),
  'ML_LITE_REG_ONEBUF': (1, 1, 1),
  'ML_LITE_DERP_FRAME_CAP': (4096, 4096, 4096),
@@ -51,14 +54,14 @@ SWITCHES = {'CONFIG_ML_LITE': (1, None, None),
  'TAILNET_LAZY_WORKER': (1, 1, 1),
  'TAILNET_WORKER_STACK': (4096, 6144, 6144),
  'TAILNET_LOW_MEMORY_HOLD_MS': (5000, 0, 0),
- 'TAILNET_WIFI_STATIC_RX': (2, 0, 0),
- 'TAILNET_WIFI_DYNAMIC_RX': (4, 0, 0),
- 'TAILNET_WIFI_DYNAMIC_TX': (4, 0, 0),
- 'TAILNET_WIFI_RX_MGMT': (3, 0, 0),
- 'TAILNET_WIFI_PARKED_STATIC_RX': (3, 0, 0),
- 'TAILNET_WIFI_PARKED_DYNAMIC_RX': (8, 0, 0),
- 'TAILNET_WIFI_PARKED_DYNAMIC_TX': (8, 0, 0),
- 'TAILNET_WIFI_PARKED_RX_MGMT': (5, 0, 0),
+ 'TAILNET_WIFI_STATIC_RX': (2, 2, 0),
+ 'TAILNET_WIFI_DYNAMIC_RX': (4, 4, 0),
+ 'TAILNET_WIFI_DYNAMIC_TX': (2, 2, 0),
+ 'TAILNET_WIFI_RX_MGMT': (3, 3, 0),
+ 'TAILNET_WIFI_PARKED_STATIC_RX': (2, 0, 0),
+ 'TAILNET_WIFI_PARKED_DYNAMIC_RX': (4, 0, 0),
+ 'TAILNET_WIFI_PARKED_DYNAMIC_TX': (2, 0, 0),
+ 'TAILNET_WIFI_PARKED_RX_MGMT': (3, 0, 0),
  'TAILNET_WIFI_NO_NVS': (1, 1, 1),
  'TAILNET_WIFI_ALLOC_COUNT': (0, 0, 0)}
 column = 2 if has_psram and "x4-classic" in pioenv else 1 if has_psram else 0
@@ -127,9 +130,10 @@ def _process_project_deps_with_tailnet(env):
     import sys
     sys.path.insert(0, here)
     from retained_keys import strict_identity_source
+    from route_sources import no_routes_source
     source_path = os.path.join(ml_dir, "src", "microlink.c")
     with open(source_path, encoding="utf-8") as input_file:
-        strict = strict_identity_source(input_file.read())
+        strict = no_routes_source(strict_identity_source(input_file.read()))
     strict_path = os.path.join(build_dir, "microlink-retained.c")
     os.makedirs(build_dir, exist_ok=True)
     with open(strict_path, "w", encoding="utf-8") as output:
@@ -139,12 +143,26 @@ def _process_project_deps_with_tailnet(env):
         source = strict_path if name == "microlink.c" else os.path.join(ml_dir, "src", name)
         if has_psram and name in packet_api["SOURCES"]:
             source = str(packet_api["prepare"](Path(source), Path(build_dir) / "packet-src" / name))
+        if name == "ml_wg_mgr.c":
+            source = str(path_api["prepare"](Path(source), Path(build_dir) / "path-src" / name))
+        if name in event_api["EVENTS"]:
+            source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
         objs.append(ml_env.Object(os.path.join(build_dir, "ml", name.replace(".c", ".o")),
                                   source))
+    # Generated WireGuard copies no longer have their original source directory
+    # as the quote-include root. Prefer its crypto.h over ESP-IDF Bluetooth's
+    # unrelated header with the same basename.
+    wg_env = ml_env.Clone()
+    wg_env.Prepend(CPPPATH=[wg_dir])
     for name in WG_SRCS:
-        objs.append(ml_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
-                                  os.path.join(wg_dir, name)))
-    hot_env = ml_env.Clone()
+        source = os.path.join(wg_dir, name)
+        if name == "wireguardif.c":
+            source = str(recovery_api["prepare"](Path(source), Path(build_dir) / "recovery-src" / name))
+        if name in event_api["EVENTS"]:
+            source = str(event_api["prepare"](Path(source), Path(build_dir) / "event-src" / name))
+        objs.append(wg_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
+                                  source))
+    hot_env = wg_env.Clone()
     hot_env.Append(CCFLAGS=["-O2"])  # WireGuard + DISCO crypto, as MicroLink's CMake does
     for name in WG_CRYPTO:
         objs.append(hot_env.Object(os.path.join(build_dir, "wg", name.replace(".c", ".o")),
@@ -181,6 +199,8 @@ def _process_project_deps_with_tailnet(env):
                           "-Wl,--wrap=esp_mbedtls_mem_calloc",
                           # TailnetWifiMem.c: the WiFi init switches
                           "-Wl,--wrap=esp_wifi_init",
+                          # TailnetWifiRx.c: TCP queues must not retain scarce driver RX buffers.
+                          "-Wl,--wrap=esp_pbuf_allocate",
                           # TailnetStacks.c: MicroLink stops before WiFi goes off
                           "-Wl,--wrap=esp_wifi_stop",
                           # TailnetLwipLock.c: Arduino's hostByName clears the DNS cache

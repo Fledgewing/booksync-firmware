@@ -1,13 +1,29 @@
-"""Linux-only host compatibility for the pinned native simulator dependencies."""
+"""Host compatibility for the pinned native simulator dependencies."""
 from pathlib import Path
 import sys
 
 Import("env")  # noqa: F821 (PlatformIO/SCons)
 
+simulator = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env.subst("$PIOENV") / "simulator/src"
+def software_renderer_fallback(source):
+    original = "  sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);"
+    patched = original + "\n  if (!sdl_renderer) sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);"
+    if patched in source:
+        return source
+    if source.count(original) != 1:
+        raise ValueError("reviewed simulator renderer initialization changed")
+    return source.replace(original, patched)
+
+
+display = simulator / "HalDisplay.cpp"
+source = display.read_text()
+patched = software_renderer_fallback(source)
+if patched != source:
+    display.write_text(patched)
+
 if sys.platform != "linux":
     Return()  # noqa: F821 (SCons)
 
-simulator = Path(env.subst("$PROJECT_LIBDEPS_DIR")) / env.subst("$PIOENV") / "simulator/src"
 # The pinned GIF decoder uses Arduino timing on Linux without including Arduino.h.
 # Supply only that translation unit with the simulator's timing declarations.
 def animated_gif_with_arduino(node_env, node):

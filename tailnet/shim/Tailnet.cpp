@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 
 #include "RelayRegionCache.h"
@@ -34,6 +35,7 @@ void tailnet_ml_relay_codes(const microlink_t* ml, uint32_t vpn_ip, char* home, 
 void tailnet_ml_set_forced_region(microlink_t* ml, uint16_t region);
 void tailnet_ml_request_handshake(microlink_t* ml, uint32_t vpn_ip);
 bool tailnet_ml_tunnel_up(microlink_t* ml, uint32_t vpn_ip);
+uint32_t tailnet_ml_peer_quiet_ms(const microlink_t* ml, uint32_t vpn_ip, bool reprove);
 void tailnet_ml_path(const microlink_t* ml, uint32_t vpn_ip, char* out, size_t len);
 uint16_t tailnet_ml_home_region(const microlink_t* ml);
 uint16_t tailnet_ml_peer_region(const microlink_t* ml, uint32_t vpn_ip);
@@ -70,6 +72,7 @@ bool s_running = false;       // worker task only
 // microlink_stop() has returned. Read by tailnet_stop_before_wifi_off() on other tasks.
 std::atomic<bool> s_ml_live{false};
 std::atomic<uint32_t> s_session_started{0};
+std::atomic<bool> s_tunnel_ready{false};
 std::atomic<unsigned> s_connecting{0};
 struct ConnectionWait {
   ConnectionWait() { s_connecting.fetch_add(1); }
@@ -164,6 +167,7 @@ bool loadEnabled();
 bool workerWanted(Request r) {
   if (!tailnet_service_permitted()) return false;
   if (r == REQ_LOGOUT) return true;
+  if (!tailnet_service_tunnel_wanted()) return false;
 #if CONFIG_ML_LITE
   return s_link_up.load() && s_permit.load() && loadEnabled();
 #else
@@ -225,6 +229,13 @@ tailnet_status_t mapState(microlink_state_t st) {
 void refreshFromHandle() {
   if (!s_ml || !s_running) return;
   const microlink_state_t st = microlink_get_state(s_ml);
+  static int reportedState = -1;
+  if (reportedState != int(st)) {
+    reportedState = int(st);
+    TLOGI("Session state=%u internal=%u largest=%u", unsigned(st),
+          unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+          unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+  }
   if (st == ML_STATE_NEEDS_LOGIN) {
     char url[MICROLINK_AUTH_URL_MAX] = {};
     if (microlink_get_auth_url(s_ml, url, sizeof(url)) == ESP_OK && url[0]) {
@@ -424,6 +435,15 @@ void matchServerRegion() {
 #endif
   const uint16_t theirs = tailnet_ml_peer_region(s_ml, serverIp());
   const uint16_t ours = tailnet_ml_home_region(s_ml);
+  // Device logs need to show whether both ends share a relay: with no second
+  // relay connection, packets for a server on another region are never
+  // delivered. Words only; once per state (no peer identifiers).
+  static int reported = -1;
+  const int seen = !theirs ? 0 : theirs == ours ? 1 : 2;
+  if (seen != reported) {
+    reported = seen;
+    TLOGI("Server relay region: %s", seen == 0 ? "unknown" : seen == 1 ? "same as ours" : "different from ours");
+  }
   if (!theirs || !ours || theirs == ours) return;
   s_relay_matched = true;
   TLOGW("Relay region %u -> %u to match the server; restarting MicroLink", ours, theirs);
@@ -536,7 +556,7 @@ bool startKeptOrCatalog(int catalog) {
 #endif
 
 void startMl() {
-  if (s_running || !tailnet_service_permitted()) return;
+  if (s_running || !tailnet_service_tunnel_wanted()) return;
 #if CONFIG_ML_LITE
   const int catalog = s_catalog_mode.exchange(TAILNET_CATALOG_NONE);
   if (catalog != TAILNET_CATALOG_NONE || s_unparked.load()) {
@@ -559,6 +579,7 @@ void startMl() {
   prepareMl(true);
 #endif
   setStatus(TAILNET_STARTING);
+  s_tunnel_ready.store(false);
   s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   const esp_err_t err = microlink_start(s_ml);
   if (err != ESP_OK) {
@@ -574,9 +595,9 @@ void startMl() {
 void reconcile() {
 #if CONFIG_ML_LITE
   const bool want =
-      tailnet_service_permitted() && s_wifi_up && loadEnabled() && s_permit.load() && !s_low_memory.load();
+      tailnet_service_tunnel_wanted() && s_wifi_up && loadEnabled() && s_permit.load() && !s_low_memory.load();
 #else
-  const bool want = tailnet_service_permitted() && s_wifi_up && loadEnabled();
+  const bool want = tailnet_service_tunnel_wanted() && s_wifi_up && loadEnabled();
 #endif
   if (want && !s_running) startMl();
   if (!want && s_running) stopMl();
@@ -585,17 +606,19 @@ void reconcile() {
   // own control fallback. Once the framebuffer is back (tailnet_probe_permit_unparked
   // posts a recheck), a late cached-relay failure must not start a control session.
   if (s_ml && s_unparked.load()) microlink_cached_start_peer(s_ml, serverIp(), false);
-  if (!s_wifi_up || !tailnet_service_permitted()) {
-    // Free the context too (microlink_init again on the next start), so the
-    // display can get its framebuffer back in one block.
+#endif
+  if (!s_wifi_up || !tailnet_service_tunnel_wanted()) {
+    // Lazy workers on every profile exit only after their stopped context is
+    // retired. Retaining the S3 context keeps stop_and_wait waiting forever.
     if (s_ml && !s_running) {
       microlink_destroy(s_ml);
       s_ml = nullptr;
     }
+#if CONFIG_ML_LITE
     s_low_memory = false;
     if (tailnet_display_unpark) tailnet_display_unpark();
-  }
 #endif
+  }
 }
 
 void workerTask(void*) {
@@ -725,11 +748,11 @@ void workerTask(void*) {
 }
 
 void onWifiEvent(arduino_event_id_t event) {
-#if TAILNET_LAZY_WORKER
-  s_link_up.store(event == ARDUINO_EVENT_WIFI_STA_GOT_IP);
-#endif
   switch (event) {
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+#if TAILNET_LAZY_WORKER
+      s_link_up.store(true);
+#endif
       // lwIP's DNS cache outlives a change of network: a name answered by
       // the home network's split DNS (a LAN address) would be reused on
       // another network until its TTL ran out. Start each network clean.
@@ -739,6 +762,9 @@ void onWifiEvent(arduino_event_id_t event) {
     case ARDUINO_EVENT_WIFI_STA_LOST_IP:
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
     case ARDUINO_EVENT_WIFI_STA_STOP:
+#if TAILNET_LAZY_WORKER
+      s_link_up.store(false);
+#endif
       post(REQ_WIFI_DOWN);
       break;
     default:
@@ -928,26 +954,43 @@ static void rememberServer(uint32_t ip) {
   if (s_server_ip.exchange(ip) != ip) nvsSetU32(NVS_KEY_SERVER_IP, ip);
 }
 
+// A session that is up by our clock can already be gone at the peer: its
+// Reject-After-Time runs on its own clock (180 s), and it drops data on a
+// keypair it discarded without a word. A SYN sent then is lost until the
+// unanswered-data timer (KEEPALIVE_TIMEOUT + REKEY_TIMEOUT = 15 s) starts a
+// new handshake, by which time the TCP connect has timed out. So a new
+// connection trusts a session only if the peer proved it within WireGuard's
+// KEEPALIVE_TIMEOUT (it sent data, a keepalive or a handshake); otherwise it
+// asks for a new handshake first and goes once the peer has answered.
+constexpr uint32_t PeerProofMs = 10000;
+static bool tunnelLive(uint32_t ip) {
+  return tailnet_ml_tunnel_up(s_ml, ip) && tailnet_ml_peer_quiet_ms(s_ml, ip, false) <= PeerProofMs;
+}
+
 // Bring up the WireGuard session to a peer before the caller's TCP SYN goes
 // out (see tailnet_ml_request_handshake). Re-asks every 2.5 s: a request made
 // before the relay connection is up is dropped. A peer that never answers is
 // left to the caller's own timeout.
 static bool bringUpTunnel(uint32_t ip, uint32_t timeout_ms) {
   if (!s_ml || !tailnet_service_wait_permitted()) return false;
-  if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
+  if (tunnelLive(ip)) return true;
   const uint32_t start = pdTICKS_TO_MS(xTaskGetTickCount());
   uint32_t nextHandshake = 0;
   while (s_ml && tailnet_service_wait_permitted() && sessionLeft() &&
          tailnet::remaining(start, pdTICKS_TO_MS(xTaskGetTickCount()), timeout_ms)) {
-    if (tailnet_ml_tunnel_up(s_ml, ip)) return true;
+    if (tunnelLive(ip)) return true;
     const uint32_t elapsed = pdTICKS_TO_MS(xTaskGetTickCount()) - start;
     if (elapsed >= nextHandshake) {
-      tailnet_ml_request_handshake(s_ml, ip);
+      // wg_mgr ignores a handshake request for a peer whose session is up.
+      if (tailnet_ml_tunnel_up(s_ml, ip))
+        tailnet_ml_peer_quiet_ms(s_ml, ip, true);
+      else
+        tailnet_ml_request_handshake(s_ml, ip);
       nextHandshake = elapsed + 2500;
     }
     vTaskDelay(pdMS_TO_TICKS(50));
   }
-  return s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip);
+  return s_ml && tailnet_service_wait_permitted() && tunnelLive(ip);
 }
 
 // One-shot control: ask the worker for a fresh map (a new control session)
@@ -981,25 +1024,42 @@ static bool refreshControl(uint32_t timeout_ms, const char* why) {
 // Bring up the tunnel; with one-shot control, a peer that does not answer
 // may have moved (new key, relay or endpoints) since the map was fetched:
 // fetch a fresh one once per WiFi session and try again.
+static bool tunnelReady(bool ready) {
+  if (ready) {
+    s_tunnel_ready.store(true);
+    TLOGI("WireGuard session ready");
+  }
+  return ready;
+}
 static bool bringUpTunnelOrRefresh(uint32_t ip, uint32_t timeout_ms) {
-  if (s_ml && tailnet_service_wait_permitted() && tailnet_ml_tunnel_up(s_ml, ip)) return true;
+  if (s_ml && tailnet_service_wait_permitted() && tunnelLive(ip)) return tunnelReady(true);
   if (!timeout_ms) return false;
-  if (bringUpTunnel(ip, timeout_ms)) return true;
+  // A cached peer can have rotated keys or relay endpoints. Reserve time for
+  // a fresh one-shot map instead of consuming the entire window on stale data.
+  const bool cached = s_ml && microlink_control_oneshot() && microlink_control_cached(s_ml);
+  const uint32_t firstAttempt = cached ? std::min(timeout_ms, uint32_t(10000)) : timeout_ms;
+  if (bringUpTunnel(ip, firstAttempt)) return tunnelReady(true);
   if (!sessionLeft() || !tailnet_service_wait_permitted() || !microlink_control_oneshot() ||
       s_tunnel_refreshed.exchange(ip) == ip)
     return false;
-  return refreshControl(sessionLeft(), "no WireGuard handshake") && sessionLeft() && bringUpTunnel(ip, sessionLeft());
+  return tunnelReady(refreshControl(sessionLeft(), "no WireGuard handshake") && sessionLeft() &&
+                     bringUpTunnel(ip, sessionLeft()));
 }
 
 extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
   ConnectionWait waiting;
+  // DNS/control/first handshake share the original startup window. Once a
+  // tunnel worked, each later TCP connection may need bounded re-establishment
+  // after relay reconnect or key expiry; startup age is not a job lifetime.
+  if (s_tunnel_ready.load()) s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   s_last_target.store(ip);
   tailnet_start_on_demand("server connection");
   if (!timeout_ms || !tailnet_service_wait_permitted()) return false;
   // Connected may predate the first request. The session window still begins
   // at MicroLink start; DNS, control and TCP do not each get a new 30 seconds.
   if (!tailnet_wait_connected_for("server connection", timeout_ms)) return false;
-  while (s_ml && microlink_control_busy(s_ml) && sessionLeft() && tailnet_service_wait_permitted())
+  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && sessionLeft() &&
+         tailnet_service_wait_permitted())
     vTaskDelay(pdMS_TO_TICKS(50));
   for (unsigned i = 0; i < 30 && !peerKnown(ip) && sessionLeft() && tailnet_service_wait_permitted(); ++i)
     vTaskDelay(pdMS_TO_TICKS(100));
@@ -1265,7 +1325,8 @@ extern "C" bool tailnet_wait_ready(uint32_t timeout_ms) {
   }
   // The one-shot control session closes once its map is in: its task stack
   // and Noise/H2 buffers come back then, and the request's heap check needs them.
-  while (s_ml && microlink_control_busy(s_ml) && left() > 0) vTaskDelay(pdMS_TO_TICKS(50));
+  while (s_ml && microlink_control_oneshot() && microlink_control_busy(s_ml) && left() > 0)
+    vTaskDelay(pdMS_TO_TICKS(50));
   if (s_ml && microlink_control_busy(s_ml)) TLOGW("Control session still running");
   const uint32_t ip = serverIp();
   bool up = false;

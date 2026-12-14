@@ -45,7 +45,9 @@ inline void runBatterySourceScenario() {
   auto result = recovered.startRecovery();
   unsigned steps = 0;
   while (result == storage::JournalResult::Incomplete && ++steps < 8) result = recovered.recoverStep();
-  require(result == storage::JournalResult::Ok && steps == 4 && recovered.count() == 5);
+  // Five rows fill only slot 0 of the three: recovery probes the one slot in
+  // use, then finishes (it used to probe every slot up to the cap).
+  require(result == storage::JournalResult::Ok && steps == 2 && recovered.count() == 5);
   static Analyzer analysis({}, base + 86400, nullptr, nullptr, nullptr);
   for (unsigned i = 0; i < recovered.count(); ++i) {
     Record r;

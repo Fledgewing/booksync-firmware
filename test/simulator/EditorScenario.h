@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
-#include "RecoveryFixtureSetup.h"
 #include <Logging.h>
 
 #include <cstdio>
@@ -8,7 +7,9 @@
 #include <cstring>
 #include <filesystem>
 
+#include "RecoveryFixtureSetup.h"
 #include "activities/Activity.h"
+#include "booksync/interface/DeviceMetrics.h"
 #include "booksync/services/LayoutGeometry.h"
 #include "booksync/storage/LayoutStore.h"
 #include "booksync/system/Bootstrap.h"
@@ -103,11 +104,10 @@ inline void enterSettingsEditor(unsigned frame, bool textOnly) {
   if (!activityManager.isCurrentActivityNamed("Home menu")) std::_Exit(50);
 #if CROSSINK_APP_CAP_TOUCH
   if (mappedInputManager.hasTouch()) {
-    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const auto header = UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
-    const int y = header.y + header.height + renderer.getLineHeight(UI_10_FONT_ID) + 48;
-    mappedInputManager.simulatorInjectTouchDown(safe.x + 50, y);
-    mappedInputManager.simulatorInjectTouchRelease(safe.x + 50, y);
+    int x = 0, y = 0;
+    if (!booksync::homeSettingsRowCenter(0, x, y)) std::_Exit(50);
+    mappedInputManager.simulatorInjectTouchDown(x, y);
+    mappedInputManager.simulatorInjectTouchRelease(x, y);
   } else
 #endif
     mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
@@ -552,7 +552,9 @@ inline bool tick() {
   }
   if (f == 50 || f == 72 || f == 120) {
     const unsigned revision = f == 50 ? 2 : f == 72 ? 3 : 4;
-    const unsigned count = f == 50 ? 4 : f == 120 && !fixture.page.textOnly ? 6 : 3;
+    // Reset restores the default Home: five cards on X4 (continue, streak,
+    // week, sync, also reading; docs/booksync/x4-redesign.md), three on X3.
+    const unsigned count = f == 50 ? 4 : f == 120 && !fixture.page.textOnly ? 5 : 3;
     if (fixture.page.revision != revision || fixture.page.count != count ||
         fixture.reply.status != LayoutEditStatus::Saved) {
       LOG_ERR("BSE", "Editor scenario frame %u revision=%u count=%u status=%u", f, fixture.page.revision,

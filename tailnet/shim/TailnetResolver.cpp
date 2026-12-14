@@ -31,6 +31,7 @@
 #include <atomic>
 
 #include "Tailnet.h"
+#include "TailnetNetPhase.h"
 
 namespace {
 constexpr uint32_t WAIT_MS = 30000;
@@ -89,6 +90,9 @@ std::atomic<TaskHandle_t> s_counted_task{nullptr};
 std::atomic<uint32_t> s_counted_connects{0};
 }  // namespace
 
+static std::atomic<uint32_t> s_unreachable{0};
+extern "C" uint32_t tailnet_unreachable_count(void) { return s_unreachable.load(); }
+
 extern "C" uint32_t tailnet_connect_count(void) {
   TaskHandle_t expected = nullptr;
   s_counted_task.compare_exchange_strong(expected, xTaskGetCurrentTaskHandle());
@@ -118,6 +122,13 @@ extern "C" int __wrap_lwip_connect(int s, const struct sockaddr* name, socklen_t
       // Tailscale is not up in this boot (the packets would go out over WiFi
       // to nowhere): the caller would wait out its whole timeout. Fail now.
       errno = EHOSTUNREACH;
+      // A cancel also ends the wait; only a job still holding the network
+      // saw a server that did not answer. No address in the line (private).
+      if (tailnet_service_wait_permitted()) {
+        s_unreachable.fetch_add(1);
+        tailnet_log_emit("E (%lu) tailnet: server not reachable over Tailscale (no WireGuard session)\n",
+                         (unsigned long)esp_log_timestamp());
+      }
       return -1;
     }
   }

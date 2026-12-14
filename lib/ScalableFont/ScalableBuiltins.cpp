@@ -1,7 +1,9 @@
 #include "ScalableBuiltins.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <GfxRenderer.h>
+#include <InflateReader.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <optional>
 
@@ -11,14 +13,21 @@
 #include "ScalableAssets.generated.h"
 namespace {
 std::optional<HalScalableFont> faces[8];
+// One immutable expanded face, retained as long as FreeType's memory view.
+// 118,185 bytes cannot live on the task stack; physical S3 uses PSRAM only.
+HeapByteBuffer bitterRegularData;
 bool ready[2] = {};
 const uint8_t* const assets[] = {lexenddeca_regularOutline,    lexenddeca_boldOutline,  lexenddeca_italicOutline,
                                  lexenddeca_bolditalicOutline, bitter_regularOutline,   bitter_boldOutline,
                                  bitter_italicOutline,         bitter_bolditalicOutline};
-constexpr size_t lengths[] = {sizeof(lexenddeca_regularOutline), sizeof(lexenddeca_boldOutline),
-                              sizeof(lexenddeca_italicOutline),  sizeof(lexenddeca_bolditalicOutline),
-                              sizeof(bitter_regularOutline),     sizeof(bitter_boldOutline),
-                              sizeof(bitter_italicOutline),      sizeof(bitter_bolditalicOutline)};
+constexpr size_t lengths[] = {sizeof(lexenddeca_regularOutline),
+                              sizeof(lexenddeca_boldOutline),
+                              sizeof(lexenddeca_italicOutline),
+                              sizeof(lexenddeca_bolditalicOutline),
+                              BitterRegularBytes,
+                              sizeof(bitter_boldOutline),
+                              sizeof(bitter_italicOutline),
+                              sizeof(bitter_bolditalicOutline)};
 constexpr int ids[2][4] = {{LEXENDDECA_10_FONT_ID, LEXENDDECA_12_FONT_ID, LEXENDDECA_14_FONT_ID, LEXENDDECA_16_FONT_ID},
                            {BITTER_10_FONT_ID, BITTER_12_FONT_ID, BITTER_14_FONT_ID, BITTER_16_FONT_ID}};
 }  // namespace
@@ -42,8 +51,34 @@ void ensureScalableBuiltinFamily(GfxRenderer& renderer, unsigned family) {
   bool ok = true;
   for (unsigned style = 0; style < 4; ++style) {
     unsigned i = family * 4 + style;
+    const uint8_t* data = assets[i];
+    if (i == 4) {
+      if (!bitterRegularData) {
+#if FREEINK_FB_PSRAM && !defined(SIMULATOR)
+        bitterRegularData = makePsramByteBufferNoThrow(BitterRegularBytes + 1);
+#else
+        bitterRegularData = makeHeapByteBufferNoThrow(BitterRegularBytes + 1);
+#endif
+        // Reuse the existing small deflate engine; its ~1 KiB state is cold,
+        // transient heap storage rather than another large task-stack frame.
+        auto decoder = makeUniqueNoThrow<InflateReader>();
+        if (bitterRegularData && decoder) {
+          decoder->init();
+          decoder->setSource(bitter_regularOutline, sizeof(bitter_regularOutline));
+          if (!decoder->readExact(bitterRegularData.get(), BitterRegularBytes)) bitterRegularData.reset();
+        } else {
+          bitterRegularData.reset();
+        }
+      }
+      if (!bitterRegularData) {
+        LOG_ERR("TTF", "Built-in outline expansion unavailable (%u bytes)", unsigned(BitterRegularBytes));
+        ok = false;
+        break;
+      }
+      data = bitterRegularData.get();
+    }
     faces[i].emplace();
-    if (!faces[i]->openMemory(assets[i], lengths[i])) {
+    if (!faces[i]->openMemory(data, lengths[i])) {
       ok = false;
       break;
     }

@@ -31,6 +31,8 @@ void AccountSignIn::scene(AccountScene value) {
     return;
   }
   view_.scene = value;
+  view_.failure = SignInReason::BadReply;
+  view_.httpStatus = 0;
   ++view_.revision;
 }
 void AccountSignIn::retire() {
@@ -203,6 +205,10 @@ bool AccountSignIn::settle(const AccountView& account, uint32_t now) {
       scene(AccountScene::Failed);
       adapter_.discard();
       break;
+  }
+  if (view_.scene == AccountScene::Failed) {
+    view_.failure = reply_.failure;
+    view_.httpStatus = reply_.httpStatus;
   }
   reply_ = {};
   return adopted;

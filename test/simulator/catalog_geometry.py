@@ -73,8 +73,10 @@ def back_link_violations(data, width, height, pixels):
     if not contains((0, 0, width, height), box):
         return [f'Back link leaves screen: {box}']
     x, y, w, h = box
-    if any(pixels[b*width+a] == 0 for b in (y, y+h-1) for a in range(x, x+w)):
-        return ['plain Back link has an outlined top/bottom edge']
+    # Back is the same outlined capsule as every native header: its traced
+    # rect must be the drawn outline, so a tap lands where the capsule is.
+    if any(pixels[b*width+x+w//2] != 0 for b in (y, y+h-1)):
+        return ['Back capsule outline does not match its traced rect']
     return []
 
 
@@ -127,7 +129,7 @@ def check(directory):
         boxes += len(data['texts'])
         errors += [path.stem + ': ' + value for value in violations(data)]
         if 'back_link' not in data:
-            errors.append(path.stem + ': missing plain Back link evidence')
+            errors.append(path.stem + ': missing Back capsule evidence')
         if 'controls' not in data:
             errors.append(path.stem + ': missing rounded-control evidence')
         pgm = path.with_name(path.name.replace('.geometry.json', '.pgm')).read_bytes().split(b'\n', 3)
@@ -191,13 +193,14 @@ class GuardTests(unittest.TestCase):
         pixels[1*8+4] = 255
         self.assertTrue(control_violations(data, 8, 8, pixels))
 
-    def test_plain_back_link_rejects_capsule_outline(self):
+    def test_back_capsule_outline_matches_traced_rect(self):
         data = dict(texts=[self.value((2, 3, 3, 2))], back_link=(1, 1, 6, 6))
         pixels = bytearray([255] * 64)
-        pixels[3*8+3] = 0  # Text ink inside the link is allowed.
-        self.assertFalse(back_link_violations(data, 8, 8, pixels))
-        pixels[1*8+4] = 0  # A rounded capsule's top midpoint must fail.
+        pixels[3*8+3] = 0  # Text alone, no outline: the rect is not the capsule.
         self.assertTrue(back_link_violations(data, 8, 8, pixels))
+        pixels[1*8+4] = 0  # Top and bottom midpoints of the capsule outline.
+        pixels[6*8+4] = 0
+        self.assertFalse(back_link_violations(data, 8, 8, pixels))
 
     def test_square_action_rejects_rounded_or_missing_corners(self):
         data = dict(texts=[self.value((0, 0, 1, 1))], controls=[dict(bounds=(1, 1, 6, 6), layer=0, rounded=False)])

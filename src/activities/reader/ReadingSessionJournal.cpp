@@ -101,7 +101,7 @@ bool Session::accept(const char* bookPath, const ReadingStatsDateTime& end, cons
     pending = {};  // An isolated fragment below the provider's ten-second minimum.
   }
   if (!pending.seconds) {
-    const std::string document = BookSyncFile::documentId(bookPath);
+    const std::string document = BookSyncFile::documentId(bookPath, /*persistSyncState=*/false);
     if (!hexId(document.c_str())) {
       LOG_ERR("SessionStats", "Cannot identify session book");
       return false;

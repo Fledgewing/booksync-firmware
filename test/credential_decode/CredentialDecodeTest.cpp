@@ -80,5 +80,18 @@ int main() {
   }
   check(load(obfuscateToBase64("dummy-pass"), status, 3).empty() && status == DecodeStatus::TOO_LONG,
         "bounded decoding");
+  // 0.11.4 saved validated octet Wi-Fi passwords (Orbify 0091). The Wi-Fi
+  // decoder keeps every byte; every other credential decoder still rejects them.
+  const std::string octets("dummy-\x01\xff-wifi", 16);
+  const auto savedWifi = obfuscateToBase64(octets);
+  check(
+      deobfuscateWifiPasswordFromBase64(savedWifi.c_str(), 64, &status) == octets && status == DecodeStatus::VALIDATED,
+      "validated octet Wi-Fi password kept");
+  check(load(savedWifi, status).empty() && status == DecodeStatus::INVALID, "octets still rejected for logins");
+  check(deobfuscateWifiPasswordFromBase64(savedWifi.c_str(), 8, &status).empty() && status == DecodeStatus::TOO_LONG,
+        "bounded Wi-Fi decoding");
+  check(deobfuscateWifiPasswordFromBase64(wrapped.c_str(), 64, &status) == garbage, "binary Wi-Fi octets kept");
+  check(deobfuscateWifiPasswordFromBase64("not-base64!", 64, &status).empty() && status == DecodeStatus::INVALID,
+        "unreadable Wi-Fi value rejected");
   std::cout << "Credential decode regression checks passed (values redacted)\n";
 }

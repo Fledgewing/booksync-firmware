@@ -35,7 +35,7 @@ class PageJournal {
   const char* directory_;
   uint32_t limit_, count_ = 0;
   bool ready_ = false, capped_ = false, uncertain_ = false;
-  uint32_t recoverySegment_ = 0;
+  uint32_t recoverySegment_ = 0, recoverySlots_ = 0;
   bool readRecovering_ = false, recoveryTail_ = false, unsupportedReadVersion_ = false;
   char current_[128]{}, staging_[132]{}, backup_[132]{};
   bool paths(uint32_t segment);

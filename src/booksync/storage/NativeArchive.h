@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <array>
+
 #include "LifecycleJournal.h"
 namespace booksync::storage {
 // Immutable native producer generations plus a bounded streaming manifest.
@@ -33,6 +34,7 @@ static_assert(sizeof(NativeArchive) <= 512);
 class NativeRecords final {
  public:
   bool start();
+  bool mayHaveRecords() const { return generation_ < archive_.count() || journal_.pending(); }
   JournalResult next(JournalEntry&, char* scratch, size_t capacity);
 
  private:

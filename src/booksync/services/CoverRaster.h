@@ -49,6 +49,9 @@ inline uint8_t pixel(const CoverBitmap& bitmap, unsigned x, unsigned y) {
 }
 // Filter cached pixels before final-size quantization; no temporary image.
 inline uint8_t gray(const CoverBitmap& bitmap, unsigned x, unsigned y, Size target) {
+  // Tile-size caches (the common case) map 1:1; the area filter below would
+  // return the same source pixel after four divisions per destination pixel.
+  if (bitmap.width == target.width && bitmap.height == target.height) return pixel(bitmap, x, y);
   const uint32_t x0 = x * bitmap.width, x1 = (x + 1) * bitmap.width;
   const uint32_t y0 = y * bitmap.height, y1 = (y + 1) * bitmap.height;
   uint32_t sum = 0;

@@ -41,6 +41,8 @@ struct MatchReply {
   MatchResult result = MatchResult::Unavailable;
   const MatchRow* rows = nullptr;
   size_t count = 0;
+  // Only a complete, validated server reply can prove a missing binding.
+  bool absent = false;
 };
 class MatchTransport {
  public:

@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     log = run.stdout+run.stderr
     (out/'catalog-surface.log').write_text(log)
     if run.returncode or 'BookSync F36a PASS: 30 approved states' not in log:
-        raise SystemExit(f'F36a {profile}: failure; see reports/{profile}/catalog-surface/catalog-surface.log')
+        raise SystemExit(f'F36a {profile}: failure ({run.returncode}); see reports/{profile}/catalog-surface/catalog-surface.log')
     requests = re.findall(r'Catalog bounded allocation: controller=(\d+) thumbnails=(\d+)',log)
     assert requests, 'missing allocation bounds'
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
@@ -37,29 +37,14 @@ with tempfile.TemporaryDirectory(prefix='booksync-catalog-') as directory:
     assert len(list(out.glob('*.pgm'))) == 32
     assert all(p.stat().st_size>1000 for p in out.glob('*.pgm'))
     assert not any('Font ' in line and 'not found' in line for line in log.splitlines())
-# Check actual panel pixels: numbered covers must be flat gray with black
-# digits, never the restored black base or a dot-pattern screenshot proxy.
+# Check actual panel pixels: numbered placeholder covers are black and white,
+# so a catalog page with no real grey cover keeps the fast (no grey) refresh.
 if profile != 'simulator-X3':
     header, dimensions, maximum, pixels = (out/'authors.pgm').read_bytes().split(b'\n', 3)
     width, height = map(int, dimensions.split())
     assert header == b'P5' and maximum == b'255' and len(pixels) == width * height
-    bands = []
-    for y in range(height):
-        row = pixels[y * width:(y + 1) * width]
-        xs = [x for x, value in enumerate(row) if value == 200]
-        if not xs:
-            continue
-        if not bands or y != bands[-1][-1] + 1:
-            bands.append([])
-        bands[-1].append(y)
-    assert len(bands) == 3, ('expected three native gray placeholders', len(bands))
-    for band in bands:
-        points = [(x, y) for y in band for x in range(width) if pixels[y * width + x] == 200]
-        left, right = min(x for x, _ in points), max(x for x, _ in points)
-        interior = [pixels[y * width + x] for y in band for x in range(left, right + 1)]
-        assert set(interior) == {0, 200}, 'flat native gray and solid black digit only'
-        assert interior.count(0) > 4 and interior.count(200) > len(interior) * .9, 'digit ink and light background'
-    print('Native gray placeholders: three flat fills and crisp black digits PASS')
+    assert set(pixels) == {0, 255}, ('placeholder covers must be monochrome', sorted(set(pixels) - {0, 255})[:8])
+    print('Monochrome placeholders: black and white only PASS')
 from catalog_geometry import check
 check(out)
 
@@ -67,10 +52,20 @@ check(out)
 # masquerades as zero. These checks inspect the production text trace.
 empty = json.loads((out/'library-empty.geometry.json').read_text())
 labels = [v['label'] for v in empty['texts']]
-assert labels.count('No books here yet.') == 2, labels
+# The X3 (no PSRAM) hub has no shelves, only its four browse rows.
+shelves = 0 if profile == 'simulator-X3' else 2
+assert labels.count('No books here yet.') == shelves, labels
+assert all(row in labels for row in ('Catalog', 'Authors', 'Series', 'On card')), labels
+if not shelves:
+    assert not any(x in labels for x in ('Discover', 'Recently added')), labels
 assert not any('Not saved' in x or '—' in x for x in labels), labels
 unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
 assert not any('collections' in v['label'] for v in unknown['texts'])
+# Unknown counts are never dash placeholders, and a shelf link without a known
+# total is hidden rather than printed as "All (—)".
+unknown_labels = [v['label'] for v in unknown['texts']]
+assert not any('—' in x for x in unknown_labels), unknown_labels
+assert all(any(c.isdigit() for c in x) for x in unknown_labels if x.startswith('All (')), unknown_labels
 assert log.count('Catalog Back PASS:') == 32
 
 # The retained F36a Series specimens must stay distinct from the F36c cards.
@@ -149,7 +144,8 @@ if profile == 'simulator-X3':
     # the specimen's 44/(7*10) density by the unchanged 0.8 floor.
     _, dimensions, _, pixels = (out / 'authors.pgm').read_bytes().split(b'\n', 3)
     width, height = map(int, dimensions.split())
-    points = [(x, y) for y in range(484, 495) for x in range(489, 498) if pixels[y * width + x] < 128]
+    # The link sits below the shared 16 px top gap at the 16 px caption floor.
+    points = [(x, y) for y in range(500, 516) for x in range(484, 496) if pixels[y * width + x] < 128]
     assert points
     density = len(points) / ((max(x for x, y in points) - min(x for x, y in points) + 1) *
                              (max(y for x, y in points) - min(y for x, y in points) + 1))

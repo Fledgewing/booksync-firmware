@@ -1,0 +1,2 @@
+books=10020 passes=3 requests=459 manifestPages=153 firstResumed=4294967295 peakAppBytes=39688 physicalWritesBytes=653337791 readsBytes=322352421 opens=30165 barriers=43 cpuSeconds=18.590 sdModelSeconds=2108.775 totalModelSeconds=2127.365
+PASS bounded distinct-author publication; prior generation retained

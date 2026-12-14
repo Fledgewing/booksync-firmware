@@ -90,6 +90,9 @@ inline bool tick() {
   const char* output = std::getenv("BOOKSYNC_WIDGET_CAPTURES");
   if (!output) return false;
   mappedInputManager.simulatorClearInputFrame();
+  // The device Home is the widget grid wherever the grid is compiled in; only
+  // the X3 (C3) shows the native card stack.
+  const bool nativeLayout = std::getenv("BOOKSYNC_WIDGET_NATIVE") != nullptr;
   static Fixture fixture;
   static unsigned frame = 0, scene = 0;
   if (frame++ == 0) {
@@ -112,21 +115,24 @@ inline bool tick() {
     }
 #endif
     fixture.batches = fixture.reads = 0;
-    showHomeScene(renderer, mappedInputManager, fixture);
+    showHomeScene(renderer, mappedInputManager, fixture, false,
+                  nativeLayout ? HomeSceneLayout::Device : HomeSceneLayout::WidgetGrid);
   }
-  // The approved graphical Home has Continue + four summary tiles before
-  // its Book list. Focus its All action, then its first and second books.
-  // The retained X3 text layout still reaches its second book in two moves.
+  // Grid specimens include the Book list's All action. The native device
+  // list starts on its first book, so its second book takes one fewer move.
+  // X3 card Home starts on its first card, so its second book is two moves
+  // away in both layouts.
   if (scene == 0) {
     if (fixture.page.textOnly ? (frame == 15 || frame == 18)
-                              : (frame >= 15 && frame <= 33 && (frame - 15) % 3 == 0))
+                              : (frame >= 15 && frame <= (nativeLayout ? 27u : 30u) && (frame - 15) % 3 == 0))
       mappedInputManager.simulatorInjectRelease(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     if (frame == (fixture.page.textOnly ? 23u : 36u))
       mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
   }
-  // Keep the specimen at Sync now (four moves from Continue), before the
-  // independent second-book navigation assertion moves into Also reading.
-  const bool knownCapture = scene == 0 && !fixture.page.textOnly && frame == 26;
+  // Keep the specimen at Sync now (three moves from Continue: streak, week,
+  // sync), before the independent second-book navigation assertion moves
+  // into Also reading.
+  const bool knownCapture = scene == 0 && !fixture.page.textOnly && frame == 23;
   if (frame < 40 && !knownCapture) return true;
   if (scene == 0 && !knownCapture && (!fixture.secondShelfBook || fixture.opened != fixture.secondShelfBook)) {
     LOG_ERR("BSW", "Shelf focus selected %u instead of second book %u", unsigned(fixture.opened),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "booksync/ui/Catalog.h"
+
 namespace booksync {
 namespace {
 template <typename Text>
@@ -16,6 +17,7 @@ CatalogSurface::State CatalogSurface::catalogAvailabilityState(Availability valu
   return rows ? State::Ready : State::Empty;
 }
 void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
+  lookupSuspended_ = false;
   sourceAccount_ = library_.accountView().ticket;
   sourceCursorCount_ = 0;
   sourceOpenPending_ = false;
@@ -49,10 +51,11 @@ void CatalogSurface::enterCatalog(bool textOnly, CatalogRoute entry) {
             : Panel::Sources;
     focus_ = 0;
   }
-  current_.seriesCards = entry_.destination == CatalogDestination::Series;
+  current_.seriesCards = entry_.destination == CatalogDestination::Series && covers_;
   requestCatalogPage();
 }
 void CatalogSurface::retireCatalog() {
+  lookupSuspended_ = false;
   if (sourceOpenPending_) library_.retireOpen(selected_.key);
   sourceOpenPending_ = false;
   if (catalogLive() && request_.requestId) library_.retireQuery(request_.requestId);
@@ -66,6 +69,67 @@ void CatalogSurface::retireCatalog() {
   selected_ = {};
   references_.fill({});
   bitmapCount_ = 0;
+}
+void CatalogSurface::saveCatalogReturn(ReturnState& saved) {
+  saved.current = current_;
+  for (unsigned i = 0; i < 4; ++i) saved.locations[i] = history_[i];
+  saved.entry = entry_;
+  saved.sourceAccount = sourceAccount_;
+  saved.sourceCursors = sourceCursors_;
+  saved.sourceCursorCount = sourceCursorCount_;
+  saved.accountEpoch = accountEpoch_;
+  saved.depth = depth_;
+  saved.focus = focus_;
+  saved.panel = panel_;
+  saved.textOnly = textOnly_;
+  retireCatalog();
+}
+bool CatalogSurface::restoreCatalogReturn(const ReturnState& saved) {
+  const auto owner = library_.accountView().ticket;
+  if (saved.panel == Panel::Closed || library_.snapshot().accountEpoch != saved.accountEpoch ||
+      (saved.entry.destination == CatalogDestination::BookList &&
+       (owner.owner != saved.sourceAccount.owner || owner.epoch != saved.sourceAccount.epoch))) {
+    retireCatalog();
+    return false;
+  }
+  current_ = saved.current;
+  for (unsigned i = 0; i < 4; ++i) history_[i] = saved.locations[i];
+  entry_ = saved.entry;
+  sourceAccount_ = saved.sourceAccount;
+  sourceCursors_ = saved.sourceCursors;
+  sourceCursorCount_ = saved.sourceCursorCount;
+  accountEpoch_ = saved.accountEpoch;
+  depth_ = saved.depth;
+  focus_ = saved.focus;
+  panel_ = saved.panel;
+  textOnly_ = saved.textOnly;
+  summary_ = library_.catalogSummary();
+  if (summary_.provenance.accountEpoch != accountEpoch_) {
+    summary_ = {};
+    summary_.provenance.accountEpoch = accountEpoch_;
+    summary_.stale = true;
+  }
+  summary_.sourceLabel.back() = 0;
+  lookupSuspended_ = false;
+  requestCatalogPage();
+  return true;
+}
+void CatalogSurface::suspendCatalogLookup() {
+  if (!catalogLive() || lookupSuspended_) return;
+  lookupSuspended_ = true;
+  if (request_.requestId) library_.retireQuery(request_.requestId);
+}
+void CatalogSurface::resumeCatalogLookup() {
+  if (!catalogLive() || !lookupSuspended_) return;
+  lookupSuspended_ = false;
+  const auto owner = library_.accountView().ticket;
+  if (library_.snapshot().accountEpoch != accountEpoch_ ||
+      (entry_.destination == CatalogDestination::BookList &&
+       (owner.owner != sourceAccount_.owner || owner.epoch != sourceAccount_.epoch))) {
+    retireCatalog();
+    return;
+  }
+  requestCatalogPage();  // Fresh request identity; preserve location/history/focus.
 }
 bool CatalogSurface::catalogKeyValid(BookKey key) const {
   if (!catalogLive()) return false;
@@ -97,12 +161,16 @@ void CatalogSurface::requestCatalogPage() {
   groupProgressCounts_.fill(0);
   pending_ = true;
   queryAccepted_ = false;
+  queuedPage_ = 0;  // a new location never inherits the old list's swipe
   state_ = State::Loading;
   seen_ = library_.subscribe();
   inlineError_ = DownloadError::None;
   bitmapCount_ = requestedCovers_ = 0;
   references_.fill({});
-  if (panel_ == Panel::Dashboard) {
+  if (panel_ == Panel::Dashboard && !covers_) {
+    // A shelf-less (C3) hub shows only its summary and browse rows.
+    queryAccepted_ = true;
+  } else if (panel_ == Panel::Dashboard) {
     // 264 bytes of bounded descriptors, no catalogRow payload on the task stack.
     WindowBatchRequest windowRequest;
     windowRequest.count = 2;
@@ -110,7 +178,7 @@ void CatalogSurface::requestCatalogPage() {
     windowRequest.windows[1].source = WindowSource::Recent;
     windowRequest.windows[0].limit = windowRequest.windows[1].limit = 4;
     queryAccepted_ = library_.requestBatch(windowRequest);
-    covers_.windowCount = covers_.count = 0;
+    covers_->windowCount = covers_->count = 0;
   } else if (panel_ == Panel::Sources) {
     request_.requestId = ++nextRequest_;
     sources_.count = 0;
@@ -142,6 +210,7 @@ void CatalogSurface::requestCatalogPage() {
     request_.requestId = ++nextRequest_;
     request_.limit = catalogPageRows();
     request_.kind = panel_ == Panel::Groups ? QueryKind::Groups : QueryKind::Books;
+    request_.includeCounts = false;
     result_.clear();
     if (entry_.destination == CatalogDestination::BookList) {
       WindowRequest sourceRequest;
@@ -172,7 +241,8 @@ void CatalogSurface::browseCatalog(CatalogRoot root, bool seriesCards) {
   retainedShelfRows_ = 0;
   current_ = {};
   current_.root = root;
-  current_.seriesCards = root == CatalogRoot::Series && seriesCards;
+  // Series cards preview books through the shelf window; without it, groups.
+  current_.seriesCards = root == CatalogRoot::Series && seriesCards && covers_;
   panel_ = root == CatalogRoot::Authors || root == CatalogRoot::Series ? Panel::Groups
            : root == CatalogRoot::Lists || root == CatalogRoot::Collections || root == CatalogRoot::Libraries
                ? Panel::Sources
@@ -267,9 +337,7 @@ uint8_t CatalogSurface::catalogControls() const {
   if (dialog_ == Dialog::Choices) return choices_.count + 1;
   if (dialog_ != Dialog::None) return 2;
   if (panel_ == Panel::Dashboard)
-    return summary_.syncIssue == SyncIssue::Unreachable || summary_.syncIssue == SyncIssue::ServerBusy
-               ? 15
-               : 14;  // Shelf headers/books and four compact tiles.
+    return syncRetryAvailable(summary_.syncIssue) ? 15 : 14;  // Shelf headers/books and four compact tiles.
   if (panel_ == Panel::Browse) return catalogBrowseCount();
   if (panel_ == Panel::Groups) return catalogVisibleRows() * 2 + (catalogSeriesGroups() ? 3 : 4);
   if (panel_ == Panel::Sources && (state_ == State::Unsupported || state_ == State::Empty)) return 0;
@@ -285,10 +353,11 @@ bool CatalogSurface::catalogControlEnabled(uint8_t index) const {
   if (index >= catalogControls()) return false;
   if (dialog_ != Dialog::None) return true;
   if (panel_ == Panel::Sources && index == catalogVisibleRows()) return false;
+  if (panel_ == Panel::Dashboard && index < 10 && !covers_) return false;
   if (panel_ == Panel::Dashboard && index > 0 && index < 10 && index != 5) {
     const uint8_t shelf = index > 5 ? 1 : 0;
     const uint8_t item = shelf ? index - 6 : index - 1;
-    return shelf < covers_.windowCount && item < covers_.windows[shelf].count;
+    return shelf < covers_->windowCount && item < covers_->windows[shelf].count;
   }
   if (panel_ == Panel::Groups && !catalogSeriesGroups() && index == catalogVisibleRows() * 2 + 3) return true;
   if (panel_ == Panel::Groups && index >= catalogVisibleRows() + 3) {
@@ -328,6 +397,9 @@ CatalogCount CatalogSurface::catalogPageCount() const {
       total = rootCountValue.value;
     }
   }
+  // A lower bound cannot identify the last page. Keep the footer unknown
+  // while the producer explicitly says more rows follow that bound.
+  if (catalogHasMore() && total <= current_.offset + catalogVisibleRows()) return {};
   const auto rows = catalogPageRows();
   return {std::max<uint32_t>(1, total / rows + (total % rows != 0)), Availability::Ready};
 }
@@ -338,6 +410,14 @@ bool CatalogSurface::pageCatalog(int direction) {
   if (!catalogLive() || dialog_ != Dialog::None ||
       (panel_ != Panel::Sources && panel_ != Panel::Books && panel_ != Panel::Groups))
     return false;
+  if (state_ == State::Loading) {
+    // The page under the finger is still being prepared (for example the
+    // search index after a refresh), so its cursor is not known yet. Keep the
+    // latest swipe and apply it once that page settles instead of dropping it.
+    queuedPage_ = direction > 0 ? 1 : -1;
+    return false;
+  }
+  queuedPage_ = 0;
   if (entry_.destination == CatalogDestination::BookList) {
     if (direction > 0) {
       if (!catalogHasMore() || !result_.count || current_.offset > UINT32_MAX - result_.count) return false;
@@ -371,14 +451,14 @@ bool CatalogSurface::pageCatalog(int direction) {
 void CatalogSurface::loadCatalogCovers() {
   coverChanged_ = false;
   if (textOnly_) return;
-  const auto count = (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.count
+  const auto count = (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_->count
                      : (panel_ == Panel::Books || panel_ == Panel::Groups) ? result_.count
                                                                            : 0;
   bitmapCount_ = count > 8 ? 8 : uint8_t(count);
   uint8_t admitted = 0;
   for (uint8_t i = 0; i < bitmapCount_; ++i) {
     const auto key =
-        (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_.rows[i].key : result_.entries[i].book.key;
+        (panel_ == Panel::Dashboard || catalogSeriesGroups()) ? covers_->rows[i].key : result_.entries[i].book.key;
     if (!catalogKeyValid(key)) continue;
     if (i >= requestedCovers_ && admitted < 4) {
       library_.requestCover(key);
@@ -393,7 +473,7 @@ void CatalogSurface::loadCatalogCovers() {
   }
 }
 bool CatalogSurface::pollCatalog() {
-  if (!catalogLive()) return false;
+  if (!catalogLive() || lookupSuspended_) return false;
   const auto currentSourceAccount = library_.accountView().ticket;
   if (library_.snapshot().accountEpoch != accountEpoch_ ||
       (entry_.destination == CatalogDestination::BookList &&
@@ -414,7 +494,7 @@ bool CatalogSurface::pollCatalog() {
   } else if (nextSummary.publication != summary_.publication || nextSummary.online != summary_.online ||
              nextSummary.downloadLogin != summary_.downloadLogin || nextSummary.stale != summary_.stale ||
              nextSummary.syncIssue != summary_.syncIssue || nextSummary.signInRequired != summary_.signInRequired ||
-             ((nextSummary.syncIssue == SyncIssue::Unreachable || nextSummary.syncIssue == SyncIssue::ServerBusy) &&
+             ((syncRetryAvailable(nextSummary.syncIssue)) &&
               nextSummary.checkedAgeMinutes != summary_.checkedAgeMinutes)) {
     summary_ = nextSummary;
     summary_.sourceLabel.back() = 0;
@@ -434,52 +514,55 @@ bool CatalogSurface::pollCatalog() {
     const auto priorState = state_;
     const bool wasPending = pending_;
     pending_ = false;
-    if (panel_ == Panel::Dashboard) {
-      library_.readWindow(covers_);
-      bool catalogValidWindow = covers_.count <= 8 && covers_.windowCount <= 2 && covers_.bytes <= LibraryBytes &&
-                                (!covers_.windowCount || covers_.provenance.accountEpoch == accountEpoch_);
-      for (uint8_t n = 0; catalogValidWindow && n < covers_.windowCount; ++n) {
-        const auto& span = covers_.windows[n];
-        catalogValidWindow = span.count <= 4 && span.first <= covers_.count &&
-                             span.count <= covers_.count - span.first && span.bytes <= LibraryBytes &&
+    if (panel_ == Panel::Dashboard && !covers_) {
+      state_ = State::Ready;
+    } else if (panel_ == Panel::Dashboard) {
+      library_.readWindow(*covers_);
+      bool catalogValidWindow = covers_->count <= 8 && covers_->windowCount <= 2 && covers_->bytes <= LibraryBytes &&
+                                (!covers_->windowCount || covers_->provenance.accountEpoch == accountEpoch_);
+      for (uint8_t n = 0; catalogValidWindow && n < covers_->windowCount; ++n) {
+        const auto& span = covers_->windows[n];
+        catalogValidWindow = span.count <= 4 && span.first <= covers_->count &&
+                             span.count <= covers_->count - span.first && span.bytes <= LibraryBytes &&
                              span.bytes >= sizeof(WindowSpan) + span.count * sizeof(BookRow);
       }
-      for (uint16_t n = 0; catalogValidWindow && n < covers_.count; ++n)
-        catalogValidWindow = catalogTextValid(covers_.rows[n].title) && catalogKeyValid(covers_.rows[n].key);
+      for (uint16_t n = 0; catalogValidWindow && n < covers_->count; ++n)
+        catalogValidWindow = catalogTextValid(covers_->rows[n].title) && catalogKeyValid(covers_->rows[n].key);
       if (!catalogValidWindow) {
-        covers_.count = covers_.windowCount = 0;
+        covers_->count = covers_->windowCount = 0;
         state_ = State::Error;
       } else {
-        state_ = covers_.windowCount ? State::Ready : State::Loading;
-        for (uint8_t n = 0; n < covers_.windowCount; ++n)
-          if (covers_.windows[n].availability == Availability::Unavailable) state_ = State::Error;
-        if (state_ == State::Ready && covers_.windowCount == 2 &&
-            covers_.windows[0].availability == Availability::Ready &&
-            covers_.windows[1].availability == Availability::Ready) {
-          retainedShelfRows_ = uint8_t(covers_.count);
-          retainedShelfProvenance_ = covers_.provenance;
-          retainedShelfBytes_ = covers_.bytes;
-          for (uint8_t n = 0; n < 2; ++n) retainedShelves_[n] = covers_.windows[n];
+        state_ = covers_->windowCount ? State::Ready : State::Loading;
+        for (uint8_t n = 0; n < covers_->windowCount; ++n)
+          if (covers_->windows[n].availability == Availability::Unavailable) state_ = State::Error;
+        if (state_ == State::Ready && covers_->windowCount == 2 &&
+            covers_->windows[0].availability == Availability::Ready &&
+            covers_->windows[1].availability == Availability::Ready) {
+          retainedShelfRows_ = uint8_t(covers_->count);
+          retainedShelfProvenance_ = covers_->provenance;
+          retainedShelfBytes_ = covers_->bytes;
+          for (uint8_t n = 0; n < 2; ++n) retainedShelves_[n] = covers_->windows[n];
           for (uint8_t n = 0; n < retainedShelfRows_; ++n) {
-            result_.entries[n].book = covers_.rows[n];
-            result_.entries[n].onDevice = covers_.fileAvailability[n] == FileAvailability::OnCard ? QueryTruth::Yes
-                                          : covers_.fileAvailability[n] == FileAvailability::ServerOnly
+            result_.entries[n].book = covers_->rows[n];
+            result_.entries[n].onDevice = covers_->fileAvailability[n] == FileAvailability::OnCard ? QueryTruth::Yes
+                                          : covers_->fileAvailability[n] == FileAvailability::ServerOnly
                                               ? QueryTruth::No
                                               : QueryTruth::Unknown;
           }
         } else if (state_ == State::Error && retainedShelfRows_ &&
                    retainedShelfProvenance_.accountEpoch == accountEpoch_) {
-          covers_.count = retainedShelfRows_;
-          covers_.windowCount = 2;
-          covers_.provenance = retainedShelfProvenance_;
-          covers_.bytes = retainedShelfBytes_;
-          covers_.stale = true;
-          for (uint8_t n = 0; n < 2; ++n) covers_.windows[n] = retainedShelves_[n];
+          covers_->count = retainedShelfRows_;
+          covers_->windowCount = 2;
+          covers_->provenance = retainedShelfProvenance_;
+          covers_->bytes = retainedShelfBytes_;
+          covers_->stale = true;
+          for (uint8_t n = 0; n < 2; ++n) covers_->windows[n] = retainedShelves_[n];
           for (uint8_t n = 0; n < retainedShelfRows_; ++n) {
-            covers_.rows[n] = result_.entries[n].book;
-            covers_.fileAvailability[n] = result_.entries[n].onDevice == QueryTruth::Yes  ? FileAvailability::OnCard
-                                          : result_.entries[n].onDevice == QueryTruth::No ? FileAvailability::ServerOnly
-                                                                                          : FileAvailability::Unknown;
+            covers_->rows[n] = result_.entries[n].book;
+            covers_->fileAvailability[n] = result_.entries[n].onDevice == QueryTruth::Yes ? FileAvailability::OnCard
+                                           : result_.entries[n].onDevice == QueryTruth::No
+                                               ? FileAvailability::ServerOnly
+                                               : FileAvailability::Unknown;
           }
         }
       }
@@ -516,40 +599,55 @@ bool CatalogSurface::pollCatalog() {
       if (entry_.destination == CatalogDestination::BookList) {
         // Reuse the existing dashboard window, then feed the approved book-list
         // renderer. Saved ordering and membership remain Library-owned.
-        library_.readWindow(covers_);
-        result_.clear();
-        result_.requestId = request_.requestId;
-        result_.publication = covers_.publication;
-        if (covers_.windowCount == 1) {
-          const auto& sourceSpan = covers_.windows[0];
-          const bool sourceValid =
-              sourceSpan.request.source == entry_.source &&
+        if (compactResult_) {
+          WindowRequest sourceRequest;
+          sourceRequest.source = entry_.source;
+          sourceRequest.offset = current_.offset;
+          sourceRequest.limit = catalogPageRows();
 #if BOOKSYNC_WIDGET_NAMED_LIST
-              sourceSpan.request.scopeId == entry_.scopeId &&
+          sourceRequest.scopeId = entry_.scopeId;
 #endif
-              sourceSpan.request.presentation == WindowPresentation::Full &&
-              sourceSpan.request.offset == current_.offset && sourceSpan.request.limit == catalogPageRows() &&
-              sourceSpan.count <= catalogPageRows() && sourceSpan.first <= covers_.count &&
-              sourceSpan.count <= covers_.count - sourceSpan.first && covers_.count <= LibraryRows &&
-              covers_.bytes <= LibraryBytes && sourceSpan.bytes <= LibraryBytes;
-          result_.availability = sourceValid ? sourceSpan.availability : Availability::Unavailable;
-          result_.provenance = covers_.provenance;
-          result_.matchedBooks = sourceSpan.total;
-          if (sourceValid && sourceSpan.availability == Availability::Ready) {
-            result_.count = sourceSpan.count;
-            result_.bytes = result_.count * sizeof(QueryEntry);
-            result_.hasMore = current_.offset < sourceSpan.total && result_.count < sourceSpan.total - current_.offset;
-            for (uint16_t i = 0; i < result_.count; ++i) {
-              result_.entries[i].book = covers_.rows[sourceSpan.first + i];
-              const auto local = covers_.fileAvailability[sourceSpan.first + i];
-              result_.entries[i].onDevice = local == FileAvailability::OnCard       ? QueryTruth::Yes
-                                            : local == FileAvailability::ServerOnly ? QueryTruth::No
-                                                                                    : QueryTruth::Unknown;
+          library_.readBookList(sourceRequest, request_.requestId, *compactResult_);
+          static_cast<QueryResultInfo&>(result_) = *compactResult_;
+        } else {
+          const LibraryWindow* sourceWindow = covers_;
+          library_.readWindow(*covers_);
+          result_.clear();
+          result_.requestId = request_.requestId;
+          result_.publication = sourceWindow->publication;
+          if (sourceWindow && sourceWindow->windowCount == 1) {
+            const auto& sourceSpan = sourceWindow->windows[0];
+            const bool sourceValid =
+                sourceSpan.request.source == entry_.source &&
+#if BOOKSYNC_WIDGET_NAMED_LIST
+                sourceSpan.request.scopeId == entry_.scopeId &&
+#endif
+                sourceSpan.request.presentation == WindowPresentation::Full &&
+                sourceSpan.request.offset == current_.offset && sourceSpan.request.limit == catalogPageRows() &&
+                sourceSpan.count <= catalogPageRows() && sourceSpan.count <= result_.entries.size() &&
+                sourceSpan.first <= sourceWindow->count && sourceSpan.count <= sourceWindow->count - sourceSpan.first &&
+                sourceWindow->count <= LibraryRows && sourceWindow->bytes <= LibraryBytes &&
+                sourceSpan.bytes <= LibraryBytes;
+            result_.availability = sourceValid ? sourceSpan.availability : Availability::Unavailable;
+            result_.provenance = sourceWindow->provenance;
+            result_.matchedBooks = sourceSpan.total;
+            if (sourceValid && sourceSpan.availability == Availability::Ready) {
+              result_.count = sourceSpan.count;
+              result_.bytes = result_.count * sizeof(QueryEntry);
+              result_.hasMore =
+                  current_.offset < sourceSpan.total && result_.count < sourceSpan.total - current_.offset;
+              for (uint16_t i = 0; i < result_.count; ++i) {
+                result_.entries[i].book = sourceWindow->rows[sourceSpan.first + i];
+                const auto local = sourceWindow->fileAvailability[sourceSpan.first + i];
+                result_.entries[i].onDevice = local == FileAvailability::OnCard       ? QueryTruth::Yes
+                                              : local == FileAvailability::ServerOnly ? QueryTruth::No
+                                                                                      : QueryTruth::Unknown;
+              }
             }
           }
         }
       } else
-        library_.readQuery(result_);
+        readCatalogResult();
       if (result_.requestId != request_.requestId) {
         // A nested owner used the one worker window. Never paint its rows
         // while restoring this parent's exact query/cursor on return.
@@ -592,7 +690,7 @@ bool CatalogSurface::pollCatalog() {
       result_.provenance = retainedProvenance_;
       for (uint8_t i = 0; i < retainedCount_; ++i) result_.entries[i] = retained_[i];
     }
-    const uint64_t publication = panel_ == Panel::Dashboard ? covers_.publication
+    const uint64_t publication = panel_ == Panel::Dashboard ? (covers_ ? covers_->publication : summary_.publication)
                                  : panel_ == Panel::Sources ? sources_.publication
                                                             : result_.publication;
     const bool contentChanged = wasPending || state_ != priorState || publication != pagePublication_;
@@ -606,14 +704,19 @@ bool CatalogSurface::pollCatalog() {
       retainedComplete_ = result_.membershipComplete;
       retainedCount_ = uint8_t(result_.count);
       for (uint8_t i = 0; i < retainedCount_; ++i) retained_[i] = result_.entries[i];
-      covers_.count = 8;
-      for (uint8_t i = 0; i < 8; ++i) covers_.rows[i] = {};
+      covers_->count = 8;
+      for (uint8_t i = 0; i < 8; ++i) covers_->rows[i] = {};
       groupHasMore_ = result_.hasMore;
       groupOptionTotal_ = result_.optionTotal;
       groupPreviewsStarted_ = true;
       groupPreviewIndex_ = 0;
       requestCatalogGroupPreview();
     }
+  }
+  if (queuedPage_ && state_ != State::Loading && !groupPreviewsStarted_) {
+    const int direction = queuedPage_;
+    queuedPage_ = 0;
+    if (pageCatalog(direction)) return true;
   }
   if (groupPreviewPending_) changed = pollCatalogGroupPreview() || changed;
   if (preparing_) {
@@ -646,7 +749,7 @@ bool CatalogSurface::pollCatalog() {
           if (result_.entries[i].book.key == selected_.key) result_.entries[i].onDevice = QueryTruth::Yes;
         if (catalogSeriesGroups())
           for (uint8_t i = 0; i < 8; ++i)
-            if (covers_.rows[i].key == selected_.key) covers_.fileAvailability[i] = FileAvailability::OnCard;
+            if (covers_->rows[i].key == selected_.key) covers_->fileAvailability[i] = FileAvailability::OnCard;
       }
       if (autoOpen_ && expectedDownload_ && status.id == expectedDownload_ && dialog_ == Dialog::None &&
           status.state == DownloadState::Complete) {
@@ -696,7 +799,7 @@ void CatalogSurface::requestCatalogGroupPreview() {
   }
 }
 bool CatalogSurface::pollCatalogGroupPreview() {
-  library_.readQuery(result_);
+  readCatalogResult();
   if (result_.requestId != request_.requestId || result_.pending) {
     restoreCatalogGroups();
     return false;
@@ -714,8 +817,8 @@ bool CatalogSurface::pollCatalogGroupPreview() {
     for (uint8_t i = 0; i < groupProgressCounts_[group]; ++i) {
       groupProgress_[group][i] = result_.entries[i].status;
       if (i < 4) {
-        covers_.rows[group * 4 + i] = result_.entries[i].book;
-        covers_.fileAvailability[group * 4 + i] =
+        covers_->rows[group * 4 + i] = result_.entries[i].book;
+        covers_->fileAvailability[group * 4 + i] =
             result_.entries[i].onDevice == QueryTruth::Yes  ? FileAvailability::OnCard
             : result_.entries[i].onDevice == QueryTruth::No ? FileAvailability::ServerOnly
                                                             : FileAvailability::Unknown;
@@ -731,10 +834,10 @@ bool CatalogSurface::pollCatalogGroupPreview() {
 CommandStatus CatalogSurface::activateCatalogGroupPreview(uint8_t group, uint8_t item) {
   if (!catalogSeriesGroups() || group >= 2 || item >= groupPreviewCounts_[group]) return CommandStatus::Unavailable;
   const auto index = group * 4 + item;
-  const auto truth = covers_.fileAvailability[index];
-  return selectCatalogBook(covers_.rows[index], truth == FileAvailability::OnCard       ? QueryTruth::Yes
-                                                : truth == FileAvailability::ServerOnly ? QueryTruth::No
-                                                                                        : QueryTruth::Unknown);
+  const auto truth = covers_->fileAvailability[index];
+  return selectCatalogBook(covers_->rows[index], truth == FileAvailability::OnCard       ? QueryTruth::Yes
+                                                 : truth == FileAvailability::ServerOnly ? QueryTruth::No
+                                                                                         : QueryTruth::Unknown);
 }
 void CatalogSurface::prepareCatalogChoices() {
   library_.readDownloadChoices(selected_.key, choices_);
@@ -811,13 +914,13 @@ CommandStatus CatalogSurface::activateCatalogGroupBook(uint8_t index) {
   return selectCatalogBook(result_.entries[index].book, result_.entries[index].onDevice);
 }
 CommandStatus CatalogSurface::activateCatalogShelfBook(uint8_t index) {
-  if (!catalogLive() || panel_ != Panel::Dashboard || index >= 8) return CommandStatus::Unavailable;
+  if (!catalogLive() || panel_ != Panel::Dashboard || index >= 8 || !covers_) return CommandStatus::Unavailable;
   const uint8_t shelf = index / 4, item = index % 4;
-  if (shelf >= covers_.windowCount || item >= covers_.windows[shelf].count) return CommandStatus::Unavailable;
-  const auto actual = covers_.windows[shelf].first + item;
-  if (actual >= covers_.count) return CommandStatus::Unavailable;
-  const auto& book = covers_.rows[actual];
-  const auto catalogFileTruth = covers_.fileAvailability[actual];
+  if (shelf >= covers_->windowCount || item >= covers_->windows[shelf].count) return CommandStatus::Unavailable;
+  const auto actual = covers_->windows[shelf].first + item;
+  if (actual >= covers_->count) return CommandStatus::Unavailable;
+  const auto& book = covers_->rows[actual];
+  const auto catalogFileTruth = covers_->fileAvailability[actual];
   if (state_ == State::Error && catalogFileTruth != FileAvailability::OnCard) return CommandStatus::Unavailable;
   return selectCatalogBook(book, catalogFileTruth == FileAvailability::Unknown  ? QueryTruth::Unknown
                                  : catalogFileTruth == FileAvailability::OnCard ? QueryTruth::Yes
@@ -903,15 +1006,15 @@ CommandStatus CatalogSurface::catalogDialogAction(uint8_t action) {
              ? library_.resumeDownload(job_.id)
              : library_.cancelDownload(job_.id);
 }
-CommandStatus CatalogSurface::activateCatalog() {
+CommandStatus CatalogSurface::activateCatalog(bool fullRefresh) {
   if (!catalogLive() || !catalogControlEnabled(focus_)) return CommandStatus::Unavailable;
   if (dialog_ != Dialog::None) return catalogDialogAction(focus_);
   if (panel_ == Panel::Dashboard) {
-    if (focus_ == 14) return library_.submit(Intent::Sync);
+    if (focus_ == 14) return library_.submit(refreshIntent(fullRefresh));
     if (focus_ == 0 || focus_ == 5) {
       const uint8_t shelf = focus_ == 5 ? 1 : 0;
       if ((state_ != State::Ready && state_ != State::Empty) ||
-          (shelf < covers_.windowCount && covers_.windows[shelf].availability == Availability::Unavailable))
+          (shelf < covers_->windowCount && covers_->windows[shelf].availability == Availability::Unavailable))
         requestCatalogPage();
       else
         openCatalogShelf(shelf);
@@ -921,6 +1024,10 @@ CommandStatus CatalogSurface::activateCatalog() {
       return activateCatalogShelfBook(focus_ - 2);
     else if (focus_ == 10)
       browseCatalogIndex();
+    else if (focus_ == 13 && textOnly_)
+      // Text-only (C3) hubs open the cards' books as their own compact list,
+      // so the hub's full-size query blocks are released while it is shown.
+      return library_.submit(Intent::BrowseOnDevice);
     else if (focus_ < 14)
       browseCatalog(focus_ == 11   ? CatalogRoot::Authors
                     : focus_ == 12 ? CatalogRoot::Series
@@ -960,14 +1067,14 @@ CommandStatus CatalogSurface::catalogDetails(uint8_t catalogRow) {
   autoOpen_ = connecting_ = preparing_ = false;
   if (!catalogLive()) return CommandStatus::Unavailable;
   if (panel_ == Panel::Dashboard) {
-    if (!catalogRow || catalogRow == 5 || catalogRow >= 10) return CommandStatus::Unavailable;
+    if (!catalogRow || catalogRow == 5 || catalogRow >= 10 || !covers_) return CommandStatus::Unavailable;
     const uint8_t shelf = catalogRow > 5 ? 1 : 0;
     const uint8_t item = shelf ? catalogRow - 6 : catalogRow - 1;
-    if (shelf >= covers_.windowCount || item >= covers_.windows[shelf].count) return CommandStatus::Unavailable;
-    const auto actual = covers_.windows[shelf].first + item;
-    if (actual >= covers_.count || !catalogKeyValid(covers_.rows[actual].key)) return CommandStatus::Unavailable;
+    if (shelf >= covers_->windowCount || item >= covers_->windows[shelf].count) return CommandStatus::Unavailable;
+    const auto actual = covers_->windows[shelf].first + item;
+    if (actual >= covers_->count || !catalogKeyValid(covers_->rows[actual].key)) return CommandStatus::Unavailable;
     focus_ = catalogRow;
-    return library_.showBookDetails(covers_.rows[actual].key);
+    return library_.showBookDetails(covers_->rows[actual].key);
   }
   if ((panel_ != Panel::Books && panel_ != Panel::Groups) || catalogRow >= result_.count ||
       !catalogKeyValid(result_.entries[catalogRow].book.key))

@@ -4031,9 +4031,10 @@
     "lib/ScalableFont/ScalableAssets.generated.h": {
       "generated_by": "scripts/build_scalable_font_assets.py",
       "includes": [
+        "cstddef",
         "cstdint"
       ],
-      "rationale": "Build-generated input; scanned after generation, source reviewed through the named generator.",
+      "rationale": "Generated font bytes, fingerprint and uncompressed length; cstddef supplies size_t for the retained lossless outline expansion.",
       "role": "generated"
     },
     "lib/ScalableFont/ScalableBuiltins.cpp": {
@@ -4042,12 +4043,14 @@
         "../../src/fontIds.h",
         "GfxRenderer.h",
         "HalScalableFont.h",
+        "InflateReader.h",
         "Logging.h",
+        "Memory.h",
         "ScalableAssets.generated.h",
         "ScalableBuiltins.h",
         "optional"
       ],
-      "rationale": "Native engine/support library; exact include edges retained, not a product-layer escape.",
+      "rationale": "Retained reader font loader; the existing InflateReader expands the losslessly stored Bitter Regular outline once into fallible S3 PSRAM. Memory ownership lasts for the FreeType view; identical source font bytes and cache fingerprint are preserved. No product service or network dependency.",
       "role": "retained-library"
     },
     "lib/ScalableFont/ScalableBuiltins.h": {
@@ -4722,20 +4725,23 @@
         "HalDisplay.h",
         "HalGPIO.h",
         "HalSpiBus.h",
+        "LentRange.h",
         "Logging.h",
+        "Memory.h",
         "XteinkDetect.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Memory provides a temporary internal foreground reservation during single-frame placement; separate heap regions are valid. LentRange records the freed framebuffer extent and reports any live block left inside it when the framebuffer returns.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalDisplay.h": {
       "includes": [
         "Arduino.h",
         "EInkDisplay.h",
+        "atomic",
         "freertos/FreeRTOS.h",
         "freertos/semphr.h"
       ],
-      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission.",
+      "rationale": "Hardware abstraction wrapper around pinned SDK; product UI cannot depend on storage/device internals. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. Atomic panel-activation clock for screen-switch diagnostics.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalElapsed.h": {
@@ -4809,6 +4815,7 @@
     },
     "lib/hal/HalHttp.h": {
       "includes": [
+        "HalHttpEncoding.h",
         "HalHttpOpen.h",
         "HalStorage.h",
         "Logging.h",
@@ -4819,12 +4826,13 @@
         "string",
         "string_view"
       ],
-      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. C1 optionally captures bounded health-response status/HTML/hostname evidence before transport cleanup; other requests avoid header-copy work. Physical SDK streaming is instantiated once in the measured HAL translation unit; application frame gates remain unchanged.",
+      "rationale": "F46a/F46c1 generic SDK HTTP wrapper owns bounded verified-framing response spooling, known-length streamed request upload and cancellation, with a fallible worker-session client and no protocol/account policy. Header-only for native profiles that replace board HAL sources. C1 optionally captures bounded health-response status/HTML/hostname evidence before transport cleanup; other requests avoid header-copy work. Physical SDK streaming is instantiated once in the measured HAL translation unit; application frame gates remain unchanged. Generic optional response encoding capture retains only the fixed enum before SDK header cleanup.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalHttpOpen.h": {
       "includes": [
-        "HalHttp.h"
+        "HalHttp.h",
+        "HalTransferMetrics.h"
       ],
       "rationale": "Generic bounded HTTP cursor implementation stays in the HAL. Physical SDK streaming has its own visible 2304-byte frame gate on the existing 6144-byte worker; native profiles share the exact inline body.",
       "role": "retained-hal"
@@ -4888,6 +4896,7 @@
         "HalFileWriteAnchor.h",
         "HalSpiBus.h",
         "HalStorage.h",
+        "HalTransferMetrics.h",
         "Logging.h",
         "SDCardManager.h",
         "UsbMassStorage.h",
@@ -4913,13 +4922,21 @@
     },
     "lib/hal/HalSyncNetwork.h": {
       "includes": [
+        "Network.h",
         "WiFi.h",
         "cstddef",
         "cstdint",
         "esp_random.h",
+        "lwip/priv/tcp_priv.h",
+        "lwip/sockets.h",
+        "lwip/tcp.h",
+        "lwip/tcpip.h",
+        "lwip/timeouts.h",
+        "mbedtls/sha256.h",
+        "memory",
         "openssl/rand.h"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic. C3 also takes libstdc++'s first shared_ptr count lock there, a process-wide mutex allocated once and never freed. On reclaim, C3 releases lwIP's always-on cyclic timers under the TCP/IP core lock and re-arms them after the framebuffer is back, so their periodic re-allocations cannot stay inside the lent extent. After Wi-Fi OFF, C3 aborts lwIP's dead TCP PCBs and lets the on-demand TCP timer expire without re-arming before the framebuffer is reclaimed.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalSystem.cpp": {
@@ -6553,9 +6570,12 @@
         "FontCacheManager.h",
         "FsHelpers.h",
         "GlobalActions.h",
+        "HalDisplay.h",
         "HalPowerManager.h",
         "HalScalableFont.h",
         "HalStorage.h",
+        "HalTransferMetrics.h",
+        "HomeUnwind.h",
         "I18n.h",
         "LanguageBenchmark.h",
         "Logging.h",
@@ -6577,6 +6597,7 @@
         "booksync/system/SettingsSecurityRuntime.h",
         "booksync/system/SettingsSecurityScreen.h",
         "boot_sleep/SleepActivity.h",
+        "cctype",
         "components/TouchRegistry.h",
         "components/UITheme.h",
         "home/AlertActivity.h",
@@ -6600,7 +6621,7 @@
         "util/SwipeAdjustment.h",
         "util/TwoFingerSwipe.h"
       ],
-      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer.",
+      "rationale": "F04 owns boot/Home routing and offline Home regression coverage; F05 retires native writers while retaining local capture; F06 retains isolated publication probes. F11: safe display release/restore, prepared transport leases, internal stack and allocation admission. R1 publishes already established clock provenance before foreground work; no I/O or draw is introduced. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. C5 declared recovery system bridge captures scalar reset evidence, gates foreground local work, and selects temporary default Home/built-in fonts without writing saved values or security. Retired native trim: The central native OPDS flag guards only the retired store release; the direct native Settings escape is unchanged. Combined 0.12: reviewed union of feature lifecycle, progress/completion, About/sleep/trim and packet-memory dependencies. Native reader lifecycle and borrowed exact-path protection for Library closed-file transactions; no per-hash-chunk path allocation or new storage writer. Screen-switch ledger: panel clock and storage HAL counters for [PERF] Switch lines; Home unwind reuses a live Home.",
       "role": "retained-runtime"
     },
     "src/activities/ActivityManager.h": {
@@ -6608,6 +6629,7 @@
         "CrossPointSettings.h",
         "GfxRenderer.h",
         "MappedInputManager.h",
+        "SwitchClock.h",
         "atomic",
         "cassert",
         "cstdint",
@@ -6621,7 +6643,7 @@
         "util/ScreenshotInfo.h",
         "vector"
       ],
-      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible.",
+      "rationale": "BookSync F05: retire native network writers and product sync routes while preserving local capture and hardware primitives. F42 captures native progress before the bounded sleep drain via the declared runtime bridge; native renderer and wake routes remain owned by CrossInk. R1 adds the typed, main-loop reminder overlay and explicit sleep preflight; unchanged reading behavior when no reminder is visible. Owns the screen-switch ledger (SwitchClock.h).",
       "role": "retained-runtime"
     },
     "src/activities/ActivityResult.h": {
@@ -11082,6 +11104,7 @@
         "booksync/interface/CollectionWidgets.h",
         "booksync/interface/ContinueValues.h",
         "booksync/interface/Identity.h",
+        "booksync/interface/WidgetBuild.h",
         "cstdint"
       ],
       "rationale": "Public bounded values and intent facade; no private includes or mutable handles. F13 adds bounded local snapshot batches and main-loop worker lifecycle with render excluded.",
@@ -11573,6 +11596,7 @@
     "src/booksync/server/bookorbit/Catalog.cpp": {
       "includes": [
         "Catalog.h",
+        "CatalogClock.h",
         "Logging.h",
         "algorithm",
         "cstdio",
@@ -11584,7 +11608,10 @@
     },
     "src/booksync/server/bookorbit/Catalog.h": {
       "rationale": "F16 private streaming protocol translation with fixed parser scratch, no response tree; only neutral worker records leave the adapter.",
-      "role": "server"
+      "role": "server",
+      "includes": [
+        "booksync/services/CatalogSource.h"
+      ]
     },
     "src/booksync/server/bookorbit/Cover.cpp": {
       "rationale": "F25 bounded post-paint cover acquisition and reusable JPEG decode; public values are path-free, worker selections are scoped and transport remains private to the adapter.",
@@ -11800,6 +11827,7 @@
     "src/booksync/server/bookorbit/LiveSync.cpp": {
       "includes": [
         "AnnotationNativeSD.h",
+        "DeltaRefresh.h",
         "KOReaderDocumentId.h",
         "LiveBookStatus.h",
         "LiveSync.h",
@@ -11815,7 +11843,9 @@
         "booksync/services/SdIndexSource.h",
         "booksync/services/SyncOwner.h",
         "booksync/storage/ProjectionStore.h",
+        "booksync/storage/RefreshControl.h",
         "booksync/storage/SourceAuthority.h",
+        "booksync/system/Memory.h",
         "cstdio",
         "cstdlib",
         "cstring"
@@ -11825,12 +11855,15 @@
     },
     "src/booksync/server/bookorbit/LiveSync.h": {
       "includes": [
+        "CopyWorkspace.h",
         "LiveAdapter.h",
         "NativeEvidence.h",
         "PhaseHttp.h",
         "ReadOnlyCache.h",
+        "RefreshLedger.h",
         "SyncScopes.h",
         "booksync/interface/WidgetBuild.h",
+        "booksync/services/SyncOwner.h",
         "booksync/storage/SourceFile.h",
         "booksync/storage/SyncCheck.h"
       ],
@@ -11870,8 +11903,19 @@
       "rationale": "F46c2 scoped successful worker-check receipt; complete exact scope and known time are atomically saved without paint-path work.",
       "role": "server"
     },
+    "src/booksync/server/bookorbit/BindingRegistryHint.h": {
+      "includes": [
+        "array",
+        "cstddef",
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Worker-scoped 256-byte negative routing hint from complete directory inventory; exact receipt validation remains authoritative.",
+      "role": "server"
+    },
     "src/booksync/server/bookorbit/MatchBindings.h": {
       "includes": [
+        "BindingRegistryHint.h",
         "LifecycleMatch.h",
         "booksync/reader/Capture.h",
         "booksync/services/CatalogSource.h",
@@ -11989,11 +12033,11 @@
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.cpp": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/NativeTrust.h": {
-      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, per-request reload and no insecure fallback, mutation, UI or worker scheduling.",
+      "rationale": "F46b2c bounded read-only native trust snapshot: exact host scope, retained PEM/fingerprint integrity, public roots preserved, ownership-bound catalog snapshots and no insecure fallback, mutation, UI or worker scheduling.",
       "role": "server"
     },
     "src/booksync/server/bookorbit/PhaseHttp.cpp": {
@@ -12666,6 +12710,7 @@
     },
     "src/booksync/services/Library.cpp": {
       "includes": [
+        "AccountSignIn.h",
         "AppCapabilities.h",
         "BatteryWorker.h",
         "BitmapHelpers.h",
@@ -12673,11 +12718,10 @@
         "BookRemoval.h",
         "BookStatus.h",
         "Clock.h",
+        "Connections.h",
         "CoverRaster.h",
         "DeviceBridge.h",
         "DustWorker.h",
-        "Epub.h",
-        "FsHelpers.h",
         "LayoutGeometry.h",
         "LocalLibrary.h",
         "Logging.h",
@@ -12688,12 +12732,16 @@
         "PersonalWorker.h",
         "ProgressView.h",
         "Queries.h",
+        "QueryDirectory.h",
+        "Recovery.h",
         "RemindersFacade.h",
         "SavedChanges.h",
         "SavedLookupPoolSource.h",
         "SdIndexSource.h",
+        "UpdateBinding.h",
         "WordWorker.h",
         "algorithm",
+        "booksync/storage/BrowseIndex.h",
         "booksync/storage/LayoutStore.h",
         "cstring",
         "widgets/AchievementsWorker.h",
@@ -12920,9 +12968,12 @@
     "src/booksync/services/Queries.cpp": {
       "includes": [
         "Logging.h",
+        "Memory.h",
         "ProgressView.h",
         "Queries.h",
+        "QueryDirectory.h",
         "algorithm",
+        "booksync/storage/BrowseIndex.h",
         "cmath",
         "cstdio",
         "cstring",
@@ -12933,11 +12984,34 @@
     },
     "src/booksync/services/Queries.h": {
       "includes": [
+        "Memory.h",
         "booksync/interface/Queries.h",
-        "booksync/storage/ProjectionStore.h"
+        "booksync/storage/ProjectionStore.h",
+        "memory"
       ],
       "rationale": "F22 worker-only paged projections over neutral source cursors and committed F13/F21 snapshots; fixed reusable workspace, explicit unsupported predicates, no UI or network.",
       "role": "services"
+    },
+    "src/booksync/services/QueryDirectory.cpp": {
+      "includes": [
+        "Arduino.h",
+        "Logging.h",
+        "QueryDirectory.h",
+        "algorithm",
+        "bit",
+        "cstdio",
+        "cstring"
+      ],
+      "role": "services",
+      "rationale": "Serialized catalog metadata projection in explicitly bounded S3 PSRAM; sliced checked reads release handles between UI turns. Reuses Queries predicate semantics and hydrates only published rows; no server calls or renderer ownership."
+    },
+    "src/booksync/services/QueryDirectory.h": {
+      "includes": [
+        "Memory.h",
+        "Queries.h"
+      ],
+      "role": "services",
+      "rationale": "Serialized catalog metadata projection in explicitly bounded S3 PSRAM; sliced checked reads release handles between UI turns. Reuses Queries predicate semantics and hydrates only published rows; no server calls or renderer ownership."
     },
     "src/booksync/services/ReadModel.cpp": {
       "includes": [
@@ -13278,6 +13352,7 @@
     },
     "src/booksync/services/SyncWork.h": {
       "includes": [
+        "RefreshProgress.h",
         "array",
         "booksync/interface/Delivery.h",
         "booksync/storage/Identity.h",
@@ -13583,11 +13658,24 @@
     },
     "src/booksync/storage/Index.cpp": {
       "rationale": "F13 worker-only checked data-slot codec and F06 manifest publication; public value types, F08 identity validation and HAL I/O off paint.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "Index.h",
+        "Logging.h",
+        "Memory.h",
+        "cstring",
+        "new"
+      ]
     },
     "src/booksync/storage/Index.h": {
       "rationale": "F13 worker-only checked data-slot codec and F06 manifest publication; public value types, F08 identity validation and HAL I/O off paint.",
-      "role": "storage"
+      "role": "storage",
+      "includes": [
+        "FilePublish.h",
+        "Identity.h",
+        "booksync/interface/Models.h",
+        "memory"
+      ]
     },
     "src/booksync/storage/LayoutStore.cpp": {
       "includes": [
@@ -13679,11 +13767,18 @@
     },
     "src/booksync/storage/ProjectionStore.cpp": {
       "includes": [
+        "Arduino.h",
+        "CommonCrypto/CommonDigest.h",
         "Logging.h",
+        "Memory.h",
         "ProjectionStore.h",
+        "RefreshControl.h",
         "cstdio",
         "cstring",
-        "limits"
+        "limits",
+        "mbedtls/sha256.h",
+        "openssl/evp.h",
+        "type_traits"
       ],
       "rationale": "F21 scoped catalog generations and refresh leases; worker-only F16 streaming through F11 admission into F13 snapshots, with F12 presentation retirement kept independent.",
       "role": "storage"
@@ -14174,6 +14269,10 @@
       "rationale": "F36a approved compact Library/list projection and foreground navigation. Public bounded values/intents only in UI; composition root owns the activity, mapped input, cached painting and optional S3 thumbnails. No transport or competing writer.",
       "role": "system"
     },
+    "src/booksync/system/ClockLabel.h": {
+      "rationale": "Bounded header formatting of the worker-published ClockStatus; no direct RTC, system clock, storage or network access.",
+      "role": "system"
+    },
     "src/booksync/system/ClockRuntime.cpp": {
       "rationale": "R1 immutable wall-clock provenance published through Library on the main loop. No UI, network callback presentation, storage, timer task or expiry-floor inference.",
       "role": "system"
@@ -14371,7 +14470,9 @@
         "LibraryAccount.h",
         "LibrarySync.h",
         "Logging.h",
+        "Memory.h",
         "NetworkPhase.h",
+        "RefreshScreen.h",
         "SavedChangesRuntime.h",
         "SavedWifi.h",
         "StatsIdentity.h",
@@ -14392,24 +14493,48 @@
         "booksync/services/OfflineLibrary.h",
         "booksync/services/ProgressView.h",
         "booksync/services/ServerAdapter.h",
+        "booksync/storage/RefreshControl.h",
         "booksync/storage/ServiceChoice.h",
+        "cstdio",
+        "cstdlib",
         "ctime"
       ],
       "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
       "role": "system"
     },
     "src/booksync/system/LibrarySync.h": {
-      "includes": [],
+      "includes": [
+        "booksync/interface/Connections.h",
+        "booksync/services/RefreshProgress.h"
+      ],
       "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work.",
       "role": "system"
     },
     "src/booksync/system/Memory.cpp": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "FixedArena.h",
+        "Logging.h",
+        "Memory.h",
+        "cstdlib",
+        "cstring",
+        "esp_heap_caps.h",
+        "freertos/FreeRTOS.h",
+        "freertos/task.h",
+        "mutex",
+        "wolfssl/wolfcrypt/memory.h",
+        "wolfssl/wolfcrypt/settings.h"
+      ]
     },
     "src/booksync/system/Memory.h": {
       "rationale": "F11 worker-only bounded resource admission and PSRAM-first data allocation; main-loop display ownership uses HAL and F10 leases, never UI or backend protocol.",
-      "role": "system"
+      "role": "system",
+      "includes": [
+        "cstddef",
+        "cstdint",
+        "memory"
+      ]
     },
     "src/booksync/system/NativeWord.cpp": {
       "rationale": "Approved F40w Word: exact captured target, cooperative native pool and existing native lookup via Library; no second history writer.",
@@ -14867,6 +14992,14 @@
       "rationale": "C5 coordinator-approved read-only Storage destination shared by Settings and failed export; Library snapshot only in paint, HAL sampling on foreground entry, no writes or report retirement. C3 uses the existing result callback contract to retire its update session before a child and revalidate on return.",
       "role": "system"
     },
+    "src/booksync/system/SyncIssueMap.h": {
+      "includes": [
+        "booksync/interface/SyncWidget.h",
+        "booksync/services/SyncWork.h"
+      ],
+      "rationale": "Pure mapping from a sync attempt's result and observed facts (canceled, Wi-Fi failed, tunnel unreachable) to the user-visible SyncIssue; no I/O, state, UI or transport execution.",
+      "role": "system"
+    },
     "src/booksync/system/SyncRuntime.cpp": {
       "includes": [
         "SyncRuntime.h"
@@ -15250,6 +15383,10 @@
     },
     "src/booksync/ui/Home.h": {
       "rationale": "F34 bounded public Home placement values and Library-only immutable widget views; no storage, protocol, jobs or paint I/O.",
+      "role": "ui"
+    },
+    "src/booksync/ui/HomeCards.h": {
+      "rationale": "Card Home geometry: status bar, card heights and tab bar boxes for the X4 Pro and X3 screens; pure layout values only, no I/O or painting.",
       "role": "ui"
     },
     "src/booksync/ui/HomeGesture.h": {
@@ -17659,12 +17796,13 @@
         "activities/Activity.h",
         "activities/ActivityManager.h",
         "booksync/system/Bootstrap.h",
+        "booksync/system/NetworkPhase.h",
         "components/UITheme.h",
         "cstdio",
         "cstdlib",
         "filesystem"
       ],
-      "rationale": "F04 isolated synthetic offline owned Home/open/Back scenario; calls production Library and mapped input, no real transport or device. F11: admission probes around native Home/read/Back.",
+      "rationale": "F04 isolated synthetic offline owned Home/open/Back scenario; calls production Library and mapped input, no real transport or device. F11: admission probes around native Home/read/Back. Home menu over a live widget Home must keep an admitted sync (NetworkPhase admission).",
       "role": "retained-simulator"
     },
     "src/simulator/BookSyncHomeSmokeTest.h": {
@@ -17918,6 +18056,7 @@
         "../../test/simulator/RecordsWidgetScenario.h",
         "../../test/simulator/RecoveryFixtureSetup.h",
         "../../test/simulator/RecoveryScenario.h",
+        "../../test/simulator/RefreshLookScenario.h",
         "../../test/simulator/ReminderUiScenario.h",
         "../../test/simulator/RemindersScenario.h",
         "../../test/simulator/SavedChangesScenario.h",
@@ -19289,6 +19428,7 @@
         "TailnetSessionWindow.h",
         "TailnetSysSwitches.h",
         "WiFi.h",
+        "algorithm",
         "atomic",
         "booksync/system/Upgrade.h",
         "esp_heap_caps.h",
@@ -19325,6 +19465,7 @@
         "esp_attr.h",
         "esp_log.h",
         "freertos/FreeRTOS.h",
+        "freertos/task.h",
         "stdarg.h",
         "stdio.h",
         "string.h"
@@ -19388,6 +19529,7 @@
     "tailnet/shim/TailnetResolver.cpp": {
       "includes": [
         "Tailnet.h",
+        "TailnetNetPhase.h",
         "atomic",
         "errno.h",
         "esp_log.h",
@@ -19582,10 +19724,242 @@
     "src/booksync/ui/settings/HomeSettingsMenu.h": {
       "role": "ui",
       "includes": [
-        "I18nKeys.h",
+        "booksync/interface/SettingsMenu.h",
         "cstdint"
       ],
       "rationale": "Fixed translated Settings destination list with report-gated restart entry; no onboarding routes, storage reads or allocation."
+    },
+    "src/booksync/storage/RefreshControl.h": {
+      "role": "storage",
+      "rationale": "Physical bounded refresh recovery authority, consumed before catalog or stage decoding; no logical-journal dependency.",
+      "includes": [
+        "FilePublish.h",
+        "Logging.h",
+        "algorithm",
+        "array",
+        "atomic",
+        "cstring"
+      ]
+    },
+    "src/booksync/services/RefreshProgress.h": {
+      "role": "services",
+      "rationale": "Fixed atomic refresh snapshot, phase-local smoothed rate and presentation-gated preparation; no network, storage or UI dependency.",
+      "includes": [
+        "algorithm",
+        "atomic",
+        "cstdint"
+      ]
+    },
+    "src/booksync/system/RefreshScreen.h": {
+      "role": "system",
+      "rationale": "Foreground refresh navigation through existing device-first activity and presentation contracts.",
+      "includes": []
+    },
+    "src/booksync/system/RefreshScreen.cpp": {
+      "role": "system",
+      "rationale": "Bounded foreground progress/Preparing/pause activity; reads immutable refresh values and submits main-loop controls, preserving native device dimensions and footer policy.",
+      "includes": [
+        "ControlActions.h",
+        "I18n.h",
+        "LibrarySync.h",
+        "Memory.h",
+        "NetworkPhase.h",
+        "RefreshScreen.h",
+        "activities/Activity.h",
+        "cstdio"
+      ]
+    },
+    "src/booksync/system/FixedArena.h": {
+      "includes": [
+        "cstddef",
+        "cstdint",
+        "cstring"
+      ],
+      "role": "system",
+      "rationale": "Bounded allocation-free TLS arena owned by the serialized network memory hook; no UI or transport API. Boot reserve hands the same arena to the admitted sync worker."
+    },
+    "src/booksync/interface/SettingsMenu.h": {
+      "includes": [
+        "cstdint"
+      ],
+      "role": "interface",
+      "rationale": "Bounded Settings label tokens isolate the UI destination model from generated translation identifiers; the composition root resolves the existing strings."
+    },
+    "lib/hal/HalTransferMetrics.h": {
+      "includes": [
+        "atomic",
+        "chrono",
+        "cstddef",
+        "cstdint",
+        "esp_timer.h",
+        "freertos/FreeRTOS.h",
+        "freertos/task.h"
+      ],
+      "rationale": "Opt-in numeric aggregate transfer counters and timing; no application policy, paths, credentials or retained records.",
+      "role": "hal-wrapper"
+    },
+    "scripts/booksync_refresh_profile.py": {
+      "includes": [],
+      "rationale": "Opt-in numeric-only phase metrics are defined before application and HAL compilation; no server settings or firmware policy overrides.",
+      "role": "build-tool"
+    },
+    "src/booksync/interface/SignInReason.h": {
+      "includes": [
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Neutral sign-in reason enum shared by account service and translated form; contains no transport or account identifiers.",
+      "role": "interface"
+    },
+    "src/booksync/server/bookorbit/RefreshLedger.h": {
+      "includes": [
+        "../../../../lib/hal/HalTransferMetrics.h",
+        "Logging.h",
+        "cinttypes"
+      ],
+      "rationale": "Opt-in fixed-size current-phase ledger over generic HAL metrics; logs numeric work only and does not alter transport or publication policy.",
+      "role": "server"
+    },
+    "tailnet/path_sources.py": {
+      "includes": [],
+      "rationale": "Build-time adaptation preserves authenticated endpoint validation and relay fallback in the pinned MicroLink source; vendor gitlink remains unchanged.",
+      "role": "transport"
+    },
+    "tailnet/public_events.py": {
+      "includes": [],
+      "rationale": "Build-time numeric event projection suppresses private vendor log arguments while retaining bounded diagnostic reason codes.",
+      "role": "transport"
+    },
+    "tailnet/recovery_sources.py": {
+      "includes": [],
+      "rationale": "Build-time handshake recovery and bounded receive-fault counters for the pinned transport; no server/API or UI policy.",
+      "role": "transport"
+    },
+    "tailnet/route_sources.py": {
+      "includes": [],
+      "rationale": "Build-time removal of the pinned MicroLink route parsers when the device is not a subnet router; any advertised route is still refused at the same check.",
+      "role": "transport"
+    },
+    "tailnet/shim/TailnetWifiRx.c": {
+      "includes": [
+        "esp_netif.h",
+        "esp_netif_net_stack.h",
+        "lwip/pbuf.h",
+        "stdint.h"
+      ],
+      "rationale": "Preserves lwIP ownership and caller cleanup on failure while copying CPU packet data out of the bounded Wi-Fi driver RX pool.",
+      "role": "transport"
+    },
+    "lib/hal/HalHttpEncoding.h": {
+      "includes": [
+        "string_view"
+      ],
+      "rationale": "Generic exact content-encoding classification retains only a fixed enum; no protocol, account data, I/O or logging.",
+      "role": "hal-wrapper"
+    },
+    "lib/miniz/src/GzipStream.h": {
+      "includes": [
+        "MinizConfig.h",
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Bounded caller-owned streaming gzip decoder; no allocation, file, URL, account or application policy. Uses the pinned renamed miniz state to avoid ROM ABI capture.",
+      "role": "retained-library"
+    },
+    "lib/miniz/src/GzipStream.cpp": {
+      "includes": [
+        "GzipStream.h",
+        "algorithm",
+        "cstring",
+        "esp_rom_crc.h"
+      ],
+      "rationale": "Reusable gzip framing/header/CRC/ISIZE/EOF validation and bounded pull decoding; no application, server or credential dependency. ESP ROM CRC accelerates the same generic checksum.",
+      "role": "retained-library"
+    },
+    "src/booksync/server/bookorbit/CatalogClock.h": {
+      "includes": [
+        "cstdint",
+        "string_view"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.cpp": {
+      "includes": [
+        "DeltaRefresh.h",
+        "Logging.h",
+        "algorithm",
+        "cstdio",
+        "cstring",
+        "new"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/server/bookorbit/DeltaRefresh.h": {
+      "includes": [
+        "Catalog.h",
+        "booksync/storage/ProjectionStore.h"
+      ],
+      "rationale": "Approved 0.12 private fast delta: bounded protocol translation, exact ID census and one ProjectionStore commit; no UI/API coupling or catalog-sized allocation.",
+      "role": "server"
+    },
+    "src/booksync/storage/BrowseIndex.cpp": {
+      "includes": [
+        "Arduino.h",
+        "BrowseIndex.h",
+        "Logging.h",
+        "Memory.h",
+        "algorithm",
+        "cstdio",
+        "cstring"
+      ],
+      "rationale": "Disposable generation-scoped primary author/series directories. Serialized worker-only SD access uses bounded external merge runs and checked provenance/checksums; no transport or UI policy. Cold C3 workspace projects metadata without retaining inventory hints.",
+      "role": "storage"
+    },
+    "src/booksync/storage/BrowseIndex.h": {
+      "includes": [
+        "ProjectionStore.h",
+        "booksync/interface/Queries.h"
+      ],
+      "rationale": "Disposable generation-scoped primary author/series directories. Serialized worker-only SD access uses bounded external merge runs and checked provenance/checksums; no transport or UI policy. Cold C3 workspace projects metadata without retaining inventory hints.",
+      "role": "storage"
+    },
+    "lib/hal/LentRange.h": {
+      "includes": [
+        "cstddef",
+        "cstdint"
+      ],
+      "rationale": "Hardware abstraction wrapper: records the framebuffer extent lent to the heap during a network session and, under the heap lock, verifies on return that it is one free block, logging each survivor otherwise. Diagnostic only; no allocation policy.",
+      "role": "hal-wrapper"
+    },
+    "lib/hal/LentRange.cpp": {
+      "includes": [
+        "LentRange.h",
+        "Logging.h",
+        "cstring",
+        "esp_heap_caps.h",
+        "sdkconfig.h"
+      ],
+      "rationale": "Hardware abstraction wrapper: records the framebuffer extent lent to the heap during a network session and, under the heap lock, verifies on return that it is one free block, logging each survivor otherwise. Diagnostic only; no allocation policy.",
+      "role": "hal-wrapper"
+    },
+    "src/activities/SwitchClock.h": {
+      "includes": [
+        "atomic",
+        "cstdint"
+      ],
+      "rationale": "Native runtime: host-testable input-to-frame latency ledger for [PERF] Switch lines. Numbers only; no identities, paths or text.",
+      "role": "retained-runtime"
+    },
+    "src/activities/HomeUnwind.h": {
+      "includes": [],
+      "rationale": "Native runtime: host-testable choice of a live Home under the activity stack, so a Home intent pops instead of rebuilding Home.",
+      "role": "retained-runtime"
+    },
+    "src/booksync/storage/SegmentSlots.h": {
+      "rationale": "Bounded journal recovery: lists the segment slots present in a journal directory so recovery probes only those, never every slot.",
+      "role": "storage"
     }
   },
   "generators": {
@@ -19595,7 +19969,7 @@
     "web": "scripts/build_web.py"
   },
   "pinned": {
-    "freeink-sdk": "1bcdf48d765ddfaabd4c512da7dc00defe27e645",
+    "freeink-sdk": "e35e7680ea4852e91fbede2b851244b4ae9165b9",
     "freeink-sdk-inputs": [
       ".gitattributes",
       ".github/FUNDING.yml",
@@ -20591,6 +20965,7 @@
       "libs/network/SecureNet/test/host/stubs/Client.h",
       "libs/network/SecureNet/test/host/stubs/WiFiClient.h",
       "libs/network/SecureNet/test/host/stubs/base64.h",
+      "libs/network/SecureNet/test/host/test_body_stack.py",
       "libs/network/SecureNet/test/host/test_bulk_request.cpp",
       "libs/network/SecureNet/test/host/test_hostname_evidence.py",
       "libs/network/SecureNet/test/host/test_http_headers.cpp",

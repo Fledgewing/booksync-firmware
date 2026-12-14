@@ -48,6 +48,8 @@ class Credentials final {
   bool loadSource(const char* path);
   bool parse();
   bool decode(std::string_view encoded, size_t limit, bool allowLegacy = false);
+  // Open network, or a password that decodes for this device (left in decoded).
+  bool usableNetwork(std::string_view encoded);
   bool readSnapshot(FsFile& file);
   bool loadSnapshot(storage::PublishPaths paths);
   static bool validateSnapshot(FsFile& file, void* context);

@@ -1,8 +1,249 @@
-## [Unreleased] - 2026-11-27
+## [Unreleased] - 2026-12-06
+
+### Changed
+
+- Home on the X3, X4 and X4 Pro is a new card Home built to be read at arm's length. The status bar shows the time in large bold digits and a drawn battery with its percentage. Below it are a few full-width cards: the book you are reading, your streak and this week, Sync, and Also reading. A Home, Library, Settings tab bar puts every area one tap away. On X3, press Up for Library and Down for Settings. Cards keep their size while data loads. A card with no data says what to do, such as "Sync to load your books", and a never-synced list still opens. Home now refreshes the panel once per change. Its second page, Insights, holds the remaining reading stats.
+
+- Every BookSync page now has one header: a large Back button, a gap from the top edge, and the page title once in large bold. The small "BookSync" brand line, the subtitle and the small caption above each title are gone. The Library hub shows Discover and Recently added as large covers with "All (N)" only when the count is known, then Catalog, Authors, Series and On card as large full-width rows. Browse library and Grouped by series use the same rows and header. Retry appears only when a shelf failed, not while it loads. Book details shows the cover beside the title and hides author, series, description and rating when they are not saved instead of listing them as missing.
+
+- Home on the X4 and X4 Pro shows the approved widget grid again, with only the centred page name in the footer (no Back or tap hints) and a short "--:--" when the clock is not set. Swipe up from the bottom edge, tap the header, or press Right to open Settings; swipe sideways to turn Home pages. The X3 card Home uses the same centred page footer.
+
+- Every BookSync screen on the X3, X4 and X4 Pro now follows one layout standard: a gap below the screen edge before the header (Full sync, Book details, Account, welcome and notice pages no longer start at the very top), a bold full-size Back link, library captions and counts at a readable minimum size instead of 12 px grey-looking text, larger Home widget labels, and a "No books here yet." message on an empty Series view.
+
+- Settings uses one page frame on the menu and every leaf: the same Back header, a top margin below the screen edge, and full-width 62 px rows with bold labels, values on the right and dividers. Long menus page with a bottom pager instead of shrinking rows.
+
+- Store the bundled Bitter Regular reader font losslessly compressed in firmware, preserving the font and its cache identity while restoring OTA flash reserve.
+
+- Normal library refresh uses a fast delta with a timestamp overlap, author/ID census and library-move detection. Tag/genre-only edits and equal-count opaque-list swaps remain Full refresh repairs.
+
+### Added
+
+- Catalog refresh can use validated compressed responses on PSRAM readers, reducing transfer bytes while retaining bounded memory and framing checks.
 
 ### Fixed
 
 - Kindle test bundles include Private connection QR pairing, use KOReader's loader check to guide package selection, and supply real daemon network fixtures for plugin contract tests.
+- Opening the Library right after a sync on the X3 no longer leaves the reader short of memory with a large catalog. After a sync the X3 has little memory to spare, and the Discover and Recently added shelves needed more than it had. On the X3 the Library now shows only Catalog, Authors, Series and On card, in the same rows and style as before, moved up to where the shelves were. On the X3, Series in the Library is a plain list of series rather than cards with book previews. The X4 Pro keeps both shelves; they now keep only the eight books they show instead of a full 24-book page and a full search result, and if Recently added cannot get its memory the hub still shows Discover and says Recently added is unavailable.
+
+- Going from the Library back to Home after a Full refresh no longer takes 15 to 30 seconds on the X3, X4 and X4 Pro. After a new catalog landed, Home counted which saved books are on the card by reopening the catalog index and data files for every book, tens of thousands of card operations on the screen's own loop. It now keeps those files open for each short batch of books and closes them before handling the next button press.
+
+- Screens no longer freeze for about six seconds when a sync starts (at boot, every 15 minutes, or from Sync now). Opening the reading history used to check every one of its 782 possible file slots on the SD card, about 4,000 card lookups, while Home and every screen change waited for the card. It now reads the folder once and checks only the slots that exist. The battery history does the same.
+
+- On the X4 Pro, Settings, its pages and the Home gesture return to the Home already on screen instead of rebuilding it, and library lists with placeholder covers use the fast black-and-white refresh instead of a slow grey one that also forced a full-screen flash on the next screen.
+
+- The Home Sync card no longer says "Could not show this widget's data" after a sync finished while the reader clock was not yet set; it says "Library sync complete".
+
+- On the X3, opening On card from the Library hub no longer runs the reader short of memory. The books on the card open as their own list, and the hub frees its memory until you go back.
+
+- On the X4 Pro, Home no longer goes blank while a sync runs. Sync frees Home's cards for memory; Home now shows a "Syncing library..." card until they return.
+
+- On the X4 Pro, Authors and Series open faster after the first time. The sorted lists are kept until the next sync instead of being rebuilt from every book on each open.
+
+- On the X4 Pro, joining saved Wi-Fi for a sync now sets the clock. Home's time, This week, Streak and Today no longer stay empty after a successful sync.
+
+- A sync that starts after the Tailscale connection has been quiet for a while no longer fails with a connection timeout when the server has already dropped the old WireGuard session. The reader now makes the server confirm the session with a fresh handshake first, which takes a fraction of a second, instead of sending into a dead session for 15 seconds.
+
+- On the X3, a sync no longer leaves small Wi-Fi and TLS objects inside the screen memory it borrows, which could leave too little contiguous memory when the sync finished. The device now checks that the borrowed block comes back whole and logs an error if it does not.
+
+- Sync over Tailscale on the X4 Pro no longer drops the WireGuard handshake when the relay queue fills at start-up (the cause of "Host is unreachable" after upgrading from 0.11). A failed sync now says why: "Couldn't reach your server over Tailscale", "Couldn't connect to Wi-Fi" or "Sync stopped before it finished", instead of ending silently. Setting the clock no longer starts Tailscale, which had left too little memory for the next Wi-Fi scan.
+
+- Upgrading from 0.11.4 (build 1166) keeps saved Wi-Fi: a saved network whose password is not plain text, or a saved network 0.11 could no longer read, no longer makes 0.12 drop every saved network. Readers already on an earlier 0.12 build recover their Wi-Fi on the next boot, and the 0.11 files are never changed.
+
+- On the X4 Pro, a library refresh whose secure connection needs more than its reserved 64 KiB now borrows spare PSRAM instead of stopping with a memory error. The X3 keeps its strict reserve.
+
+- Preserve the cached server route and NVS spare pages when adapting a Pro snapshot for X3 emulator qualification, without changing the retained identity.
+
+- Draw Series list pages with one grayscale display activation, avoiding a second full refresh when opening a series.
+
+- Prepare large saved-library query directories in small, visible steps while Home remains responsive; reuse compact metadata and sorted selections when opening and paging author, reading-state and recently added lists.
+
+- Open and page unfiltered saved All books, Authors and Series views from bounded page reads and checked browse directories instead of rescanning the catalog for each page. Reuse those directories after an unchanged refresh.
+- Restore vertical swipe paging in Library lists, including slower swipes, and complete native grayscale list redraws in one display activation.
+- Split Library screen storage into smaller fallible allocations for constrained readers, and avoid retaining file-transfer hints during metadata-only query/index work.
+
+- Share bounded catalog and queue string codecs across field capacities to retain the firmware flash reserve without changing wire formats or capabilities.
+
+- Bound fingerprinted catalog comparisons to the measured native index section, retaining the fast-delta path without prefetching unrelated payloads. Cover both current and legacy reference formats.
+
+- Keep the verified state CRC across reloads and avoid publishing sync-index/cache metadata from deferred reader statistics, preventing synchronous SD writes under the reader render lock. Simulator reader-loop monitoring now reports stalls even below an earlier boot maximum.
+
+- Read-only catalog decoding checks the exact buffered record end without rewinding the file, reducing SD operations while preserving checksums and append recovery.
+
+- Sequential catalog joins reuse the proven position of their retained reader, avoiding redundant SD seeks while preserving checked fallback after other probes.
+
+- Saved-library queries reuse their settled page instead of keeping a second maximum-sized page, leaving more internal memory for constrained readers after networking.
+
+- Large library refreshes avoid rereading stored data between decoding steps, without another heap buffer.
+
+- PSRAM readers keep short-lived native inspection and delivery metadata out of internal packet memory; constrained readers retain their existing allocation policy.
+
+- Catalog joins reuse a validated reference across repeated aliases and follow either feed direction, reducing SD reads without changing publication files.
+
+- Signed emulator gates wait on the existing shared key lease without polling windows that let later gates repeatedly overtake them.
+- Boot reads an RTC-only UTC calendar without substituting retained system time; display readers keep the preferred system clock and missing RTC hardware cannot establish RTC provenance.
+
+- Constrained Home screens release storage for widgets excluded by their existing profile, preserving contiguous heap after refresh without changing enabled widgets.
+
+- Retained catalog reads share their bounded payload window across the compact index and row, preserving both checksums while avoiding a duplicate SD prefetch and seek.
+
+- Switching Library pages or cancelling a pending query clears its old result without reporting a storage failure; genuine query failures remain errors.
+
+- Copied synthetic loaded tours restore capture permission only after origin and identity validation, and reject existing targets.
+
+- A validated lookup with no server binding keeps the local capture pending without reporting a transport error; malformed and uncertain replies remain errors.
+
+- Interrupted emulator cases retain an explicit failed result instead of inheriting the preceding case during cleanup.
+
+- Saved catalog queries reuse idle path storage for buffered metadata reads, reducing small SD operations without another allocation.
+
+- Catalog refresh narrows validated numeric lookup brackets for gapped IDs, avoiding a full index search after each near miss.
+
+- Emulator qualification shares the upstream identity lease and records the runner bytes actually executed when another worker updates the shared checkout.
+
+- Emulator refresh timing includes early recovery before the selection marker, preventing an understated end-to-end result.
+- Native Library retains touch paging controls, black digits in gray placeholders, and complete titles inside their text slots.
+- Compact widget/status typography stays separate from native screen sizing; wrapped download explanations leave room for their actions.
+- Integration CI installs the retained host dependencies and uses platform-appropriate dead-code linker flags, while keeping strict visual and memory checks.
+
+
+- Signed emulator gates detect concurrent copies of the same network identity and replay interrupted attempts from fresh state.
+
+- Native simulator profiles no longer require the physical-only network-control HAL header.
+
+- Refresh inventories local match-journal routes once per stable worker phase, avoiding repeated missing-file recovery while retaining complete binding checks.
+
+- Native refresh and stack-budget checks use the current borrowed-scratch API and memory helper include path.
+
+- Shuffled catalog metadata probes a validated numeric-position hint before binary search, reducing inventory seeks without using row aliases as identity.
+
+- Unchanged catalog payload comparisons reuse bounded read prefetch without rewriting published bytes.
+
+- Home omits cached statistics, personal, award and dust payloads when those widgets are already excluded by the selected build profile.
+
+- Home allocates the layout editor workspace only for an explicit edit, with safe failure and retry.
+
+- Empty native history no longer retains a 5.5 KiB decoding buffer; nonempty history admits one buffer for its read-only walk and releases it at the end.
+
+- Emulator gates record numeric heap watermarks at screen transitions and stop live refreshes beyond the 30-minute ceiling.
+- Catalog Full and fast delta refreshes reuse only clean, fully consumed connections within an unchanged ownership/trust session. Errors and ownership changes close TLS before releasing borrowed trust. Numeric phase ledgers include connection and handshake counts.
+- Constrained readers preserve foreground heap headroom while restoring the framebuffer after refresh, including heaps with separate free regions.
+- Home keeps native-history and directory-scan scratch out of its warm allocation and uses a separate bounded path record, reducing contiguous memory required after networking. Small S3 workspaces retain PSRAM allocation instead of consuming internal packet memory.
+- Home and Library short touch or Confirm activations run fast delta refresh. Hold for one second for Full refresh. First sync, older baselines and required repair offer Back / Full refresh with Back selected.
+- Counted book labels use “book” for one item across Home, Library, Series and refresh progress.
+- Reduce Library memory on X3 by releasing scan buffers after use and keeping saved-library restore within a smaller allocation.
+- Emulator gates wait for host CPU headroom before control operations, keeping oversubscribed hosts from exhausting control deadlines while retaining the guest-time and heap limits.
+
+- Device clocks apply the configured UTC offset to synchronized system time, and catalog pagination keeps unknown totals open while more rows remain.
+
+- Library releases its cached presentation beneath Book detail and restores the same navigation on return, reducing the foreground peak on X3.
+
+- Refresh catalog reads coalesce small fields using existing scratch memory while preserving exact record boundaries and checksums.
+
+- Refresh workers reuse generation-scoped catalog readers, removing repeated SD opens and payload-header reads while retaining per-row integrity checks.
+
+- Synthetic emulator gates verify consistent numeric catalog totals and page sizes before using an existing fixture.
+
+- Library queries budget ranking storage for the visible page and avoid a remote-row buffer in local lists; catalogs above 10,000 books remain queryable within the storage limit.
+
+- Covered Home and Library screens release regenerable widget/query workspaces before opening a child, preserving the page and navigation while giving X3 enough room for Book detail.
+
+- Emulator stall diagnostics retain executable exception PCs and numeric causes while discarding data registers and fault addresses.
+
+- X3 initializes persistent network control before lending framebuffer memory, so long-lived tasks cannot split the block needed to restore the display.
+
+- Local-file refresh inspection has a budgeted 8 KiB internal worker stack, preventing a pre-request stack overflow; inspection proof storage is retained only for the local scan.
+
+- Catalog payload encoding coalesces small field writes into existing 512-byte scratch blocks without changing on-card bytes or publication barriers.
+
+- Ordered inventory joins check the next exact compact reference before binary search, reducing small SD reads while preserving sparse and reordered lookup.
+
+- Catalog work no longer retains an unused 2 KiB memo buffer or the completed archive setup owner; read-only sweep phases reuse their existing buffers.
+
+- Emulator gates enforce refresh guest-time budgets and can reuse a validated isolated 10,020-book synthetic shape without reseeding it.
+
+- Catalog inventory lookup borrows idle journal scratch to preserve metadata, avoiding a retained duplicate metadata row on X3.
+
+- Refresh reuses its catalog and binding workspaces during local-copy checks, avoiding a second large allocation on X3 while preserving standalone downloads.
+
+- Inventory and metadata checkpoints share one serialized worker buffer while retaining separate durable cursors and the existing publication order.
+
+- Compact catalog indexes keep only reference scratch during refresh; legacy records and Library summaries reserve their larger codec buffer when needed.
+
+- Emulator stall probes select each CPU explicitly, so dual-core diagnostics report both execution locations.
+
+- Storage free-space checks maintain FAT cluster counts instead of repeatedly scanning the card.
+
+- Emulator checks preserve process exit status and fixed control-failure diagnostics before cleanup without retaining private console or register contents.
+
+- Emulator refresh checks retain the main-loop completion result when the progress screen clears between samples or the next scheduled sync starts.
+
+- Queued TCP packets release Wi-Fi receive buffers immediately, so a missing packet can still arrive during long Tailscale refreshes.
+
+- Emulator gates retain externally interrupted attempts and retry the affected scenario from fresh state, preserving valid independent results without retrying firmware failures.
+
+- Full refresh reports completed local-copy checks between catalog passes, so large libraries do not appear stalled at 83%.
+
+- Long Library refreshes stay awake through background publication and teardown, then resume the configured idle-sleep timeout.
+
+- Tailscale keeps relay routing until direct discovery proves the return path, and restores the relay when a direct path goes silent.
+
+- Tailscale renews a silent established tunnel after unanswered data instead of waiting for its keys to expire.
+
+- Emulator gates wait for other tests using the same signed-in identity, reject externally interrupted runs, and stop before upgrading an interrupted baseline.
+
+- Tailscale path discovery and direct-to-relay roaming preserve valid sessions; only traffic requests initiate new sessions.
+
+- Emulator Pro setup wakes initial USB sleep without waiting on a stopped guest clock.
+
+- Sync response bodies allow bounded direct-to-relay recovery without widening connection/header deadlines or accepting incomplete responses.
+
+- Refresh bounds the internal Wi-Fi transmit queue while retaining its receive window and radio capabilities.
+
+- X3 keeps bounded radio queues while refresh uses the released framebuffer for catalog work.
+
+- Long Tailscale jobs can establish a later connection after relay reconnect or key renewal while preserving the initial startup deadline.
+
+- Browse on a text-only Home page now opens the on-device catalog through the existing route.
+
+- Emulator acceptance verifies Library and Book detail navigation, retained post-upgrade refresh, coherent progress, real synthetic server traffic and private copied-state isolation.
+
+- Long series and author display labels keep valid UTF-8 and show truncation without stopping refresh or changing group identity.
+
+- Tailscale refresh no longer waits for a persistent control task to exit before connecting; Pro returns control-session memory between finite jobs.
+
+- Anthologies with more than eight authors no longer stop catalog refresh; their display summary marks omitted names.
+
+- X3 releases cached Home data while refresh borrows its display memory, then restores the saved page after network teardown.
+
+- Catalog refresh reuses row storage and allocates native delivery buffers only while those phases need them; Pro metadata uses PSRAM.
+
+- Canceled refresh responses close cleanly without misreporting intentional navigation as a transport failure.
+
+- Retire stopped Tailscale sessions on Pro so canceled refreshes can finish navigation.
+
+- Home allocates position-decoding scratch only for saved records and reuses a bounded buffer that grows with validated data.
+
+- HTTP catalog reads preserve their streaming chunk size without placing a 2 KiB buffer on the small sync-worker stack.
+
+- Opening refresh progress preserves its running background job; queued navigation waits for teardown without repeatedly dispatching the requesting screen.
+
+- Failed sign-ins distinguish wrong credentials, an unreachable server and other HTTP replies, without exposing private server details.
+
+- Upgrade notice headings reserve their measured line height, preventing overlap with the following explanation.
+
+- Failed or cancelled TCP setup no longer retains a TLS method allocation and pins the sync TLS arena.
+
+- First-time upgrade and sync authority creation no longer reports missing current records as publication errors; damaged existing records still fail validation.
+
+- Large Library refreshes store compact records and reuse unchanged payloads, reducing SD writes while preserving durable page resume and the prior published catalog.
+- Refresh screens distinguish step counters from overall progress, omit uncalibrated time estimates, keep one Back control, and explain how memory-pause recovery works.
+- UI boundary checks no longer misclassify qualified calls and local initializers; Settings translation identifiers stay in the composition root.
+
+- Library refresh resumes durable pages after interruptions while keeping the prior complete catalog available. Start over resumes a valid stage and bypasses a quarantined one.
+- Memory recovery shows Preparing before one saved warm restart, then pauses cleanly if memory is still unavailable. Refresh screens show saved-book counters, named steps and a smoothed estimate with progress that never moves backwards; touch screens omit button hints.
+
+- Library Sync reserves catalog and TLS workspaces before connecting on every reader, reports memory shortages with Retry, and keeps the saved catalog available.
+- Large catalog refreshes avoid full-row binary-search reads and support up to 20,000 streamed books without a whole-library RAM buffer.
 
 - Settings lists only real destinations; Previous restart appears only when a saved restart report exists, and onboarding/confirmation screens are never menu items.
 - The X3 simulator Home preview now supplies the same saved-book fixture data as Pro and checks that Continue Reading, Shelf and Browse load through the real C3 widget loader.
@@ -22,6 +263,10 @@
 - Kindle host tooling gains a basic private-socket daemon for saved sync sign-in, catalog browsing/search, book details and verified EPUB downloads, with a device-bound encrypted vault and SOCKS5/TLS transport. Physical Kindle and KOReader UI integration remain pending.
 
 - Kindle foundation work now has a host-only POSIX storage port, durable local IPC receipts, fault tests, and a service portability audit. No Kindle device support or firmware behavior changes are introduced.
+- Optional numeric refresh ledgers separate network, storage and phase work without retaining account or book data.
+
+
+- Add a fail-closed BookSync 0.12 emulator gate with copied-state upgrade, refresh, screen and settings-stress evidence.
 
 - BookSync supports manual native server account sign-in, saved-session checking and refresh, expiry and retry through its Library adapter. Passwords are transient; sessions use the existing credential store. Back rejects late results. Phone approval awaits a supported issuer contract.
 - Normal BookSync sync refreshes remote progress for every saved, matched book. Newer remote percentages appear in Library and Continue reading; remote 100% or finished state marks the book finished locally without moving its reading position.

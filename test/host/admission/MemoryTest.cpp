@@ -7,6 +7,7 @@
 
 #include "booksync/system/Memory.h"
 #include "esp_heap_caps.h"
+#include "freertos/task.h"
 using namespace booksync;
 extern "C" void* __wrap_esp_mbedtls_mem_calloc(size_t, size_t);
 extern "C" void tailnet_log_emit(const char*, ...) {}
@@ -157,3 +158,129 @@ TEST_F(Memory, C3TlsOverflowAndReserve) {
   EXPECT_EQ(attempts[0] + attempts[1], 0u);
 }
 #endif
+
+TEST_F(Memory, ReservedTlsSurvivesFragmentationWithoutHeapFallback) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  const unsigned before = attempts[0] + attempts[1];
+  freeInternal = 4044;
+  largestInternal = 2292;
+  psramOk = internalOk = false;
+  auto* p = static_cast<unsigned char*>(tlsAllocate(2048));
+  ASSERT_NE(p, nullptr);
+  std::memset(p, 0x5a, 2048);
+  auto* grown = static_cast<unsigned char*>(tlsResize(p, 4096));
+  ASSERT_NE(grown, nullptr);
+  for (unsigned i = 0; i < 2048; ++i) EXPECT_EQ(grown[i], 0x5a);
+  const unsigned internalBefore = attempts[0], psramBefore = attempts[1];
+  EXPECT_EQ(tlsAllocate(128 * 1024), nullptr);  // Exhausted and nothing to spill into.
+  EXPECT_EQ(attempts[0], internalBefore);       // Never the fragmented internal heap.
+#if FREEINK_FB_PSRAM
+  EXPECT_EQ(attempts[1], psramBefore + 1);  // S3 tried a PSRAM spill.
+#else
+  EXPECT_EQ(attempts[1], psramBefore);  // C3 arena stays strict.
+#endif
+  EXPECT_FALSE(releaseSyncTls());  // A live pointer pins the backing storage.
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  tlsRelease(grown);  // Pointer ownership survives a different cleanup task.
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, ReservedTlsIsTaskScopedAndReserveFailureIsFallible) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  psramOk = internalOk = false;
+  EXPECT_FALSE(reserveSyncTls());
+  EXPECT_TRUE(releaseSyncTls());
+  psramOk = internalOk = true;
+  ASSERT_TRUE(reserveSyncTls());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  auto* other = tlsAllocate(128);
+  ASSERT_NE(other, nullptr);
+  const unsigned before = attempts[0] + attempts[1];
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  auto* reserved = tlsAllocate(128);
+  ASSERT_NE(reserved, nullptr);
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  tlsRelease(reserved);
+  EXPECT_TRUE(releaseSyncTls());
+  tlsRelease(other);
+  EXPECT_TRUE(allocations.empty());
+}
+
+#if FREEINK_FB_PSRAM
+// 0.11 #322 regression: the S3 sync arena is a floor, not a ceiling. A TLS
+// allocation larger than what is left in the 64 KiB arena must spill to PSRAM
+// rather than fail the Full refresh as Memory, and never use internal RAM.
+TEST_F(Memory, S3ReservedTlsSpillsToPsramWhenArenaIsFull) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  auto* inArena = tlsAllocate(32 * 1024);
+  ASSERT_NE(inArena, nullptr);
+  const unsigned internalBefore = attempts[0], psramBefore = attempts[1];
+  internalOk = false;
+  auto* spilled = static_cast<unsigned char*>(tlsAllocate(48 * 1024));
+  ASSERT_NE(spilled, nullptr);
+  EXPECT_EQ(attempts[1], psramBefore + 1);
+  EXPECT_EQ(attempts[0], internalBefore);
+  std::memset(spilled, 0x3c, 48 * 1024);
+  auto* grown = static_cast<unsigned char*>(tlsResize(spilled, 96 * 1024));
+  ASSERT_NE(grown, nullptr);
+  for (size_t i = 0; i < 48 * 1024; ++i) ASSERT_EQ(grown[i], 0x3c);
+  tlsRelease(grown);  // Spilled pointers are freed by ownership, not the arena.
+  EXPECT_FALSE(releaseSyncTls());  // The live arena pointer still pins it.
+  tlsRelease(inArena);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+#endif
+
+#if !FREEINK_FB_PSRAM
+TEST_F(Memory, C3ReservedTlsStaysStrictWhenArenaIsFull) {
+  ASSERT_TRUE(installNetworkMemory());
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTls());
+  const unsigned before = attempts[0] + attempts[1];
+  EXPECT_EQ(tlsAllocate(48 * 1024), nullptr);
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}
+TEST_F(Memory, C3UnreservedCryptoKeepsItsOriginalSmallAllocationBehavior) {
+  ASSERT_TRUE(installNetworkMemory());
+  freeInternal = 4044;
+  largestInternal = 2292;
+  auto* p = tlsAllocate(1024);
+  ASSERT_NE(p, nullptr);  // Do not impose the S3 fallback floor on other tasks.
+  EXPECT_EQ(attempts[0], 1u);
+  EXPECT_EQ(attempts[1], 0u);
+  tlsRelease(p);
+  EXPECT_TRUE(allocations.empty());
+}
+#endif
+
+TEST_F(Memory, BootTlsReserveTransfersToWorkerWithoutASecondAllocation) {
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+  ASSERT_TRUE(reserveSyncTlsEarly());
+#if FREEINK_FB_PSRAM
+  const auto before = attempts[0] + attempts[1];
+  psramOk = internalOk = false;
+#else
+  // C3 defers the arena until its admitted worker has parked the display.
+  EXPECT_TRUE(allocations.empty());
+#endif
+  fakeMemoryTask = reinterpret_cast<TaskHandle_t>(2);
+  ASSERT_TRUE(reserveSyncTls());
+#if !FREEINK_FB_PSRAM
+  const auto before = attempts[0] + attempts[1];
+  psramOk = internalOk = false;
+#endif
+  auto* p = tlsAllocate(4096);
+  ASSERT_NE(p, nullptr);
+  EXPECT_EQ(attempts[0] + attempts[1], before);
+  tlsRelease(p);
+  EXPECT_TRUE(releaseSyncTls());
+  EXPECT_TRUE(allocations.empty());
+}

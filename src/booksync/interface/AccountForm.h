@@ -3,6 +3,7 @@
 #include <array>
 
 #include "booksync/interface/AccountView.h"
+#include "booksync/interface/SignInReason.h"
 namespace booksync {
 enum class AccountScene : uint8_t {
   Out = 0,
@@ -26,6 +27,8 @@ struct AccountFormView {
   // Form IDs never repeat; revisions increase for every visible publication.
   uint64_t form = 0, revision = 0;
   AccountScene scene = AccountScene::Out;
+  SignInReason failure = SignInReason::BadReply;
+  uint16_t httpStatus = 0;
 };
 // Transient write-only command input. Never part of a display snapshot.
 // All paths, including refusal, erase every byte before returning.

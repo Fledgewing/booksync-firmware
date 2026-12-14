@@ -5,8 +5,11 @@
 #include <cstring>
 
 #include "booksync/server/bookorbit/LiveCopies.h"
+#include "booksync/server/bookorbit/MatchBindings.h"
 #include "booksync/server/bookorbit/SyncScopes.h"
 #include "booksync/services/BookFileAccess.h"
+#include "booksync/services/RefreshProgress.h"
+#include "booksync/services/SyncOwner.h"
 #include "booksync/storage/ProjectionStore.h"
 #include "booksync/storage/SourceFile.h"
 #include "booksync/system/NetworkPhase.h"
@@ -126,6 +129,72 @@ class LiveAcquisitionTest : public testing::Test {
     return copies.acquire(adapter, http, login, request, selection, observer);
   }
 };
+TEST_F(LiveAcquisitionTest, ReplacementWalkBorrowsCommittedSyncStateAndRejectsWrongScopeOrShortScratch) {
+  storage::ProjectionStore projection(7, 1, scope.scopeTokens());
+  ASSERT_TRUE(projection.recover());
+  MatchBindings bindings(scope.scopeTokens(), [](void*) { return true; }, nullptr);
+  storage::IndexRecord record;
+  std::array<char, SyncOwner::ScratchBytes> scratch;
+  CopyBorrow borrow{projection, bindings, row, record, scratch};
+  EXPECT_TRUE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+  EXPECT_EQ(http.binaries, 0u);
+  EXPECT_EQ(card.handles, 0);
+  borrow.scratch = std::span<char>(scratch).first(scratch.size() - 1);
+  EXPECT_FALSE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+  borrow.scratch = scratch;
+  EXPECT_FALSE(copies.runBorrowed(adapter, http, login, request, {"foreign", "account"}, false, borrow));
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(LiveAcquisitionTest, EmptyBindingRegistrySkipsPayloadReadsButCompletesProgress) {
+  storage::ProjectionStore projection(7, 1, scope.scopeTokens());
+  ASSERT_TRUE(projection.recover());
+  MatchBindings bindings(scope.scopeTokens(), [](void*) { return true; }, nullptr);
+  bindings.enableRegistryHints();
+  ASSERT_TRUE(bindings.prepareRegistryHints());
+  ASSERT_TRUE(bindings.registryKnownEmpty());
+  storage::IndexRecord record;
+  std::array<char, SyncOwner::ScratchBytes> scratch;
+  CopyBorrow borrow{projection, bindings, row, record, scratch};
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  const auto bytes = card.bytesRead;
+  ASSERT_TRUE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+  EXPECT_EQ(card.bytesRead, bytes);
+  EXPECT_EQ(progress.read().done, 3u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(http.binaries, 0u);
+  request.permitted = []() { return false; };
+  EXPECT_FALSE(copies.runBorrowed(adapter, http, login, request, scope.scopeTokens(), false, borrow));
+}
+TEST_F(LiveAcquisitionTest, LocalReplacementWalkReportsCompletedRowsWithoutDownloading) {
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  static uint32_t clock = 0;
+  clock = 0;
+  request.millis = []() { return clock += 1000; };
+  ASSERT_TRUE(copies.run(adapter, http, login, request, scope.scopeTokens(), false));
+  EXPECT_EQ(progress.read().step, RefreshStep::Finishing);
+  EXPECT_EQ(progress.read().percent, 85);
+  EXPECT_EQ(progress.read().done, 3u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(progress.read().etaSeconds, 0u);
+  EXPECT_EQ(http.binaries, 0u);
+  EXPECT_EQ(card.handles, 0);
+}
+TEST_F(LiveAcquisitionTest, CancelledReplacementWalkDoesNotReportUnvisitedRows) {
+  RefreshProgress progress;
+  progress.catalogSample(1, true, 1, 1, 0);
+  request.progress = &progress;
+  request.permitted = []() { return false; };
+  EXPECT_FALSE(copies.run(adapter, http, login, request, scope.scopeTokens(), false));
+  EXPECT_EQ(progress.read().percent, 83);
+  EXPECT_EQ(progress.read().done, 2u);
+  EXPECT_EQ(progress.read().total, 5u);
+  EXPECT_EQ(http.binaries, 0u);
+  EXPECT_EQ(card.handles, 0);
+}
 TEST_F(LiveAcquisitionTest, VerifiedFirstCopyLinksAndResolvesOfflineAfterRestart) {
   const auto result = run();
   ASSERT_EQ(result.state, DownloadState::Complete);
@@ -284,12 +353,24 @@ TEST_F(LiveAcquisitionTest, RecoveredPausedJobIsPublishedAndExactStartResumesIt)
   EXPECT_EQ(http.binaries, 1u);
 }
 TEST_F(LiveAcquisitionTest, PausedLinkDescriptorStillProtectsItsReservedPath) {
-  ASSERT_EQ(run({nullptr,[](void*,DownloadStatus status){if(status.state==DownloadState::Linking)card.readOnly=true;},nullptr}).state,DownloadState::Linking);
-  card.readOnly=false;
+  ASSERT_EQ(run({nullptr,
+                 [](void*, DownloadStatus status) {
+                   if (status.state == DownloadState::Linking) card.readOnly = true;
+                 },
+                 nullptr})
+                .state,
+            DownloadState::Linking);
+  card.readOnly = false;
   std::string path;
-  for(const auto& [name,bytes]:card.files) if(name.ends_with(".epub")) path=name;
-  ASSERT_FALSE(path.empty());EXPECT_TRUE(copies.reservesFile(path.c_str()));EXPECT_FALSE(copies.reservesFile("/other.epub"));
-  ASSERT_TRUE(admission.finish());card.restart();ASSERT_TRUE(copies.recover(request.owner));EXPECT_TRUE(copies.reservesFile(path.c_str()));
+  for (const auto& [name, bytes] : card.files)
+    if (name.ends_with(".epub")) path = name;
+  ASSERT_FALSE(path.empty());
+  EXPECT_TRUE(copies.reservesFile(path.c_str()));
+  EXPECT_FALSE(copies.reservesFile("/other.epub"));
+  ASSERT_TRUE(admission.finish());
+  card.restart();
+  ASSERT_TRUE(copies.recover(request.owner));
+  EXPECT_TRUE(copies.reservesFile(path.c_str()));
 }
 TEST_F(LiveAcquisitionTest, UnknownCopyRecoveryProtectsFilesUntilAuthorityIsRestored) {
   ASSERT_TRUE(admission.finish());

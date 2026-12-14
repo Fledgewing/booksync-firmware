@@ -7,3 +7,6 @@ uint32_t ulTaskNotifyTake(int, uint32_t);
 
 eTaskState eTaskGetState(TaskHandle_t);
 void vTaskSuspend(TaskHandle_t);
+
+inline TaskHandle_t fakeMemoryTask = reinterpret_cast<TaskHandle_t>(1);
+inline TaskHandle_t xTaskGetCurrentTaskHandle() { return fakeMemoryTask; }

@@ -13,7 +13,14 @@
 #include "booksync/storage/SourceAuthority.h"
 #include "booksync/storage/SourcePaths.h"
 namespace booksync::server {
+bool MatchBindings::prepareExactWorkspace() {
+  if (details_) return true;
+  if (details_.init(admitted_, context_)) return true;
+  LOG_ERR("BSC", "Exact binding workspace unavailable");
+  return false;
+}
 bool MatchBindings::route(std::string_view book) {
+  if (!prepareExactWorkspace()) return false;
   storage::Revision digest;
   if (!admitted_ || !admitted_(context_) || book.empty() || book.size() > 20 ||
       !storage::SourceFile::lookupDigest({scope_.server, scope_.account, book}, digest))
@@ -24,25 +31,83 @@ bool MatchBindings::route(std::string_view book) {
     key[i * 2] = hex[digest.bytes[i] >> 4];
     key[i * 2 + 1] = hex[digest.bytes[i] & 15];
   }
-  std::snprintf(paths_[0].data(), paths_[0].size(), "/.booksync/match-%s.journal", key.data());
+  std::snprintf(details_->paths[0].data(), details_->paths[0].size(), "/.booksync/match-%s.journal", key.data());
   for (size_t i = 1; i < 3; ++i)
-    std::snprintf(paths_[i].data(), paths_[i].size(), "%s%s", paths_[0].data(), i == 1 ? ".tmp" : ".bak");
-  return Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
+    std::snprintf(details_->paths[i].data(), details_->paths[i].size(), "%s%s", details_->paths[0].data(),
+                  i == 1 ? ".tmp" : ".bak");
+  if (registryHintsEnabled_ && directoryReady_) return true;
+  const bool ready = Storage.exists("/.booksync") || Storage.mkdir("/.booksync");
+  if (registryHintsEnabled_) directoryReady_ = ready;
+  return ready;
+}
+bool MatchBindings::prepareRegistryHints() {
+  if (!registryHintsEnabled_ || registryHints_.ready()) return true;
+  if (!admitted_ || !admitted_(context_)) return false;
+  registryHints_.reset();
+  auto directory = Storage.open("/.booksync", O_RDONLY);
+  if (!directory || !directory.isDirectory()) {
+    if (directory && !directory.close()) {
+      LOG_ERR("BSC", "Binding directory close failed");
+      return false;
+    }
+    registryHints_.disableAbsenceHints();
+    registryHints_.complete();
+    LOG_INF("BSC", "Binding directory hint unavailable; using exact lookups");
+    return admitted_(context_);
+  }
+  // Canonical registry basenames are at most 82 bytes. Stream the directory;
+  // no filename table, new file format or book-sized routing map is retained.
+  char name[96];
+  bool complete = false, valid = true;
+  while (admitted_(context_)) {
+    auto child = directory.openNextFile();
+    if (!child) {
+      complete = !directory.allocationFailed() && !directory.iterationFailed();
+      break;
+    }
+    const auto size = child.getName(name, sizeof(name));
+    valid = child.close();
+    if (!valid) break;
+    // Include same-named directories too: they must reach normal recovery's
+    // malformed-artifact checks rather than being mistaken for absent files.
+    if (size && size < sizeof(name))
+      registryHints_.add({name, size});
+    else
+      registryHints_.disableAbsenceHints();
+  }
+  const bool closed = directory.close();
+  if (!valid || !closed) {
+    LOG_ERR("BSC", "Binding directory close failed");
+    return false;
+  }
+  if (!admitted_(context_)) return false;
+  if (!complete) {
+    registryHints_.disableAbsenceHints();
+    LOG_INF("BSC", "Binding directory hint incomplete; using exact lookups");
+  }
+  registryHints_.complete();
+  return true;
+}
+bool MatchBindings::registryPossible() {
+  const char* base = std::strrchr(details_->paths[0].data(), '/');
+  return !registryHintsEnabled_ || registryHints_.possible(base ? base + 1 : details_->paths[0].data());
 }
 bool MatchBindings::remember(const storage::JournalEntry& entry, char* scratch, size_t capacity) {
+  registryHints_.reset();
   return (entry.acknowledged & 1) && storeReceipt(entry, scratch, capacity, "matched-source") && retainSource(entry);
 }
 bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
-  auto& opened = workspace_.opened;
-  auto& matched = workspace_.matched;
+  if (!prepareExactWorkspace()) return false;
+  auto& opened = details_->workspace.opened;
+  auto& matched = details_->workspace.matched;
   if (entry.adapter != scope_.server || entry.owner != scope_.account ||
       !reader::Capture::decodeOpen(entry.payload, opened) || !LifecycleMatch::decode(entry.checkpoint, matched) ||
       !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source)
     return false;
   // Reusable opaque lookup only. Its full retained match/capture tuple is
   // verified again by the read-only sweep; this never acknowledges a phase.
-  if (!sourcePaths_.set(scope_, matched.source, ".matched")) return false;
-  storage::LifecycleJournal source(sourcePaths_.paths(), {16384, 1});
+  if (!details_->sourcePaths.set(scope_, matched.source, ".matched")) return false;
+  storage::LifecycleJournal source(details_->sourcePaths.paths(), {16384, 1});
   if (source.recover() != storage::JournalResult::Ok) return false;
   if (source.pending()) return true;
   uint64_t id = 0;
@@ -51,6 +116,8 @@ bool MatchBindings::retainSource(const storage::JournalEntry& entry) {
 }
 bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scratch, size_t capacity,
                                  std::string_view document) {
+  if (!prepareExactWorkspace()) return false;
+  registryHints_.reset();
   constexpr size_t required = 3 * storage::LifecycleJournal::MaxIdentity + storage::LifecycleJournal::MaxPayload +
                               storage::LifecycleJournal::MaxCheckpoint;
   const auto overlaps = [scratch, capacity](std::string_view value) {
@@ -61,8 +128,8 @@ bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scrat
     LOG_ERR("BSS", "Match receipt workspace unavailable or aliases its source");
     return false;
   }
-  auto& matched = workspace_.matched;
-  auto& opened = workspace_.opened;
+  auto& matched = details_->workspace.matched;
+  auto& opened = details_->workspace.opened;
   if (entry.adapter != scope_.server || entry.owner != scope_.account ||
       !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
       !opened.bound || opened.binding.scope != scope_ || opened.binding.source != matched.source)
@@ -75,9 +142,9 @@ bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scrat
   uint64_t id = 0;
   storage::JournalResult next;
   while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
-    auto& prior = workspace_.entry;
-    auto& proof = workspace_.priorProof;
-    auto& source = workspace_.priorOpened;
+    auto& prior = details_->workspace.entry;
+    auto& proof = details_->workspace.priorProof;
+    auto& source = details_->workspace.priorOpened;
     if (registry.read(id, prior, scratch, capacity) != storage::JournalResult::Ok ||
         !LifecycleMatch::decode(prior.checkpoint, proof) || !reader::Capture::decodeOpen(prior.payload, source) ||
         !source.bound || source.binding.scope != scope_ || proof.source != source.binding.source ||
@@ -94,19 +161,22 @@ bool MatchBindings::storeReceipt(const storage::JournalEntry& entry, char* scrat
 bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char* scratch, size_t capacity,
                          uint64_t* file) {
   if (file) *file = 0;
+  if (registryHintsEnabled_ && registryHints_.knownEmpty()) {
+    const auto length = strnlen(row.alias.data(), row.alias.size());
+    return admitted_ && admitted_(context_) && length && length <= 20;
+  }
   if (!route(row.alias.data())) return false;
+  if (!registryPossible()) return true;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return false;
   uint64_t id = 0;
   unsigned candidates = 0;
   storage::SourceIdentity selected{};
   storage::JournalResult next;
-  auto probe = makeUniqueNoThrow<storage::SourceFile>(admitted_, context_);
-  if (!probe) return false;
   while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
-    auto& entry = workspace_.entry;
-    auto& matched = workspace_.matched;
-    auto& opened = workspace_.opened;
+    auto& entry = details_->workspace.entry;
+    auto& matched = details_->workspace.matched;
+    auto& opened = details_->workspace.opened;
     if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
         !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
         !opened.bound || opened.binding.scope != scope_ || matched.source != opened.binding.source)
@@ -116,16 +186,16 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
     if (row.alias.data() != std::string_view(alias)) return false;
     if (opened.path.size() >= out.path.size()) return false;
     // Missing/changed source remains a server-only row, never a guessed path.
-    std::memcpy(candidate_.data(), opened.path.data(), opened.path.size());
-    candidate_[opened.path.size()] = 0;
-    if (closed_ && !closed_(context_, candidate_.data())) return false;
+    std::memcpy(details_->candidate.data(), opened.path.data(), opened.path.size());
+    details_->candidate[opened.path.size()] = 0;
+    if (closed_ && !closed_(context_, details_->candidate.data())) return false;
     storage::Revision actual;
-    if (!probe->fingerprint(candidate_.data(), actual) || actual != matched.source.revision) continue;
+    if (!details_->probe.fingerprint(details_->candidate.data(), actual) || actual != matched.source.revision) continue;
     if (!retainSource(entry)) return false;
     if (++candidates == 1) {
       selected = matched.source;
       if (file) *file = matched.bookFileId;
-      out.path = candidate_;
+      out.path = details_->candidate;
     }
   }
   if (next != storage::JournalResult::NotFound) return false;
@@ -140,16 +210,22 @@ bool MatchBindings::bind(const CatalogRow& row, storage::IndexRecord& out, char*
 }
 storage::MatchStatus MatchBindings::retainedCopyClaim(const CatalogRow& row, std::string_view file, DownloadSpec& out,
                                                       char* scratch, size_t capacity, bool keepRevision) {
+  if (registryHintsEnabled_ && registryHints_.knownEmpty()) {
+    const auto length = strnlen(row.alias.data(), row.alias.size());
+    return admitted_ && admitted_(context_) && length && length <= 20 ? storage::MatchStatus::Missing
+                                                                      : storage::MatchStatus::Invalid;
+  }
   if (!route(row.alias.data())) return storage::MatchStatus::Invalid;
+  if (!registryPossible()) return storage::MatchStatus::Missing;
   storage::LifecycleJournal registry(paths(), {256 * 1024, 8});
   if (registry.recover() != storage::JournalResult::Ok) return storage::MatchStatus::Invalid;
   bool found = false;
   uint64_t id = 0;
   storage::JournalResult next;
   while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
-    auto& entry = workspace_.entry;
-    auto& matched = workspace_.matched;
-    auto& opened = workspace_.opened;
+    auto& entry = details_->workspace.entry;
+    auto& matched = details_->workspace.matched;
+    auto& opened = details_->workspace.opened;
     if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
         !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened) ||
         !opened.bound || opened.binding.scope != scope_ || matched.source != opened.binding.source)
@@ -191,9 +267,9 @@ bool MatchBindings::link(const DownloadSpec& spec, char* scratch, size_t capacit
   bool found = false;
   storage::JournalResult next;
   while ((next = registry.next(scope_.server, scope_.account, id, id)) == storage::JournalResult::Ok) {
-    auto& entry = workspace_.entry;
-    auto& matched = workspace_.matched;
-    auto& opened = workspace_.opened;
+    auto& entry = details_->workspace.entry;
+    auto& matched = details_->workspace.matched;
+    auto& opened = details_->workspace.opened;
     if (registry.read(id, entry, scratch, capacity) != storage::JournalResult::Ok ||
         !LifecycleMatch::decode(entry.checkpoint, matched) || !reader::Capture::decodeOpen(entry.payload, opened))
       return false;

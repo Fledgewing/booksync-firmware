@@ -138,7 +138,7 @@ class SceneLibrary final : public Library {
   }
   Subscription subscribe() const override { return {sequence, 1, true}; }
   CommandStatus submit(Intent intent) override {
-    if (intent == Intent::Sync) ++syncCalls;
+    if (intent == Intent::QuickSync || intent == Intent::Sync) ++syncCalls;
     return CommandStatus::Accepted;
   }
   bool requestWindow(WindowRequest value) override {
@@ -185,6 +185,28 @@ class SceneLibrary final : public Library {
     }
     window.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows + window.count * sizeof(BookRow);
     return true;
+  }
+  void readBookList(WindowRequest request, uint64_t requestId, CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    out.requestId = requestId;
+    const auto& value = window;
+    out.publication = value.publication;
+    out.provenance = value.provenance;
+    out.availability = Availability::Unavailable;
+    if (value.windowCount != 1 || value.bytes > LibraryBytes) return;
+    const auto& span = value.windows[0];
+    if (!(span.request == request) || span.count > 5 || span.first + span.count > value.count) return;
+    out.availability = span.availability;
+    out.matchedBooks = span.total;
+    out.count = span.count;
+    out.bytes = out.count * sizeof(QueryEntry);
+    out.hasMore = request.offset + out.count < span.total;
+    for (unsigned i = 0; i < out.count; ++i) {
+      out.entries[i].book = value.rows[span.first + i];
+      out.entries[i].onDevice =
+          value.fileAvailability[span.first + i] == FileAvailability::OnCard ? QueryTruth::Yes : QueryTruth::No;
+    }
   }
   void readWindow(LibraryWindow& out) const override {
     ++reads;
@@ -242,6 +264,18 @@ class SceneLibrary final : public Library {
   void readQuery(QueryResult& out) const override {
     ++reads;
     out = result;
+  }
+  // The C3 hub's five-row page; like the service, a larger page is Unavailable.
+  void readCompactQuery(CompactQueryResult& out) const override {
+    ++reads;
+    out.clear();
+    static_cast<QueryResultInfo&>(out) = result;
+    if (result.count > out.entries.size()) {
+      out.clear();
+      out.availability = Availability::Unavailable;
+      return;
+    }
+    for (uint16_t i = 0; i < result.count; ++i) out.entries[i] = result.entries[i];
   }
   bool requestCatalogSources(CatalogSourceRequest q) override {
     sources = {};

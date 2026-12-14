@@ -7,6 +7,19 @@
 // Presentation only: callers supply translated labels and cached values. No
 // Library/device-status reads, storage, allocations, or second framebuffer.
 namespace BookSyncPresentation {
+// One layout standard for every BookSync screen (X3 and X4 family share it).
+// Physical pixels; touch targets come from DeviceMetrics::target().
+constexpr int kScreenTopGap = 24;    // bezel-safe gap above every native header
+constexpr int kHeaderPixels = 66;    // Back alone, then a rule; the page title leads the content
+constexpr int kContentGap = 16;      // rule to first content line
+constexpr int kMarginPixels = 18;    // left/right content margin
+constexpr int kRowPixels = 62;       // list rows and settings rows
+constexpr int kActionGap = 14;       // between stacked/side-by-side buttons
+constexpr int kBackLinkPixels = 92;  // surface "‹ Back" tap width (matches the capsule)
+// Smallest text drawn on list/library surfaces. Below this the thin pixel
+// faces lose contrast on e-ink; captions use at least this. Home widgets keep
+// their approved mockup sizes.
+constexpr int kMinTextPixels = 16;
 enum class Type : uint8_t {
   Title,
   Body,
@@ -27,7 +40,10 @@ enum class Type : uint8_t {
   WidgetEyebrow,
   Clock,
   WidgetCount,
-  CoverCaption
+  CoverCaption,
+  // Arm's-length display text (34 px bold cap): Home numbers, the clock and
+  // page titles. ASCII on the X3 compact face; others fall back to UI_12.
+  Display
 };
 struct Frame {
   Rect area;
@@ -37,6 +53,7 @@ struct Frame {
   int16_t safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
   uint8_t footerPixels = 50;
   bool surface = false;
+  bool navigationFooter = false;
   // 0.11 physical-pixel spacing, identical on X3 and the X4 family.
   int unit(int value) const { return value; }
   Rect content() const;
@@ -45,15 +62,22 @@ struct Frame {
   Rect backLink() const;
   Rect icon() const;
   Rect footer() const;
-  Rect row(int y, int height = 62) const;
+  Rect row(int y, int height = kRowPixels) const;
   TouchActionButtons::Layout actions(int y, uint8_t count, bool stacked = true) const;
 };
 static_assert(sizeof(Frame) <= 32);
 static_assert(sizeof(TouchActionButtons::Layout) <= 96);
 Frame frame(const GfxRenderer& renderer, bool touch, bool textDevice);
+#ifdef SIMULATOR
+// Start an ink-audit frame for screens which do not use the shared header.
+void auditFrame(const Frame& frame);
+#endif
 // CSS semantic weight; measurement and painting must use the same style.
 EpdFontFamily::Style weight(Type type);
 int font(Type type, bool textDevice = false);
+// Compact widget/editor specimens retain hinted pixel faces independently of
+// native device screens and their larger text/list spacing.
+int widgetFont(Type type);
 int lineHeight(Type type, bool textDevice = false);
 struct PixelFace {
   int id;
@@ -68,8 +92,20 @@ struct Flow {
   int titleY, bodyY, rowsY, actionsY;
 };
 Flow flow(const GfxRenderer& renderer, const Frame& frame, const char* title, const char* body, unsigned rows = 0,
-          int rowPixels = 62);
+          int rowPixels = kRowPixels);
 Frame surfaceFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
+// Every native screen (settings, Sync Now/Full refresh, account, notices,
+// book details) uses this frame: the header starts kScreenTopGap below the
+// panel edge so the bezel never clips the Back capsule.
+Frame screenFrame(const GfxRenderer& renderer, bool touch, bool textDevice);
+constexpr int kSettingsTopMargin = kScreenTopGap;
+inline Frame settingsFrame(const GfxRenderer& renderer, bool touch, bool textDevice) {
+  return screenFrame(renderer, touch, textDevice);
+}
+// Settings list rows: bold label, value on the right, divider; finger sized.
+constexpr int kSettingsRowPixels = kRowPixels;
+// Shared list pager: "<", "page / pages", ">" outlines across bounds.
+void pager(const GfxRenderer& renderer, const Frame& frame, Rect bounds, unsigned page, unsigned pages);
 Rect dialogBounds(const GfxRenderer& renderer, const Frame& frame, const char* title);
 Rect dialogTitle(const Frame& frame, Rect bounds);
 Rect dialogAction(const Frame& frame, Rect bounds);
@@ -102,6 +138,8 @@ void footer(const GfxRenderer& renderer, const Frame& frame, const char* screen,
 // compose outline with their existing wrapped labels; pill uses the kit value face.
 void outline(const GfxRenderer& renderer, const Frame& frame, Rect bounds, bool focused = false, bool rounded = true);
 void pill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false);
+// Width that fits a pill's label with side padding, never below `minimum`.
+int pillWidth(const GfxRenderer& renderer, const Frame& frame, const char* label, int minimum);
 // Shared keyboard text and symbols retain bounded, profile-aware rendering.
 enum class KeySymbol : uint8_t { None, Erase, Accept };
 void keyboardKey(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, bool focused = false,
@@ -112,6 +150,8 @@ void headerAction(const GfxRenderer& renderer, const Frame& frame, const char* l
 #ifdef SIMULATOR
 using GeometrySink = void (*)(Rect, const char*, bool);
 void setGeometrySink(GeometrySink sink);
+// Report text drawn outside the kit (Home grid) to the same geometry sink.
+void auditText(Rect bounds, const char* label);
 #endif
 void section(const GfxRenderer& renderer, const Frame& frame, Rect container, const char* label);
 void choicePill(const GfxRenderer& renderer, const Frame& frame, Rect bounds, const char* label, const char* value,

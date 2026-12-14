@@ -1,0 +1,24 @@
+{
+  "settings": [
+    "touch:385,40"
+  ],
+  "device": [
+    "touch:200,320"
+  ],
+  "back": [
+    "touch:45,30"
+  ],
+  "library_page": [],
+  "library": [
+    "touch:240,768"
+  ],
+  "detail": [
+    "touch:160,228:1200"
+  ],
+  "on_card": [
+    "touch:350,703"
+  ],
+  "refresh": [
+    "touch:180,381"
+  ]
+}

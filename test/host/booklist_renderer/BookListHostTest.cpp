@@ -114,3 +114,18 @@ TEST(BookListHost, X3KeepsItsExistingThreeTextRowsAndDirectBookSelection) {
   EXPECT_EQ(lib.browses, 0);
   EXPECT_EQ(lib.opened.ordinal, 20);
 }
+TEST(BookListHost, NeverSyncedListStillOpensItsDestination) {
+  // Before the first server sync the card must not be a dead tap: the list
+  // screen opens and shows its own not-synced state.
+  ShelfLibrary lib;
+  WidgetHost host(lib);
+  host.enter();
+  host.pollWidgets();
+  lib.publish(0, 0);
+  lib.data.windows[0].availability = Availability::NotSaved;
+  host.pollWidgets();
+  ASSERT_EQ(host.view(0).viewState, WidgetState::NotSaved);
+  EXPECT_EQ(host.dispatchWidget(0, 0), CommandStatus::Accepted);
+  EXPECT_EQ(lib.browses, 1);
+  EXPECT_EQ(host.dispatchWidget(0, 1), CommandStatus::Unavailable);  // no book rows to open
+}

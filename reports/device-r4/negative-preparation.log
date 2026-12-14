@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<repo>/test/host/catalog_jobs/refresh_integration_contract_test.py", line 16, in <module>
+    assert 'preparation()' in poll and 'RefreshPreparation::Action::Wait' in poll, 'Memory must pass through painted Preparing before settling'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Memory must pass through painted Preparing before settling
