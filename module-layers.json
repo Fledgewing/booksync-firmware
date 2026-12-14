@@ -4928,11 +4928,13 @@
         "cstdint",
         "esp_random.h",
         "lwip/sockets.h",
+        "lwip/tcpip.h",
+        "lwip/timeouts.h",
         "mbedtls/sha256.h",
         "memory",
         "openssl/rand.h"
       ],
-      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic. C3 also takes libstdc++'s first shared_ptr count lock there, a process-wide mutex allocated once and never freed.",
+      "rationale": "F46c2 admitted worker composition, retained source/account authority and durable neutral selection; no paint-path network work. Prepares persistent SDK TCP/IP/event control without enabling or joining the radio, allowing a caller to establish long-lived allocations before lending transient framebuffer memory. C3 warms an unconnected socket and bounded SHA operation before display lending to place persistent first-use locks outside the framebuffer extent; neither operation sends network traffic. C3 also takes libstdc++'s first shared_ptr count lock there, a process-wide mutex allocated once and never freed. On reclaim, C3 releases lwIP's always-on cyclic timers under the TCP/IP core lock and re-arms them after the framebuffer is back, so their periodic re-allocations cannot stay inside the lent extent.",
       "role": "hal-wrapper"
     },
     "lib/hal/HalSystem.cpp": {
