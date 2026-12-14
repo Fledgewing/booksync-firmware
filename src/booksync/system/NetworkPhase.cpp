@@ -119,7 +119,8 @@ bool stop(void*) {
     LOG_ERR("ADMISSION", "Wi-Fi teardown incomplete");
     return false;
   }
-  return true;
+  // Dead TCP state and its timer must be gone before the frame is reclaimed.
+  return HalSyncNetwork::releaseTcp();
 }
 }  // namespace
 Admission& networkAdmission() {

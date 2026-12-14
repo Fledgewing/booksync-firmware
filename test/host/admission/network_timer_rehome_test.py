@@ -38,6 +38,8 @@ void sys_timeouts_init(){assert(locked&&!armed);for(int i=0;i<kTimers;++i) timer
 // One cyclic period: free the expired timeout, then allocate its successor.
 void tick(size_t i){used[timers[i]]=false;timers[i]=take();}
 bool extentWhole(){for(int i=kFrame;i<kFrameEnd;++i) if(used[i]) return false;return true;}
+struct tcp_pcb; tcp_pcb *tcp_active_pcbs=nullptr,*tcp_tw_pcbs=nullptr; void tcp_abort(tcp_pcb*){}
+constexpr uint32_t TCP_TMR_INTERVAL=250; uint32_t sys_now(){return 0;} void sys_check_timeouts(){}
 #include "HalSyncNetwork.h"
 int main(){
  for(int i=0;i<kFrameEnd;++i) used[i]=true;  // low owners + framebuffer
@@ -68,7 +70,7 @@ int main(){
 '''
 with tempfile.TemporaryDirectory(prefix='network-timer-rehome-') as temporary:
     path=Path(temporary)
-    for name in ('Network.h','WiFi.h','esp_random.h','lwip/sockets.h','lwip/tcpip.h','lwip/timeouts.h','mbedtls/sha256.h'):
+    for name in ('Network.h','WiFi.h','esp_random.h','lwip/priv/tcp_priv.h','lwip/sockets.h','lwip/tcp.h','lwip/tcpip.h','lwip/timeouts.h','mbedtls/sha256.h'):
         target=path/name
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text('#pragma once\n')

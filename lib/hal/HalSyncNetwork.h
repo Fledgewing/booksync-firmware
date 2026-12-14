@@ -10,7 +10,9 @@
 #include <WiFi.h>
 #include <esp_random.h>
 #if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
+#include <lwip/priv/tcp_priv.h>
 #include <lwip/sockets.h>
+#include <lwip/tcp.h>
 #include <lwip/tcpip.h>
 #include <lwip/timeouts.h>
 #include <mbedtls/sha256.h>
@@ -94,6 +96,39 @@ inline bool reclaimOutsideTimers(Reclaim&& reclaim) {
   return reclaimed;
 #else
   return reclaim();
+#endif
+}
+// After Wi-Fi OFF every TCP connection is dead, yet lwIP keeps its PCBs
+// (TIME_WAIT for 2*TCP_MSL, closing states until retransmits give up) and,
+// while any exist, re-allocates its on-demand TCP timer every
+// TCP_TMR_INTERVAL (tcpip_tcp_timer, timeouts.c:149-162). Both can sit inside
+// a lent extent, and that timer is not one sys_timeouts_deinit releases.
+// Abort the PCBs, then, once the pending timer is due, run the expired
+// timeouts so it finds no PCBs and frees itself without re-arming. Poll with
+// the radio off until true; false leaves nothing half-done.
+inline bool releaseTcp() {
+#if !defined(SIMULATOR) && defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
+  static bool aborted = false;
+  static uint32_t due = 0;
+  LOCK_TCPIP_CORE();
+  if (!aborted) {
+    while (tcp_tw_pcbs) tcp_abort(tcp_tw_pcbs);
+    while (tcp_active_pcbs) tcp_abort(tcp_active_pcbs);
+    due = sys_now() + TCP_TMR_INTERVAL;
+    aborted = true;
+  }
+  if (static_cast<int32_t>(sys_now() - due) < 0) {
+    UNLOCK_TCPIP_CORE();
+    return false;
+  }
+  sys_check_timeouts();
+  // A PCB registered since the abort re-armed the timer: start over.
+  const bool released = !tcp_tw_pcbs && !tcp_active_pcbs;
+  aborted = false;
+  UNLOCK_TCPIP_CORE();
+  return released;
+#else
+  return true;
 #endif
 }
 inline bool connected() {
