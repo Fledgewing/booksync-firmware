@@ -149,7 +149,11 @@ class CatalogActivity final : public Activity {
   bool allocateCatalog() {
     // Text-only native Book lists admit five rows and borrow the already
     // published source window only while copying them. No second 7.4 KiB window.
-    const bool compact = textOnly_ && entry_.destination == CatalogDestination::BookList;
+    // The text-only (C3) Library hub has no shelves: after a boot sync C3 keeps
+    // only ~12 KiB above its heap floor, so the hub holds a five-row page for
+    // its browse panels and no shelf window, shelf workspace or shelf scan.
+    const bool compact = textOnly_ && (entry_.destination == CatalogDestination::BookList ||
+                                       entry_.destination == CatalogDestination::Library);
     if (compact) {
       compactQueryPage_ = makeUniqueNoThrow<CompactQueryResult>();
       if (compactQueryPage_) catalog_ = makeUniqueNoThrow<CatalogSurface>(library_, *compactQueryPage_);
@@ -667,7 +671,7 @@ class CatalogActivity final : public Activity {
   }
 
   void dashboard() const {
-    const auto& window = catalog_->catalogCovers();
+    const bool shelves = catalog_->catalogShelves();
     auto& label = label_;
     auto& count = count_;
     const auto& summary = catalog_->catalogSummaryValue();
@@ -715,7 +719,9 @@ class CatalogActivity final : public Activity {
     } else
       text(catalogRect(16, 64, 448, 26), message ? message : label, 20, !!message);
     const int first = retry ? 122 : 100, shelfHeight = retry ? 180 : 190;
-    for (uint8_t n = 0; n < 2; ++n) {
+    // A shelf-less hub moves its browse rows up to the status line; no gap.
+    for (uint8_t n = 0; shelves && n < 2; ++n) {
+      const auto& window = catalog_->catalogCovers();
       const int top = first + n * (shelfHeight + 12);
       const auto shelf = catalogRect(16, top, 448, shelfHeight);
       textContainer_ = shelf;
@@ -763,7 +769,7 @@ class CatalogActivity final : public Activity {
     const CatalogCount counts[] = {summary.books, summary.authors, summary.series, summary.onCard};
     const StrId titles[] = {StrId::STR_CATALOG_CATALOG, StrId::STR_HOME_AUTHORS, StrId::STR_HOME_SERIES,
                             StrId::STR_CATALOG_ON_CARD};
-    const int top = first + 2 * (shelfHeight + 12), rowHeight = textOnly_ ? 46 : 50;
+    const int top = first + (shelves ? 2 * (shelfHeight + 12) : 0), rowHeight = textOnly_ ? 46 : 50;
     for (uint8_t n = 0; n < 4; ++n)
       catalogCountRow(catalogRect(16, top + n * rowHeight, 448, rowHeight), I18n::getInstance().get(titles[n]),
                       counts[n], n + 10, n < 3);
@@ -1348,6 +1354,10 @@ class CatalogActivity final : public Activity {
     const auto entered = millis();
     catalog_->enterCatalog(textOnly_, entry_);
     LOG_INF("BSLIST", "Scene panel=%u root=%u", unsigned(catalog_->catalogPanel()), unsigned(catalog_->catalogRoot()));
+    // The shelf-less (text-only) hub has nothing to settle: its four browse
+    // rows read the saved summary. emu012 waits on this line on C3.
+    if (catalog_->catalogPanel() == CatalogSurface::Panel::Dashboard && !catalog_->catalogShelves())
+      LOG_INF("BSC", "Library hub rows=4 shelves=0");
     observeListRequest(entered);
 #ifdef SIMULATOR
     sceneController = catalog_.get();

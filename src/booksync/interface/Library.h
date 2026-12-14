@@ -146,6 +146,12 @@ class Library {
     out.clear();
     out.availability = Availability::Unsupported;
   }
+  // The same published query page, copied into a five-row text-only page. A
+  // settled selection larger than the page reads as Unavailable.
+  virtual void readCompactQuery(CompactQueryResult& out) const {
+    out.clear();
+    out.availability = Availability::Unsupported;
+  }
   // Worker-owned next-N selection. Unregistered providers fail closed; callers
   // never reconstruct selection by scanning their partial visible windows.
   virtual bool requestSeries(SeriesRequest) { return false; }

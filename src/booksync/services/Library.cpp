@@ -55,13 +55,51 @@ struct LocalQueryState {
   explicit LocalQueryState(storage::ProjectionStore& store) : source(store), worker(source.source()) {}
 };
 static_assert(sizeof(LocalQueryState) <= 48 * 1024);
+// The Library hub's two saved-catalog shelves (Discover, Recently added): at
+// most four rows each. Only those rows are kept; readWindow() expands them into
+// the caller's LibraryWindow. The Recently added request is built in the scan
+// worker's own storage and its result is a compact page, so the dashboard never
+// holds a full 24-row window, a full result page or a second request (which
+// made this one ~24 KiB block, beside the scan workspace, on the no-PSRAM X3).
 struct CatalogShelves {
-  LibraryWindow window{};
-  QueryRequest request{};
-  QueryResult result{};
+  static constexpr uint16_t ShelfRows = 4;
+  std::array<BookRow, 2 * ShelfRows> rows{};
+  std::array<FileAvailability, 2 * ShelfRows> fileAvailability{};
+  std::array<WindowSpan, 2> windows{};
+  CompactQueryResult recent{};
+  Provenance provenance{};
+  uint64_t publication = 0;
+  uint32_t total = 0, bytes = 0;
+  uint16_t count = 0;
+  Availability availability = Availability::NotSaved;
+  bool stale = false;
   uint8_t stage = 0;
+  void copyTo(LibraryWindow& out) const {
+    out = {};
+    if (stage != 2) return;
+    out.publication = publication;
+    out.provenance = provenance;
+    out.total = total;
+    out.bytes = bytes;
+    out.count = count;
+    out.availability = availability;
+    out.stale = stale;
+    out.windowCount = uint8_t(windows.size());
+    for (uint16_t i = 0; i < count; ++i) {
+      out.rows[i] = rows[i];
+      out.fileAvailability[i] = fileAvailability[i];
+    }
+    for (uint8_t i = 0; i < windows.size(); ++i) out.windows[i] = windows[i];
+  }
 };
-static_assert(sizeof(CatalogShelves) <= 24 * 1024);
+// Numeric settle evidence for the emulator gate (tools/emu012 library-after-sync).
+void logShelvesSettled([[maybe_unused]] const CatalogShelves& shelves) {
+  LOG_INF("BSC", "Library shelves discover=%u/%u recent=%u/%u", unsigned(shelves.windows[0].count),
+          unsigned(shelves.windows[0].availability), unsigned(shelves.windows[1].count),
+          unsigned(shelves.windows[1].availability));
+}
+static_assert(2 * CatalogShelves::ShelfRows <= LibraryRows);
+static_assert(sizeof(CatalogShelves) <= 8 * 1024);
 // Native cached BMPs only. No network, image generation or paint-time file work.
 struct CachedCovers {
   struct Entry {
@@ -756,16 +794,21 @@ class OfflineLibrary final : public Library {
       local->query.reset();
     }
     if (dashboard) {
-      // <=24 KiB of cached window/query scratch cannot fit on the task stack.
-      // One allocation per dashboard owner; released on navigation/account exit.
-      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      // Shelf rows (<=8 KiB) and the Recently added scan workspace are separate
+      // blocks, released on navigation/account exit. The scan workspace is the
+      // larger one, so it is taken first while the heap is least split. Without
+      // it the hub still shows Discover and marks Recently added unavailable.
+      local->query.reset();
       local->query = makeUniqueNoThrow<LocalQueryState>(*local->remote);
-      if (!local->shelves || !local->query) {
+      local->shelves = makeUniqueNoThrow<CatalogShelves>();
+      if (!local->shelves) {
         LOG_ERR("BSC", "Cannot allocate saved catalog shelf workspace");
-        local->shelves.reset();
         local->query.reset();
         return false;
       }
+      if (!local->query)
+        LOG_ERR("BSC", "Cannot allocate Recently added scan workspace (%u bytes); shelf unavailable",
+                unsigned(sizeof(LocalQueryState)));
       local->pending = batch;
       local->requested = false;
       return true;
@@ -820,6 +863,12 @@ class OfflineLibrary final : public Library {
     else {
       out.clear();
     }
+  }
+  void readCompactQuery(CompactQueryResult& out) const override {
+    if (local && local->query)
+      local->query->worker.copyResult(out);
+    else
+      out.clear();
   }
   void readBatteryWidget(BatteryWidgetValue& out) const override {
     if (local)
@@ -1253,18 +1302,19 @@ class OfflineLibrary final : public Library {
     }
   }
   void readWindow(LibraryWindow& out) const override {
-    if (local && local->shelves) {
-      if (local->shelves->stage == 2)
-        out = local->shelves->window;
-      else
-        out = {};
-    } else if (local)
+    if (local && local->shelves)
+      local->shelves->copyTo(out);
+    else if (local)
       local->model.copyWindow(out);
     else
       out = {};
   }
   LibraryWindow window() const override {
-    if (local && local->shelves) return local->shelves->stage == 2 ? local->shelves->window : LibraryWindow{};
+    if (local && local->shelves) {
+      LibraryWindow out;
+      local->shelves->copyTo(out);
+      return out;
+    }
     return local ? local->model.window() : LibraryWindow{};
   }
   Subscription subscribe() const override { return local ? local->model.subscribe() : Subscription{}; }
@@ -2523,15 +2573,13 @@ void workLocalLibrary() {
   }
   if (BOOKSYNC_WIDGET_DUST && !state.worker.busy() && state.dust && state.dust->tick(currentClock))
     state.model.notifyQueryPublication();
-  if (state.shelves && state.shelves->stage == 0 && state.query && selectedRemote() && !state.openReady) {
-    auto& shelf = *state.shelves;
-    auto& out = shelf.window;
+  if (state.shelves && state.shelves->stage == 0 && selectedRemote() && !state.openReady) {
+    auto& out = *state.shelves;
     auto& index = state.remote->index();
     out.provenance = index.provenance();
     out.total = index.count();
     out.availability = Availability::Ready;
     out.stale = !savedCatalogOnline;
-    out.windowCount = 2;
     out.bytes = sizeof(LibraryWindow) - sizeof(BookRow) * LibraryRows;
     for (unsigned n = 0; n < 2; ++n) {
       out.windows[n].request = state.pending.windows[n];
@@ -2543,7 +2591,8 @@ void workLocalLibrary() {
     // A frozen, evenly spread catalog sample, salted by the published generation.
     // It is discovery, never a fabricated recommendation or server ranking.
     auto& discover = out.windows[0];
-    const uint32_t count = std::min<uint32_t>(index.count(), std::min<uint16_t>(4, discover.request.limit));
+    const uint32_t count =
+        std::min<uint32_t>(index.count(), std::min<uint16_t>(CatalogShelves::ShelfRows, discover.request.limit));
     const uint32_t seed = index.provenance().generation * 2654435761u ^ uint32_t(index.provenance().owner);
     for (uint32_t i = 0; i < count; ++i) {
       const auto rank = (seed % index.count() + i * index.count() / count) % index.count();
@@ -2561,28 +2610,40 @@ void workLocalLibrary() {
       discover.bytes += sizeof(BookRow);
       out.bytes += sizeof(BookRow);
     }
-    shelf.request.requestId = ++state.queryRequestId;
-    shelf.request.limit = std::min<uint16_t>(4, out.windows[1].request.limit);
-    shelf.request.filter.sort = QuerySort::Added;
-    shelf.request.filter.descending = true;
-    state.query->source.directory(state.directory.get());
-    state.query->worker.start(shelf.request);
-    shelf.stage = 1;
+    if (state.query) {
+      auto& request = state.query->worker.stagedRequest();  // Fresh workspace: default request.
+      request.requestId = ++state.queryRequestId;
+      request.limit = std::min<uint16_t>(CatalogShelves::ShelfRows, out.windows[1].request.limit);
+      request.filter.sort = QuerySort::Added;
+      request.filter.descending = true;
+      state.query->source.directory(state.directory.get());
+      state.query->worker.start(request);
+      out.stage = 1;
+    } else {
+      // No scan workspace: Discover stands alone; Recently added says so.
+      out.windows[1].first = out.count;
+      out.availability = out.windows[1].availability = Availability::Unavailable;
+      out.stage = 2;
+      logShelvesSettled(out);
+      state.queryChanged = true;
+    }
   }
   if (state.query && state.query->worker.busy()) {
     state.query->worker.tick();
     if (!state.query->worker.busy()) state.queryChanged = true;
   }
-  if (state.shelves && state.shelves->stage == 1 && state.query && !state.query->worker.busy()) {
-    auto& shelf = *state.shelves;
-    auto& out = shelf.window;
-    state.query->worker.copyResult(shelf.result);
-    const auto& result = shelf.result;
+  if (state.shelves && state.shelves->stage == 1 && (!state.query || !state.query->worker.busy())) {
+    auto& out = *state.shelves;
+    auto& result = out.recent;
+    if (state.query)
+      state.query->worker.copyResult(result);
+    else
+      result.availability = Availability::Unavailable;  // Workspace retired mid-scan.
     auto& recent = out.windows[1];
     recent.first = out.count;
     recent.availability = result.availability;
     if (result.availability == Availability::Ready && result.provenance == out.provenance) {
-      for (uint16_t i = 0; i < result.count && i < 4 && out.count < LibraryRows; ++i) {
+      for (uint16_t i = 0; i < result.count && i < CatalogShelves::ShelfRows && out.count < out.rows.size(); ++i) {
         out.rows[out.count] = result.entries[i].book;
         out.fileAvailability[out.count] =
             result.entries[i].onDevice == QueryTruth::Yes ? FileAvailability::OnCard : FileAvailability::ServerOnly;
@@ -2594,15 +2655,16 @@ void workLocalLibrary() {
     } else {
       out.availability = recent.availability = Availability::Unavailable;
     }
-    shelf.stage = 2;
-    state.query.reset();  // Release the <=48 KiB scan workspace before the dashboard rests.
+    result.clear();
+    out.stage = 2;
+    logShelvesSettled(out);
+    state.query.reset();  // Release the scan workspace before the dashboard rests.
     state.queryChanged = true;
   }
   if (state.queryChanged) {
     state.queryChanged = false;
     state.model.notifyQueryPublication();
-    if (state.shelves && state.shelves->stage == 2)
-      state.shelves->window.publication = state.model.subscribe().sequence;
+    if (state.shelves && state.shelves->stage == 2) state.shelves->publication = state.model.subscribe().sequence;
   }
 }
 bool takeIndexedOpenRequest(std::string& path) {

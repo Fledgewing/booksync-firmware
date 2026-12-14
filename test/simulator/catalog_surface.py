@@ -52,7 +52,12 @@ check(out)
 # masquerades as zero. These checks inspect the production text trace.
 empty = json.loads((out/'library-empty.geometry.json').read_text())
 labels = [v['label'] for v in empty['texts']]
-assert labels.count('No books here yet.') == 2, labels
+# The X3 (no PSRAM) hub has no shelves, only its four browse rows.
+shelves = 0 if profile == 'simulator-X3' else 2
+assert labels.count('No books here yet.') == shelves, labels
+assert all(row in labels for row in ('Catalog', 'Authors', 'Series', 'On card')), labels
+if not shelves:
+    assert not any(x in labels for x in ('Discover', 'Recently added')), labels
 assert not any('Not saved' in x or '—' in x for x in labels), labels
 unknown = json.loads((out/'library-counts-unknown.geometry.json').read_text())
 assert not any('collections' in v['label'] for v in unknown['texts'])

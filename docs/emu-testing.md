@@ -169,6 +169,38 @@ do not label that initial capture as Home in a review or handoff.
   real signed copy (each model its own) and on the
   synthetic X3 baseline (`--x3-baseline e2e`), where the repeat's loopback
   server listens on the port the first pass saved and no tailnet is required.
+* **Library after the boot sync (`library-after-sync`):** clone the state the
+  passing full-refresh scenario published (a reader with the full saved
+  catalog), boot it, wait for the boot sync and any directory preparation to
+  settle, return Home and open the Library hub (X3: the Up button). The route
+  is retried from Home at most three times; proof of entry is a new
+  `[BSLIST] Scene` line (`library-not-entered`).
+  * X4 Pro: the hub's Discover and Recently added shelves read the saved
+    catalog. Proof is `[BSC] Library shelves discover=N/S recent=N/S`
+    (`library-shelves-not-settled` after ten guest minutes), then a heap walk.
+    Both shelves must be Ready (`S`=1) and non-empty
+    (`library-shelves-not-ready`). A `Cannot allocate` line for the shelf or
+    scan workspace fails the case (`library-shelf-allocation-failed`).
+  * X3 (no PSRAM): the hub has no shelves, only its Catalog, Authors, Series
+    and On card rows. Proof is `[BSC] Library hub rows=4 shelves=0`
+    (`library-hub-not-shown`), then a heap walk. On the synthetic baseline the
+    case also saves `library-hub*.png` and requires OCR to find all four row
+    names (`library-hub-rows-missing`). Any `Cannot allocate` line fails it
+    (`library-allocation-failed`).
+
+  The shared floors apply to both. Base 8108d6bbb failed this on the X3 with
+  10,020 books: the hub took one ~19 KiB block for a full window, result page
+  and request beside its scan workspace, could not get it, and the heap fell
+  to 9,812 free / 11,252 largest. After a boot sync the X3 keeps only about
+  12 KiB above its floor (the SDK's network control stays allocated for the
+  rest of the boot), so the X3 hub dropped its shelves. `--only
+  library-after-sync` runs the first full refresh too. Like the repeat it runs
+  on the signed copies and on the synthetic X3 baseline's saved port.
+* **Library with no completed sync (`library-no-sync`, X3 only):** the same
+  cloned catalog, but its saved Wi-Fi is replaced with one that cannot be
+  joined, so the boot sync ends with its visible Wi-Fi failure. That one
+  `[ERR]` line is expected; any other one fails. Then the same X3 hub checks as
+  `library-after-sync`.
 * **PSRAM floor (X4 Pro):** every X4 Pro drive also records `psramMin`, the
   lowest sum of SPIRAM `infoMinFree` across complete heap walks, and fails below
   1536 KiB (`psram-floor`), the floor Orbify's emu-loop uses: 1 MiB catalog floor

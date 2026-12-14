@@ -53,6 +53,8 @@ class CatalogSurface {
   auto restoreCatalogReturn(const ReturnState&) -> bool;
   CatalogSurface(Library& library, QueryResult& catalogResult, LibraryWindow& covers)
       : library_(library), result_(catalogResult.entries), fullResult_(&catalogResult), covers_(&covers) {}
+  // Text-only (C3) pages: a five-row result and no shelf window. Used by native
+  // book lists and by the C3 Library hub, which shows only its browse rows.
   CatalogSurface(Library& library, CompactQueryResult& catalogResult)
       : library_(library), result_(catalogResult.entries), compactResult_(&catalogResult), covers_(nullptr) {}
   static constexpr size_t allocationBytes() {
@@ -109,6 +111,8 @@ class CatalogSurface {
   const CatalogResultView& catalogResult() const { return result_; }
   const CatalogSources& catalogSourcesValue() const { return sources_; }
   const LibraryWindow& catalogCovers() const { return *covers_; }
+  // False for compact pages: the hub has no Discover/Recently added shelves.
+  bool catalogShelves() const { return covers_ != nullptr; }
   const DownloadChoices& catalogChoices() const { return choices_; }
   const DownloadStatus& catalogTransferValue() const { return job_; }
   const BookRow& catalogSelectedBook() const { return selected_; }
@@ -159,6 +163,9 @@ class CatalogSurface {
     if (fullResult_) {
       library_.readQuery(*fullResult_);
       static_cast<QueryResultInfo&>(result_) = *fullResult_;
+    } else if (compactResult_) {
+      library_.readCompactQuery(*compactResult_);
+      static_cast<QueryResultInfo&>(result_) = *compactResult_;
     } else {
       result_.clear();
       result_.availability = Availability::Unsupported;
