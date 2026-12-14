@@ -11,6 +11,8 @@
 #include <esp_random.h>
 #if defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
 #include <lwip/sockets.h>
+#include <lwip/tcpip.h>
+#include <lwip/timeouts.h>
 #include <mbedtls/sha256.h>
 #endif
 #endif
@@ -71,6 +73,27 @@ inline bool warmRadioControls() {
   const bool stopped = WiFi.mode(WIFI_OFF);
   warmed = started && stopped;
   return stopped;
+#endif
+}
+// lwIP re-allocates each always-on cyclic timer (ARP, DHCP coarse, ND6, ...)
+// every period: sys_check_timeouts frees the expired sys_timeo and
+// lwip_cyclic_timer then mallocs a new one (timeouts.c:236-263,
+// MEMP_MEM_MALLOC=1). While a buffer is lent to network work, those 1 Hz
+// re-allocations can move into its freed extent and stay, splitting it. Run
+// the caller's reclaim with the cyclic timers released, then re-arm them so
+// they are placed after the reclaimed buffer. The core lock keeps the TCP/IP
+// task from re-arming any of them in between. Only call after prepareControl.
+template <typename Reclaim>
+inline bool reclaimOutsideTimers(Reclaim&& reclaim) {
+#if !defined(SIMULATOR) && defined(ARDUINO_ARCH_ESP32) && !FREEINK_FB_PSRAM
+  LOCK_TCPIP_CORE();
+  sys_timeouts_deinit();
+  const bool reclaimed = reclaim();
+  sys_timeouts_init();
+  UNLOCK_TCPIP_CORE();
+  return reclaimed;
+#else
+  return reclaim();
 #endif
 }
 inline bool connected() {

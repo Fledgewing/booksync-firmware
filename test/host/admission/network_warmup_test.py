@@ -33,6 +33,9 @@ int mbedtls_sha256_update(mbedtls_sha256_context*,const uint8_t* p,size_t n){
  return dma&&hashOk?0:-1;
 }
 int mbedtls_sha256_finish(mbedtls_sha256_context*,uint8_t*){return 0;}
+#define LOCK_TCPIP_CORE() do {} while(0)
+#define UNLOCK_TCPIP_CORE() do {} while(0)
+void sys_timeouts_init(){} void sys_timeouts_deinit(){}
 #include "HalSyncNetwork.h"
 int main(){
  assert(HalSyncNetwork::prepareControl());
@@ -50,7 +53,7 @@ int main(){
 '''
 with tempfile.TemporaryDirectory(prefix='network-control-warmup-') as temporary:
     path=Path(temporary)
-    for name in ('Network.h','WiFi.h','esp_random.h','lwip/sockets.h','mbedtls/sha256.h'):
+    for name in ('Network.h','WiFi.h','esp_random.h','lwip/sockets.h','lwip/tcpip.h','lwip/timeouts.h','mbedtls/sha256.h'):
         target=path/name
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text('#pragma once\n')
