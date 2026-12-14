@@ -59,6 +59,50 @@ for source in (
 LITERALS.update({"Entering deep sleep", "AfterUSBPower route: returning to sleep"})
 
 
+# Internal DRAM, flash code/rodata, IRAM and ROM: a survivor word in one of these
+# ranges is a heap or code pointer that names the block's owner, never user data.
+HEAP_WORD_RANGES = (
+    (0x3FC80000, 0x3FCE0000),
+    (0x42000000, 0x42800000),
+    (0x3C000000, 0x3C800000),
+    (0x40380000, 0x403E0000),
+    (0x40000000, 0x40060000),
+)
+
+
+def heap_word(word):
+    value = int(word, 16)
+    if value < 0x10000 or any(lo <= value < hi for lo, hi in HEAP_WORD_RANGES):
+        return "%08x" % value
+    return "--------"
+
+
+def heap_split_line(line):
+    """Keep the numeric heap facts of a lent-framebuffer split; mask data words."""
+    split = re.search(
+        r"\[ERR\] \[HEAP\] Lent framebuffer (0x[0-9a-f]{8})\+(\d+) is split by (\d+) live block\(s\)\s*$",
+        line,
+    )
+    if split:
+        return "[ERR] [HEAP] Lent framebuffer %s+%s is split by %s live block(s)" % split.groups()
+    survivor = re.search(
+        r"\[ERR\] \[HEAP\] Survivor in lent framebuffer (0x[0-9a-f]{8}) size=(\d+) "
+        r"words=((?:[0-9a-f-]{8} ){3}[0-9a-f-]{8})\s*$",
+        line,
+    )
+    if survivor:
+        words = " ".join(
+            "--------" if word == "--------" else heap_word(word)
+            for word in survivor[3].split()
+        )
+        return "[ERR] [HEAP] Survivor in lent framebuffer %s size=%s words=%s" % (
+            survivor[1],
+            survivor[2],
+            words,
+        )
+    return None
+
+
 def sanitize(line, redactor):
     delta = re.fullmatch(
         r"(?P<stamp>\[\d+\] )?(?:\[INF\] )?\[BSC\] "
@@ -323,6 +367,9 @@ def sanitize(line, redactor):
     )
     if match:
         return prefix + "[SYNC] result=" + match[1] + " catalog=" + match[2]
+    heap_split = heap_split_line(line)
+    if heap_split:
+        return prefix + heap_split
     if "[ERR]" in line:
         for prefix_text, template in ERROR_TEMPLATES:
             if prefix_text in line:
