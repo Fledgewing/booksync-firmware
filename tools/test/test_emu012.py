@@ -50,6 +50,20 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(m.sanitize(body,parser),body)
             self.assertNotIn('PRIVATE',m.sanitize(body+' PRIVATE',parser))
 
+    def test_lent_framebuffer_split_keeps_survivor_address_size_and_pointer_words(self):
+        split = "[150880] [ERR] [HEAP] Lent framebuffer 0x3fcc0374+52272 is split by 1 live block(s)"
+        self.assertEqual(m.sanitize(split, parser), split)
+        survivor = ("[150880] [ERR] [HEAP] Survivor in lent framebuffer 0x3fcc8a10 size=104 "
+                    "words=00000000 3fcc8a18 4209ab3c c0a80117")
+        kept = m.sanitize(survivor, parser)
+        self.assertEqual(kept, "[150880] [ERR] [HEAP] Survivor in lent framebuffer 0x3fcc8a10 size=104 "
+                               "words=00000000 3fcc8a18 4209ab3c --------")
+        # The telemetry pass sanitizes the sanitized console again.
+        self.assertEqual(m.sanitize(kept, parser), kept)
+        for body in (split + " PRIVATE", survivor + " PRIVATE",
+                     survivor.replace("words=", "words=PRIVATE ")):
+            self.assertNotIn("PRIVATE", m.sanitize(body, parser))
+
     def test_browse_preparation_requires_bounded_numeric_work_and_finishes(self):
         prefix = "[12] [INF] [BSGI] Stage stage=0 done=256 total=10020"
         self.assertEqual(m.browse_preparation(prefix), {"active": True, "token": (0, 256, 10020)})

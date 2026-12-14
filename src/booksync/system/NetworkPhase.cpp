@@ -79,19 +79,25 @@ bool restore(void*) {
   const bool ready = true;
 #else
   size_t reserve = 0;
+  bool lent = false;
 #if !FREEINK_FB_PSRAM
   // Wi-Fi OFF can return before deferred socket/radio frees coalesce. Taking
   // the framebuffer from that temporary extent can strand Home's next owner
   // below the existing contiguous-memory floor. Reserve that separate extent
   // during frame placement; never require both to fit in the same free block.
   if (!display.getFrameBuffer()) {
+    lent = true;
     const auto heap = memorySnapshot();
     const size_t frame = display.getBufferSize();
     reserve = Admission::minimumLargest;
     if (heap.internalFree < frame + Admission::minimumFree + reserve || heap.internalLargest < frame) return false;
   }
 #endif
-  const bool ready = display.restoreNetworkBuffers(reserve, &deferred) && renderer.restoreFrameBufferBinding();
+  // The extent was lent after prepareControl started lwIP; its cyclic timers
+  // must not be inside it when the frame is placed again.
+  const auto reclaim = [&] { return display.restoreNetworkBuffers(reserve, &deferred); };
+  const bool restored = lent ? HalSyncNetwork::reclaimOutsideTimers(reclaim) : reclaim();
+  const bool ready = restored && renderer.restoreFrameBufferBinding();
 #endif
   if (ready) {
     reportMemory("display restored");
@@ -113,7 +119,12 @@ bool stop(void*) {
     LOG_ERR("ADMISSION", "Wi-Fi teardown incomplete");
     return false;
   }
+#ifdef SIMULATOR
   return true;
+#else
+  // Dead TCP state and its timer must be gone before the frame is reclaimed.
+  return HalSyncNetwork::releaseTcp();
+#endif
 }
 }  // namespace
 Admission& networkAdmission() {
