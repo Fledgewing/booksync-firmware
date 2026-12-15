@@ -490,6 +490,8 @@ class Session(r.Session):
 
     def start(self):
         self.host_admissions = [host_diag.wait_host_capacity()]
+        if getattr(self.args, "slow_tailnet", False):
+            self.env["BOOKSYNC_SLOW_TAILNET"] = "1"
         self.identity_stopping = False
         self.identity_conflicts = []
         self.identity_started = time.monotonic()
@@ -580,9 +582,36 @@ Session.command = audited_command
 r.Session = Session
 
 if Path(sys.argv[0]).name.startswith("qemu-system-"):
+    original_trace = r.NetworkTrace
+
+    class DelayedTrace(original_trace):
+        def feed(self, line):
+            if (os.environ.get("BOOKSYNC_SLOW_TAILNET") == "1" and
+                    "[BSS] WiFi connected" in line and not getattr(self, "activated", False)):
+                self.activated = True
+                directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
+                monitor = r.QMP(directory / "fault-control.sock")
+                try:
+                    monitor.call("qom-set", path="/objects/boot-delay", property="status", value="on")
+                    stamp = monitor.call("qom-get", path="/objects/eink-clock", property="ns")
+                    (directory / "fault-receipt.json").write_text(json.dumps({"activatedGuestNs": stamp}) + "\n")
+                finally:
+                    monitor.close()
+            return super().feed(line)
+
+    r.NetworkTrace = DelayedTrace
     original_launch = r.subprocess.Popen
 
     def observed_launch(command, *args, **kwargs):
+        if Path(command[0]).name.startswith("qemu-system-") and "-machine" in command and os.environ.get("BOOKSYNC_SLOW_TAILNET") == "1":
+            command = list(command)
+            index = command.index("-nic") + 1
+            if ",id=" in command[index]:
+                raise ValueError("unexpected-network-id")
+            command[index] += ",id=boot-delay-net"
+            command += ["-object", "filter-buffer,id=boot-delay,netdev=boot-delay-net,queue=all,interval=3000000,status=off",
+                        "-qmp", "unix:" + str(Path(os.environ["BOOKSYNC_CONSOLE"]).with_name("fault.sock")) + ",server=on,wait=off",
+                        "-qmp", "unix:" + str(Path(os.environ["BOOKSYNC_CONSOLE"]).with_name("fault-control.sock")) + ",server=on,wait=off"]
         process = original_launch(command, *args, **kwargs)
         if Path(command[0]).name.startswith("qemu-system-"):
             directory = Path(os.environ["BOOKSYNC_CONSOLE"]).parent
@@ -754,7 +783,8 @@ LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
 LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
 BOOT_SYNC_FAILURES = ("boot-sync-not-settled", "failed-clock-decoded-checkpoint", "home-cards-not-restored",
                       "boot-sync-home-not-shown", "boot-failure-wrong-result", "boot-cancel-not-active",
-                      "boot-cancel-not-prompt", "boot-cancel-clock-unavailable")
+                      "boot-cancel-not-prompt", "boot-cancel-clock-unavailable", "http-before-tailnet-ready",
+                      "tailnet-delay-not-proven", "tailnet-wifi-not-joined", "tailnet-probe-missing", "tailnet-probe-invalid")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -1005,6 +1035,10 @@ def drive(args, binary, scenario, steps, monitor=False):
                 response = ""
             elif steps == ["library-after-sync"] or steps == ["library-no-sync"]:
                 evidence = open_library_after_sync(session)
+                response = ""
+            elif steps == ["boot-tailnet"]:
+                fault = r.module(ROOT / "tools/emu012_tailnet.py", "emu012_tailnet")
+                evidence = fault.observe(sys.modules[__name__], session, binary)
                 response = ""
             elif len(steps) == 1 and steps[0].startswith("boot-sync-"):
                 boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
@@ -2430,7 +2464,7 @@ def clone_synthetic(state, device, target, *, allow_x3=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "boot-sync", "signed-probe", "all"))
+    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "boot-sync", "boot-tailnet", "upgrade-library", "signed-probe", "all"))
     p.add_argument("binary", type=Path)
     p.add_argument("--device", choices=("x4pro", "x3"), default="x4pro")
     p.add_argument(
@@ -2457,9 +2491,9 @@ def main():
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
-    if ns.baseline and ns.scenario != "boot-sync":
-        raise ValueError("baseline mode is only supported by boot-sync")
-    if ns.synthetic_state is not None and ns.scenario not in ("loaded-tour", "boot-sync"):
+    if ns.baseline and ns.scenario not in ("boot-sync", "boot-tailnet", "upgrade-library"):
+        raise ValueError("baseline mode is only supported by boot regressions")
+    if ns.synthetic_state is not None and ns.scenario not in ("loaded-tour", "boot-sync", "upgrade-library"):
         raise ValueError("synthetic copy is only supported by loaded-tour")
     os.umask(0o077)
     emulator = BASE / "toolchains/eink-qemu"
@@ -2495,6 +2529,12 @@ def main():
         )
         return code if unchanged else 1
     binary = ns.binary.resolve()
+    if ns.scenario == "upgrade-library":
+        upgrade = r.module(ROOT / "tools/emu012_upgrade_library.py", "emu012_upgrade_library")
+        return upgrade.run(sys.modules[__name__], ns, output, states)
+    if ns.scenario == "boot-tailnet":
+        fault = r.module(ROOT / "tools/emu012_tailnet.py", "emu012_tailnet")
+        return fault.run(sys.modules[__name__], ns, output, states)
     if ns.scenario == "boot-sync":
         require_matching_elf(binary)
         boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
