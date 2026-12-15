@@ -8,6 +8,8 @@ Admission& networkAdmission();
 void setNetworkReading(bool reading);
 bool networkDisplayReady();
 bool networkTunnelConnecting();
+// Worker-only, scoped to this request's server, before HTTP/trust allocation.
+bool prepareNetworkServer(const char* origin);
 // Monotonic count of Tailscale server connections that got no WireGuard session.
 uint32_t networkTunnelUnreachable();
 void networkAdmissionTick();

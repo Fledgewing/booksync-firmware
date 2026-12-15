@@ -165,6 +165,13 @@ bool networkTunnelConnecting() {
   return tailnet_session_connecting();
 #endif
 }
+bool prepareNetworkServer(const char* origin) {
+#ifdef SIMULATOR
+  return origin && *origin && networkAdmission().permitted();
+#else
+  return networkAdmission().permitted() && tailnet_prepare_http(origin) && networkAdmission().permitted();
+#endif
+}
 uint32_t networkTunnelUnreachable() {
 #ifdef SIMULATOR
   return 0;

@@ -22,7 +22,7 @@
 
 ### Fixed
 
-- Saved library checkpoint checks report progress, read the card in blocks, and stop promptly on cancellation or network failure. Home restores its cards when a sync ends after returning from another screen.
+- Library sync waits for the server's initial Tailscale control session before allocating HTTP and trust workspaces. Saved library checkpoint checks report progress, read the card in blocks, and stop promptly on cancellation or network failure. Home restores its cards when a sync ends after returning from another screen.
 
 - Opening the Library right after a sync on the X3 no longer leaves the reader short of memory with a large catalog. After a sync the X3 has little memory to spare, and the Discover and Recently added shelves needed more than it had. On the X3 the Library now shows only Catalog, Authors, Series and On card, in the same rows and style as before, moved up to where the shelves were. On the X3, Series in the Library is a plain list of series rather than cards with book previews. The X4 Pro keeps both shelves; they now keep only the eight books they show instead of a full 24-book page and a full search result, and if Recently added cannot get its memory the hub still shows Discover and says Recently added is unavailable.
 

@@ -73,6 +73,9 @@ bool s_running = false;       // worker task only
 std::atomic<bool> s_ml_live{false};
 std::atomic<uint32_t> s_session_started{0};
 std::atomic<bool> s_tunnel_ready{false};
+// The preflight and its first TCP connect share one setup window. Only the
+// serialized HTTP borrower sets this; initial startup never gains a retry.
+std::atomic<bool> s_http_prepared{false};
 std::atomic<unsigned> s_connecting{0};
 struct ConnectionWait {
   ConnectionWait() { s_connecting.fetch_add(1); }
@@ -580,6 +583,7 @@ void startMl() {
 #endif
   setStatus(TAILNET_STARTING);
   s_tunnel_ready.store(false);
+  s_http_prepared.store(false);
   s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   const esp_err_t err = microlink_start(s_ml);
   if (err != ESP_OK) {
@@ -1051,7 +1055,8 @@ extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
   // DNS/control/first handshake share the original startup window. Once a
   // tunnel worked, each later TCP connection may need bounded re-establishment
   // after relay reconnect or key expiry; startup age is not a job lifetime.
-  if (s_tunnel_ready.load()) s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
+  const bool prepared = s_http_prepared.exchange(false);
+  if (s_tunnel_ready.load() && !prepared) s_session_started.store(pdTICKS_TO_MS(xTaskGetTickCount()));
   s_last_target.store(ip);
   tailnet_start_on_demand("server connection");
   if (!timeout_ms || !tailnet_service_wait_permitted()) return false;
@@ -1084,6 +1089,14 @@ extern "C" bool tailnet_ensure_peer(uint32_t ip, uint32_t timeout_ms) {
   if (!peerKnown(ip)) return false;
   rememberServer(ip);
   return bringUpTunnelOrRefresh(ip, sessionLeft());
+}
+
+extern "C" bool tailnet_prepare_http_peer(uint32_t ip, uint32_t timeout_ms) {
+  // A preceding preflight can have been canceled before opening a socket.
+  s_http_prepared.store(false);
+  if (!tailnet_ensure_peer(ip, timeout_ms)) return false;
+  s_http_prepared.store(true);
+  return true;
 }
 
 extern "C" void tailnet_get_diag(tailnet_diag_t* out) {

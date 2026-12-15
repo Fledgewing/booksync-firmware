@@ -65,6 +65,11 @@ uint32_t tailnet_unreachable_count(void);
 // The same, logging "<what> waiting for Tailscale (up to N ms)" and the outcome.
 // Never waits on MicroLink's own tasks, lwIP's or the Tailscale worker.
 bool tailnet_wait_connected_for(const char* what, uint32_t timeout_ms);
+// Resolve/classify one server before HTTP/trust allocations. Public addresses
+// do not wait for Tailscale. Initial tailnet control shares the socket hook's
+// existing startup window; the first TCP connect does not renew that window.
+bool tailnet_prepare_http(const char* origin);
+bool tailnet_prepare_http_peer(uint32_t ip, uint32_t timeout_ms);
 
 // Make sure MicroLink tracks the peer at ip (host byte order). On a tailnet
 // larger than its peer table, a peer can be left out; this pins it as the

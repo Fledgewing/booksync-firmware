@@ -16,7 +16,7 @@ code = (
 struct ConnectionWait{};
 int context; int* s_ml=&context;
 std::atomic<uint32_t> s_last_target{0}, s_pin{0}, s_session_started{0};
-std::atomic<bool> s_tunnel_ready{false};
+std::atomic<bool> s_tunnel_ready{false},s_http_prepared{false};
 uint32_t tick=0,handshakeAt=0; bool oneShot=false,permit=true;
 bool tailnet_service_wait_permitted(){return permit;}
 bool microlink_control_oneshot(){return oneShot;}
@@ -53,6 +53,18 @@ int main(){
  assert(!tailnet_ensure_peer(1,30000)); // Initial failure still cannot renew its window.
  permit=false; tick=handshakeAt=0;
  assert(!tailnet_ensure_peer(1,30000)); assert(!tick && !handshakeAt);
+ // Preflight establishes the peer before HTTP allocation; the first actual
+ // TCP connect must not renew that initial setup window.
+ permit=true;oneShot=false;tick=0;s_tunnel_ready=false;s_http_prepared=false;s_session_started=0;
+ assert(tailnet_prepare_http_peer(1,30000));
+ s_tunnel_ready=true;tick=200;
+ assert(tailnet_ensure_peer(1,30000) && s_session_started==0 && !s_http_prepared);
+ tick=250;
+ assert(tailnet_ensure_peer(1,30000) && s_session_started==250); // Later reconnect policy unchanged.
+ tick=90000;
+ assert(tailnet_prepare_http_peer(1,30000) && s_session_started==90000);
+ tick=90050;
+ assert(tailnet_ensure_peer(1,30000) && s_session_started==90000);
 }
 """
 )

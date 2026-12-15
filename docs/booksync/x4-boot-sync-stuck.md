@@ -11,16 +11,18 @@ The diagnostic is `x4pro-7ce8b9f5-stuck-sync-redacted.log`. Its second boot does
 13:54:45, Home is painted at 13:54:47, and Library/Home/Settings input is accepted
 through 13:54:59. A permanently unsettled later boot needs separate evidence.
 
-1. **Network startup.** Wi-Fi readiness alone does not establish a tunnel, but
-   the baseline already waits: `tailnet/shim/TailnetResolver.cpp:120` calls
-   `tailnet_ensure_peer`, whose startup/control/peer/WireGuard barrier is in
-   `tailnet/shim/Tailnet.cpp:1049`. It retains the original 30-second session
-   window and observes cancellation. `src/activities/ActivityManager.cpp:790`
-   revokes networking before entering a non-observer child. The second boot's
-   Library tap at 13:54:08 immediately precedes the failed connection. This is
-   consistent with navigation canceling the wait; it does not prove that the
-   socket bypassed readiness. The first boot also requests sleep. No second
-   readiness window or automatic retry was added.
+1. **Network startup.** Wi-Fi readiness alone does not establish a tunnel.
+   The baseline socket hook already calls `tailnet_ensure_peer`, but only after
+   DeviceHttp has allocated trust/HTTP state. The fix calls a scoped server
+   preflight before those allocations and their heap admission check
+   (`src/booksync/server/bookorbit/Http.cpp:80`). It resolves the server and
+   waits only for a tailnet destination; public servers do not wait for an
+   unrelated tailnet session (`tailnet/shim/TailnetResolver.cpp:102`). The
+   preflight and first TCP connect share the original startup window
+   (`tailnet/shim/Tailnet.cpp:1053`); no extra retry window is granted.
+   Navigation can still cancel the wait. The second boot's Library tap at
+   13:54:08 immediately precedes its failed connection, so the supplied log
+   alone does not distinguish cancellation from transport failure.
 2. **Expensive phase 1.** A full-baseline clock failure used to fall through
    into `ProjectionStore::beginResume` before testing the stopped HTTP session
    again. See `src/booksync/server/bookorbit/LiveSync.cpp:333` and
@@ -46,6 +48,8 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
 
 ## Changes
 
+- Establish the server route before admitting HTTP/trust allocations. Public
+  endpoints retain independent readiness. Cancellation allocates neither owner.
 - Stop before checkpoint recovery when the clock request has stopped HTTP
   admission. A missing optional clock on a still-permitted session continues
   to allow a full baseline.
@@ -62,6 +66,7 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
 
 | Regression | `7ce8b9f5` | Candidate |
 | --- | --- | --- |
+| HTTP/trust allocations follow tailnet readiness | FAIL | PASS |
 | Terminal clock failure stops before checkpoint decoding | FAIL | PASS |
 | 10,020-row checkpoint read limit | FAIL: 440,894 reads | PASS: 30,074 reads |
 | Return Home during busy admission, then restore when idle | FAIL | PASS |
@@ -73,8 +78,9 @@ is fewer SD calls, not less content validation. The row-64 cancellation test
 also proves handle closure, no quarantine, and successful later recovery.
 
 The candidate passes all 89 catalog/progress tests and 91 selected CTest cases
-(including runtime terminal/cancel cases). Existing tunnel late-handshake,
-cached-control retry, cancellation and session-window tests pass unchanged.
+(including runtime terminal/cancel cases). The revised resolver, tunnel late-handshake, cached-control retry, cancellation
+and session-window tests pass, including a preflight/first-connect shared-window
+check. The 45 selected transport/runtime CTest cases pass.
 
 ## Emulator coverage
 
