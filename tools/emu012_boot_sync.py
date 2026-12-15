@@ -1,0 +1,116 @@
+"""Copied synthetic 10k checkpoint failure/cancel/Home regression scenarios."""
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+
+def prepare(m, state):
+    native = state / "checkpoint-source"
+    native.mkdir()
+    image = str(state / "x4pro/sd.img") + "@@1048576"
+    m.quiet(["mcopy", "-s", "-i", image, "::/.booksync", str(native)])
+    binary = state / "checkpoint-fixture"
+    sources = ["storage/ProjectionStore.cpp", "storage/Index.cpp", "storage/Identity.cpp",
+               "storage/FilePublish.cpp", "server/bookorbit/SyncScopes.cpp"]
+    command = [os.environ.get("CXX", "c++"), "-std=c++20", "-O2", "-Wno-deprecated-declarations",
+               "-I" + str(m.ROOT / "test/host/catalog_jobs/posix"), "-I" + str(m.ROOT / "src"),
+               "-I" + str(m.ROOT / "lib/Memory"), str(m.ROOT / "tools/emu012-data/checkpoint_fixture.cpp"),
+               *[str(m.ROOT / "src/booksync" / name) for name in sources], "-o", str(binary)]
+    if sys.platform != "darwin":
+        command += ["-lcrypto"]
+    m.quiet(command)
+    proof = m.quiet([str(binary), str(native)]).strip()
+    if proof != "published=10020 checkpoint=10000 feeds=2":
+        raise ValueError("checkpoint-fixture-not-proven")
+    # Only disposable projection/checkpoint files change, never account/NVS.
+    for path in (native / ".booksync").iterdir():
+        if path.name.startswith(("catalog-", "refresh.control")):
+            m.quiet(["mcopy", "-o", "-i", image, str(path), "::/.booksync/" + path.name])
+    return {"publishedBooks": 10020, "checkpointRows": 10000, "feeds": 2}
+
+
+def observe(m, session, output, mode):
+    if mode == "cancel":
+        # Back is the refresh screen's cancel route. Pro's physical Home key
+        # toggles the light, so it cannot prove refresh cancellation.
+        session.command("do", r"wait-log:sync selected", "press:back")
+    elif mode == "home":
+        # Leave Home while the boot worker owns storage. ActivityManager must
+        # cancel/drain it before opening Library; then return through its result.
+        session.command("do", "touch:240,768", "wait:1", "touch:45,30")
+    for _ in range(12):
+        log = session.log()
+        if re.search(r"\[BSS\] Library sync settled: result=\d+ catalog=[01]", log):
+            break
+        session.command("do", "wait:5", "heap:boot-sync")
+    else:
+        raise ValueError("boot-sync-not-settled")
+    if mode == "failure" and not re.search(r"\[BSS\] Library sync settled: result=6 catalog=0", session.log()):
+        raise ValueError("boot-failure-wrong-result")
+    reads = [int(n) for n in re.findall(r"\[REFRESH\] RIO12 phase=1 halUs=\d+ reads=(\d+)", session.log())]
+    if mode == "failure" and any(n > 2000 for n in reads):
+        raise ValueError("failed-clock-decoded-checkpoint")
+    # Both refresh Back and Library Back return through their normal owners.
+    session.command("do", "press:back", "wait:3")
+    text, shot = m.capture_text(session, "boot-sync-home")
+    if "Syncing library" in text or "Cards return when sync ends" in text:
+        raise ValueError("home-cards-not-restored")
+    if not re.search(m.HOME_TABS, text) or not re.search(
+            r"Continue Reading|Also reading|Reading streak", text, re.IGNORECASE):
+        raise ValueError("boot-sync-home-not-shown")
+    m.r.shutil.copyfile(shot, output / "boot-sync-home.png")
+    return {"settled": True, "homeRestored": True, "checkpointPhaseReads": reads}
+
+
+def qualify_failure(result, log, hits):
+    result["injected503Responses"] = hits
+    if not hits:
+        result["reasons"].append("boot-failure-not-injected")
+    # Only the deliberate dashboard rejection may be exempted. Keep every
+    # other error, reset, progress and memory-floor failure from drive().
+    errors = [line for line in log.splitlines() if "[ERR]" in line and "[GYR] SDK IMU not found" not in line]
+    expected = re.compile(r"(?:\[\d+\] )?\[ERR\] \[CATALOG\] stopped=1 site=0\s*$")
+    if hits and errors and all(expected.fullmatch(line) for line in errors):
+        result["reasons"] = [reason for reason in result["reasons"] if reason != "error-line"]
+    result["ok"] = not result["reasons"]
+
+
+def run(m, ns, output, states):
+    if ns.device != "x4pro" or ns.synthetic_state is None or ns.fixture_state is None:
+        raise ValueError("boot-sync-requires-owned-pro-fixture")
+    seed = states / "checkpoint"
+    port = m.clone_synthetic(ns.synthetic_state, "x4pro", seed)
+    proof = prepare(m, seed)
+    results = []
+    for mode in ("failure", "cancel", "home"):
+        state = states / mode
+        m.clone_synthetic(seed, "x4pro", state)
+        if mode == "home":
+            m.quiet(["mdel", "-i", str(state / "x4pro/sd.img") + "@@1048576",
+                     "::/.booksync/refresh.control*"])
+        proxy = m.start_test_proxy(False, m.fixture_ports(ns.fixture_state), port)
+        try:
+            if mode == "failure":
+                proxy.state.set_rules([{"match": {"path": "^/api/v1/koreader/plugin/catalog/dashboard$"},
+                                        "action": "status", "status": 503, "body": "{}"}])
+            args = m.arguments(state, "x4pro", output, ns.binary.resolve(), True, ns.timeout)
+            args.signed_identity = False
+            args.boot_sync_mode = mode
+            result = m.drive(args, ns.binary.resolve(), "boot-sync-" + mode, ["boot-sync-" + mode])
+            result["checkpointFixture"] = proof
+            if mode == "failure":
+                with proxy.state.lock:
+                    hits = sum(1 for row in proxy.state.entries if row.get("status") == 503)
+                qualify_failure(result, (output / ("boot-sync-" + mode) / "firmware.log").read_text(), hits)
+            m.write_result(output, "boot-sync-" + mode, result)
+            results.append(result)
+            if not result["ok"]:
+                break
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+    (output / "summary.json").write_text(json.dumps({"ok": len(results) == 3 and all(r["ok"] for r in results),
+                                                     "scenarios": results}, indent=2) + "\n")
+    return 0 if len(results) == 3 and all(r["ok"] for r in results) else 1

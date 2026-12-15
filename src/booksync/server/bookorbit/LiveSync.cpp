@@ -269,6 +269,22 @@ bool LiveSync::catalog() {
 }
 bool LiveSync::acquireCatalog(bool rebind) {
   auto* frame = catalogFrame_.get();
+  const storage::ResumeObserver resume{this, [](void* raw, uint32_t done, uint32_t total) {
+                                         auto& self = *static_cast<LiveSync*>(raw);
+                                         if (!workerPermitted(raw)) return false;
+                                         if (self.request_.progress) {
+                                           const auto old = self.request_.progress->read();
+                                           self.request_.progress->sample(
+                                               RefreshStep::Preparing, done, total, old.percent,
+                                               self.request_.millis ? self.request_.millis() : 0);
+                                         }
+#if defined(ARDUINO) && !defined(SIMULATOR)
+                                         // Yield between rows so input/render and sleep cancellation
+                                         // are serviced even during a CPU-heavy saved-prefix check.
+                                         if (!(done % 32)) delay(1);
+#endif
+                                         return workerPermitted(raw);
+                                       }};
   if (!request_.startOver) {
     struct Port final : DeltaPort {
       LiveSync& owner;
@@ -315,11 +331,14 @@ bool LiveSync::acquireCatalog(bool rebind) {
   // which occurred while it was enumerating. Missing server time keeps a full
   // baseline usable but cannot mint a delta checkpoint.
   (void)catalogClock(frame->watermark);
+  // A failed clock request closes SyncHttp's session. Do not validate a saved
+  // multi-thousand-row checkpoint after that terminal transport failure.
+  if (!workerPermitted(this)) return false;
   frame->writing = &frame->inventory;
   frame->request = &request_;
   frame->metadata = false;
   ledger_.phase(frame->pass == 0 ? 1 : frame->pass == 1 ? 5 : 8);
-  if (!frame->inventory.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) ||
+  if (!frame->inventory.beginResume(frame->checkpoint, frame->row, resume) || !frame->update(frame->checkpoint) ||
       !adapter_.resumeCatalog(request_.device, CatalogFeed::Inventory, frame->checkpoint, CatalogFrame::save, frame))
     return false;
   auto* source = adapter_.catalogSource();
@@ -344,7 +363,7 @@ bool LiveSync::acquireCatalog(bool rebind) {
   frame->writing = &frame->store;
   frame->metadata = true;
   ledger_.phase(frame->pass == 0 ? 2 : frame->pass == 1 ? 6 : 9);
-  if (!frame->store.beginResume(frame->checkpoint, frame->row) || !frame->update(frame->checkpoint) || !([&] {
+  if (!frame->store.beginResume(frame->checkpoint, frame->row, resume) || !frame->update(frame->checkpoint) || !([&] {
         if (frame->checkpoint.rows &&
             (!frame->checkpoint.updatedThrough || frame->checkpoint.updatedThrough < frame->watermark))
           frame->watermark = frame->checkpoint.updatedThrough;

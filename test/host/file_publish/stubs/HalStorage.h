@@ -39,6 +39,7 @@ struct FakeCard {
   bool recordEvents = true;
   uint64_t bytesRead = 0, bytesWritten = 0, opens = 0, syncs = 0, usageScans = 0, lookups = 0;
   bool event(const std::string& name) {
+    if (name == "read") ++readCalls;
     if (name == "open") ++opens;
     if (name == "file-sync:before" || name == "fs-sync:before") ++syncs;
     if (!recordEvents) return true;
@@ -51,6 +52,7 @@ struct FakeCard {
     }
     return n != fail;
   }
+  uint64_t readCalls = 0;
   void metadata() {
     if (eager) disk = files;
   }

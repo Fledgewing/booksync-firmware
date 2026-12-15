@@ -452,7 +452,7 @@ def startup_command(command, args):
             if command[i:i + 2] == ["wait:5", "press:power"]:
                 del command[i:i + 2]
                 break
-    if getattr(args, "monitor_refresh", False):
+    if getattr(args, "monitor_refresh", False) or getattr(args, "boot_sync_mode", None):
         # A resumed explicit refresh owns foreground/storage admission. The
         # legacy runner's Home press revokes it; terminal/heap gates still apply.
         bounded = []
@@ -460,7 +460,7 @@ def startup_command(command, args):
             if step == "press:home":
                 continue
             if step == "ready":
-                step = "wait:5"
+                step = "wait:1" if getattr(args, "boot_sync_mode", None) else "wait:5"
             elif isinstance(step, str) and step.startswith("wait-quiet:"):
                 step = "wait:" + step.split(":", 1)[1]
             bounded.append(step)
@@ -750,6 +750,8 @@ REQUEST_FAILURES = ("boot-work-not-settled", "full-refresh-request-not-observed"
 AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync", "library-no-sync")
 LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
 LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
+BOOT_SYNC_FAILURES = ("boot-sync-not-settled", "failed-clock-decoded-checkpoint", "home-cards-not-restored",
+                      "boot-sync-home-not-shown", "boot-failure-wrong-result")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -1001,6 +1003,10 @@ def drive(args, binary, scenario, steps, monitor=False):
             elif steps == ["library-after-sync"] or steps == ["library-no-sync"]:
                 evidence = open_library_after_sync(session)
                 response = ""
+            elif len(steps) == 1 and steps[0].startswith("boot-sync-"):
+                boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
+                evidence = boot.observe(sys.modules[__name__], session, output, steps[0].removeprefix("boot-sync-"))
+                response = ""
             else:
                 response = session.command("do", *steps)
             (output / "steps.jsonl").write_text(response)
@@ -1020,7 +1026,7 @@ def drive(args, binary, scenario, steps, monitor=False):
             evidence["adapterException"] = type(exc).__name__
             evidence["adapterLine"] = traceback.extract_tb(exc.__traceback__)[-1].lineno
             evidence["subprocessFailure"] = dict(LAST_FAILURE)
-            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES + LIBRARY_FAILURES
+            error = (str(exc) if isinstance(exc, ValueError) and str(exc) in REQUEST_FAILURES + LIBRARY_FAILURES + BOOT_SYNC_FAILURES
                      else "emulator-step-failed")
         finally:
             session.stop()
@@ -2419,7 +2425,7 @@ def clone_synthetic(state, device, target, *, allow_x3=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "signed-probe", "all"))
+    p.add_argument("scenario", choices=("probe", "tour", "loaded-tour", "boot-sync", "signed-probe", "all"))
     p.add_argument("binary", type=Path)
     p.add_argument("--device", choices=("x4pro", "x3"), default="x4pro")
     p.add_argument(
@@ -2445,7 +2451,7 @@ def main():
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
-    if ns.synthetic_state is not None and ns.scenario != "loaded-tour":
+    if ns.synthetic_state is not None and ns.scenario not in ("loaded-tour", "boot-sync"):
         raise ValueError("synthetic copy is only supported by loaded-tour")
     os.umask(0o077)
     emulator = BASE / "toolchains/eink-qemu"
@@ -2481,6 +2487,10 @@ def main():
         )
         return code if unchanged else 1
     binary = ns.binary.resolve()
+    if ns.scenario == "boot-sync":
+        require_matching_elf(binary)
+        boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
+        return boot.run(sys.modules[__name__], ns, output, states)
     if ns.scenario == "loaded-tour":
         if ns.synthetic_state is None or ns.fixture_state is None:
             raise ValueError("synthetic state and fixture required")

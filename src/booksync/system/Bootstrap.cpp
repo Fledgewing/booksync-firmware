@@ -1066,7 +1066,13 @@ class ShellActivity final : public Activity {
       const int pad = homecards::Pad, height = 132;
       renderer.drawRoundedRect(a.x, a.y, a.width, height, 2, 12, true);
       cardText({a.x + pad, a.y + 16, a.width - 2 * pad, 40}, tr(STR_HOME_SYNC_RUNNING), CardType::Title);
-      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72}, tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
+      const auto refresh = libraryRefreshView();
+      char count[80];
+      if (refresh.running && refresh.total)
+        std::snprintf(count, sizeof(count), tr(STR_REFRESH_STEP_COUNT_FORMAT),
+                      static_cast<unsigned long>(refresh.done), static_cast<unsigned long>(refresh.total));
+      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72},
+               refresh.running && refresh.total ? count : tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
     }
     paintTabBar();
   }
@@ -5365,6 +5371,8 @@ class ShellActivity final : public Activity {
   void setSceneLayout(HomeSceneLayout layout) { widgetGridScene = layout == HomeSceneLayout::WidgetGrid; }
 #endif
   bool networkCachesParked = false, childCachesParked = false;
+  unsigned long syncProgressAt = 0;
+  uint32_t syncProgressDone = UINT32_MAX;
   uint8_t networkPage = 0;
   void parkNetworkCaches() override {
     if (networkCachesParked || !widgets) return;
@@ -5470,6 +5478,12 @@ class ShellActivity final : public Activity {
 #endif
 
     if (!networkDisplayReady()) return;
+    const auto refresh = libraryRefreshView();
+    if (networkCachesParked && refresh.running && refresh.done != syncProgressDone && millis() - syncProgressAt >= 5000) {
+      syncProgressAt = millis();
+      syncProgressDone = refresh.done;
+      requestUpdate();
+    }
     // An explicit Library reading request takes precedence over optional Home
     // notices. Entry already validated the saved path; consume the intent once.
     if (!editorOnly && takeHomeOpenRequest()) {
@@ -5488,6 +5502,9 @@ class ShellActivity final : public Activity {
     if (!networkAdmission().busy()) {
       RenderLock lock(RenderLock::Mode::Try);
       if (lock.ownsLock()) {
+        // A child can return while a worker still owns storage. Pro keeps its
+        // framebuffer, so no display-restore callback will retry this for us.
+        restoreNetworkCaches();
         publishBatteryHistoryDirectory(batteryMeasurementDirectory());
         workLocalLibrary();
         localWorked = true;

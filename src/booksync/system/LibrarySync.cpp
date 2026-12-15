@@ -255,15 +255,12 @@ SyncCompletion poll(void*) {
     if (canceled.load()) {
       storage::RefreshControl::cancel();
       preparing = false;
-      active = false;
-      attemptPrepared = false;
-      status = SyncStatus::Failed;
-      const auto old = progress.read();
-      progress.publish({RefreshStep::Paused, old.done, old.total, 0, old.percent, false});
-      return SyncCompletion::Memory;  // Hold periodic retry until a new explicit request.
-    }
-    if (preparationState.tick(millis()) == RefreshPreparation::Action::Wait) return SyncCompletion::Pending;
-    if (restartPlanned && (storage::RefreshControl::flags() & storage::RefreshControl::Pending)) {
+      result = SyncWorkResult::Memory;
+      // Join the common settlement path below: restore parked owners, release
+      // workspaces and publish one terminal result even during preparation.
+    } else if (preparationState.tick(millis()) == RefreshPreparation::Action::Wait)
+      return SyncCompletion::Pending;
+    if (!canceled.load() && restartPlanned && (storage::RefreshControl::flags() & storage::RefreshControl::Pending)) {
       LOG_INF("BSC", "Refresh warm restart: spent latch persisted");
 #ifdef SIMULATOR
       std::fflush(nullptr);

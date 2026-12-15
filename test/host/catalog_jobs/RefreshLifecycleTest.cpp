@@ -148,6 +148,59 @@ TEST_F(RefreshLifecycle, Row7600ResumesWithoutReplacingPublishedGenerationOrRewr
   EXPECT_STREQ(data.authors[0].data(), "Distinct author 10020");
   ASSERT_TRUE(resumed.retireStage());
 }
+TEST_F(RefreshLifecycle, TenThousandRowCheckpointUsesBlockReadsAndReportsCancelableProgress) {
+  card.recordEvents = false;
+  static CatalogRow data;
+  IndexRecord index;
+  CatalogCheckpoint cp;
+  {
+    ProjectionStore writer(7, 1, Scope);
+    ASSERT_TRUE(writer.begin());
+    for (unsigned n = 1; n <= 10020; ++n) {
+      row(n, data, index);
+      ASSERT_TRUE(writer.append(data, index));
+    }
+    cp.rows = cp.total = cp.lastId = 10020;
+    ASSERT_TRUE(writer.checkpoint(cp));
+  }
+  struct Progress {
+    unsigned last = 0, calls = 0, stop = UINT32_MAX;
+    static bool sample(void* raw, uint32_t done, uint32_t total) {
+      auto& self = *static_cast<Progress*>(raw);
+      EXPECT_LE(done, total);
+      EXPECT_GE(done, self.last);
+      self.last = done;
+      ++self.calls;
+      return done < self.stop;
+    }
+  } progress;
+  const auto writes = card.bytesWritten;
+  const auto reads = card.readCalls;
+  {
+    ProjectionStore reader(8, 2, Scope);
+    ASSERT_TRUE(reader.beginResume(cp, data, {&progress, Progress::sample}));
+    EXPECT_EQ(progress.last, 10020u);
+    EXPECT_GE(progress.calls, 10020u);
+    // Two bounded index walks plus one block read for each small fixture row;
+    // the former field-by-field decoder takes hundreds of thousands of reads.
+    EXPECT_LT(card.readCalls - reads, 40000u);
+    EXPECT_EQ(card.bytesWritten, writes);
+  }
+  progress = {};
+  progress.stop = 64;
+  {
+    ProjectionStore reader(9, 3, Scope);
+    EXPECT_FALSE(reader.beginResume(cp, data, {&progress, Progress::sample}));
+    EXPECT_EQ(progress.last, 64u);
+    EXPECT_FALSE(RefreshControl::flags() & RefreshControl::Quarantine);
+  }
+  EXPECT_EQ(card.handles, 0);
+  EXPECT_EQ(card.bytesWritten, writes);
+  // Cancel retains the saved prefix intact for the next admitted attempt.
+  ProjectionStore next(10, 4, Scope);
+  ASSERT_TRUE(next.beginResume(cp, data));
+  EXPECT_EQ(cp.rows, 10020u);
+}
 TEST_F(RefreshLifecycle, QuarantineIsDurableBeforeAnyCheckpointOrActiveDecode) {
   static CatalogRow data;
   IndexRecord index;
