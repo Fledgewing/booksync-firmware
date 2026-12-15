@@ -5371,8 +5371,10 @@ class ShellActivity final : public Activity {
   void setSceneLayout(HomeSceneLayout layout) { widgetGridScene = layout == HomeSceneLayout::WidgetGrid; }
 #endif
   bool networkCachesParked = false, childCachesParked = false;
+#if FREEINK_FB_PSRAM
   unsigned long syncProgressAt = 0;
   uint32_t syncProgressDone = UINT32_MAX;
+#endif
   uint8_t networkPage = 0;
   void parkNetworkCaches() override {
     if (networkCachesParked || !widgets) return;
@@ -5478,6 +5480,9 @@ class ShellActivity final : public Activity {
 #endif
 
     if (!networkDisplayReady()) return;
+#if FREEINK_FB_PSRAM
+    // C3 cannot repaint while the worker borrows its framebuffer; keep this
+    // optional live-progress bookkeeping out of its retained Home owner.
     const auto refresh = libraryRefreshView();
     if (networkCachesParked && refresh.running && refresh.done != syncProgressDone &&
         millis() - syncProgressAt >= 5000) {
@@ -5485,6 +5490,7 @@ class ShellActivity final : public Activity {
       syncProgressDone = refresh.done;
       requestUpdate();
     }
+#endif
     // An explicit Library reading request takes precedence over optional Home
     // notices. Entry already validated the saved path; consume the intent once.
     if (!editorOnly && takeHomeOpenRequest()) {
