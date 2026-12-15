@@ -9,6 +9,14 @@ spec.loader.exec_module(boot)
 
 
 class BootSyncTests(unittest.TestCase):
+    def test_cancel_requires_an_active_job_and_the_existing_two_second_deadline(self):
+        self.assertEqual(boot.cancel_latency("[1200] [SYNC] result=2 catalog=0", 1000), 200)
+        for log, reason in (("[900] [SYNC] result=2 catalog=0", "not-active"),
+                            ("[3001] [SYNC] result=2 catalog=0", "not-prompt"),
+                            ("", "clock-unavailable")):
+            with self.assertRaisesRegex(ValueError, reason):
+                boot.cancel_latency(log, 1000)
+
     def test_expected_failure_needs_a_guest_fault_receipt(self):
         result = {"reasons": ["error-line"], "ok": False}
         boot.qualify_failure(result, "[2] [ERR] [CATALOG] stopped=1 site=0", 0)

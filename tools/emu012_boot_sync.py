@@ -1,5 +1,6 @@
 """Copied synthetic 10k checkpoint failure/cancel/Home regression scenarios."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -28,14 +29,22 @@ def prepare(m, state):
     for path in (native / ".booksync").iterdir():
         if path.name.startswith(("catalog-", "refresh.control")):
             m.quiet(["mcopy", "-o", "-i", image, str(path), "::/.booksync/" + path.name])
-    return {"publishedBooks": 10020, "checkpointRows": 10000, "feeds": 2}
+    return {"publishedBooks": 10020, "checkpointRows": 10000, "feeds": 2,
+            "generatorSHA256": hashlib.sha256((m.ROOT / "tools/emu012-data/checkpoint_fixture.cpp").read_bytes()).hexdigest()}
 
 
 def observe(m, session, output, mode):
+    cancel_at = None
     if mode == "cancel":
         # Back is the refresh screen's cancel route. Pro's physical Home key
         # toggles the light, so it cannot prove refresh cancellation.
-        session.command("do", r"wait-log:sync selected", "press:back")
+        session.command("do", r"wait-log:sync selected")
+        response = session.command("do", "mark:boot-sync-cancel", "touch:45,30")
+        rows = [json.loads(line) for line in response.splitlines() if line.startswith("{")]
+        stamps = [row["guest_ms"] for row in rows if type(row.get("guest_ms")) in (int, float)]
+        if not stamps:
+            raise ValueError("boot-cancel-clock-unavailable")
+        cancel_at = min(stamps)
     elif mode == "home":
         # Leave Home while the boot worker owns storage. ActivityManager must
         # cancel/drain it before opening Library; then return through its result.
@@ -50,11 +59,12 @@ def observe(m, session, output, mode):
     terminal = re.search(r"\[SYNC\] result=(\d+) catalog=([01])", session.log())
     if mode == "failure" and terminal.groups() != ("6", "0"):
         raise ValueError("boot-failure-wrong-result")
+    latency = cancel_latency(session.log(), cancel_at) if mode == "cancel" else None
     reads = [int(n) for n in re.findall(r"\[REFRESH\] RIO12 phase=1 halUs=\d+ reads=(\d+)", session.log())]
     if mode == "failure" and any(n > 2000 for n in reads):
         raise ValueError("failed-clock-decoded-checkpoint")
     # Both refresh Back and Library Back return through their normal owners.
-    session.command("do", "press:back", "wait:3")
+    session.command("do", "touch:45,30", "wait:3")
     text, shot = m.capture_text(session, "boot-sync-home")
     if "Syncing library" in text or "Cards return when sync ends" in text:
         raise ValueError("home-cards-not-restored")
@@ -62,7 +72,21 @@ def observe(m, session, output, mode):
             r"Continue Reading|Also reading|Reading streak", text, re.IGNORECASE):
         raise ValueError("boot-sync-home-not-shown")
     m.r.shutil.copyfile(shot, output / "boot-sync-home.png")
-    return {"settled": True, "homeRestored": True, "checkpointPhaseReads": reads}
+    return {"settled": True, "homeRestored": True, "checkpointPhaseReads": reads,
+            "cancelToSettlementGuestMs": latency}
+
+
+def cancel_latency(log, cancel_at):
+    terminal = re.search(r"\[(\d+)\] \[SYNC\] result=\d+ catalog=[01]", log)
+    if terminal is None or cancel_at is None:
+        raise ValueError("boot-cancel-clock-unavailable")
+    latency = int(terminal[1]) - cancel_at
+    if latency < 0:
+        raise ValueError("boot-cancel-not-active")
+    # Existing sleep-drain deadline, not an expanded progress/teardown budget.
+    if latency > 2000:
+        raise ValueError("boot-cancel-not-prompt")
+    return latency
 
 
 def qualify_failure(result, log, hits):
@@ -96,6 +120,11 @@ def run(m, ns, output, states):
             if mode == "failure":
                 proxy.state.set_rules([{"match": {"path": "^/api/v1/koreader/plugin/catalog/dashboard$"},
                                         "action": "status", "status": 503, "body": "{}"}])
+            elif mode == "cancel":
+                # Hold the first request long enough to cancel it deliberately.
+                # The old path then decoded the saved prefix after cancellation.
+                proxy.state.set_rules([{"match": {"path": "^/api/v1/koreader/plugin/catalog/dashboard$"},
+                                        "action": "delay", "ms": 3000}])
             args = m.arguments(state, "x4pro", output, ns.binary.resolve(), True, ns.timeout)
             args.signed_identity = False
             args.boot_sync_mode = mode
@@ -107,11 +136,12 @@ def run(m, ns, output, states):
                 qualify_failure(result, (output / ("boot-sync-" + mode) / "firmware.log").read_text(), hits)
             m.write_result(output, "boot-sync-" + mode, result)
             results.append(result)
-            if not result["ok"]:
+            if not result["ok"] and not ns.baseline:
                 break
         finally:
             proxy.shutdown()
             proxy.server_close()
-    (output / "summary.json").write_text(json.dumps({"ok": len(results) == 3 and all(r["ok"] for r in results),
+    accepted = len(results) == 3 and all(r["ok"] for r in results) and not ns.baseline
+    (output / "summary.json").write_text(json.dumps({"ok": accepted, "baselineOnly": ns.baseline,
                                                      "scenarios": results}, indent=2) + "\n")
-    return 0 if len(results) == 3 and all(r["ok"] for r in results) else 1
+    return 0 if accepted else 1

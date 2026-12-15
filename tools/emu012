@@ -462,8 +462,10 @@ def startup_command(command, args):
             if step == "ready":
                 step = "wait:1" if getattr(args, "boot_sync_mode", None) else "wait:5"
             elif isinstance(step, str) and step.startswith("wait-quiet:"):
-                step = "wait:" + step.split(":", 1)[1]
+                step = "wait:0.1" if getattr(args, "boot_sync_mode", None) else "wait:" + step.split(":", 1)[1]
             bounded.append(step)
+        if getattr(args, "boot_sync_mode", None):
+            bounded[3:3] = ["--input-quiet", "0"]
         return bounded
     if args.device == "x3" and "-bookorbit.1" not in args.binary.name:  # 0.11 release builds (1025, 1142)
         return ["wait:5" if x == "ready" else x for x in command]
@@ -751,7 +753,8 @@ AFTER_FULL_REFRESH = ("full-refresh-repeat", "library-after-sync", "library-no-s
 LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
 LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
 BOOT_SYNC_FAILURES = ("boot-sync-not-settled", "failed-clock-decoded-checkpoint", "home-cards-not-restored",
-                      "boot-sync-home-not-shown", "boot-failure-wrong-result")
+                      "boot-sync-home-not-shown", "boot-failure-wrong-result", "boot-cancel-not-active",
+                      "boot-cancel-not-prompt", "boot-cancel-clock-unavailable")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -1210,7 +1213,9 @@ def browse_preparation(log):
 # first page carries Continue Reading (or the Reading streak / Also reading).
 # While a library sync runs, Home parks its cards behind one Syncing card.
 HOME_TABS = r"(?m)^\W*Home\s+Library\s+Settings\W*$"
-HOME_CONTENT = r"Continue Reading|Also reading|Reading streak|Cards return when sync ends"
+# This recognizes the navigation surface, not populated-card acceptance. The
+# tour's expectations and boot-sync's restoration check still require cards.
+HOME_CONTENT = r"Continue Reading|Also reading|Reading streak|Cards return when sync ends|Syncing library"
 
 
 # Recovery pages (upgrade news, first run) lead with their title directly under
@@ -2445,12 +2450,15 @@ def main():
     )
     p.add_argument("--synthetic-state", type=Path, help="completed test-only synthetic state; copied before use")
     p.add_argument("--trace", action="store_true")
+    p.add_argument("--baseline", action="store_true", help="boot-sync negative control only; never qualifies")
     p.add_argument(
         "--x3-baseline", choices=("signed", "e2e"), default="signed"
     )
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
     ns = p.parse_args()
+    if ns.baseline and ns.scenario != "boot-sync":
+        raise ValueError("baseline mode is only supported by boot-sync")
     if ns.synthetic_state is not None and ns.scenario not in ("loaded-tour", "boot-sync"):
         raise ValueError("synthetic copy is only supported by loaded-tour")
     os.umask(0o077)

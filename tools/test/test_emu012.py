@@ -232,11 +232,13 @@ class AdapterTests(unittest.TestCase):
         commands = []
         session = SimpleNamespace(args=SimpleNamespace(device="x4pro"), log=lambda: "",
                                   command=lambda *a: commands.append(a) or "")
-        home = "16:03 80%\nSyncing library...\nCards return when sync ends\nHome  Library  Settings"
-        with patch.object(m, "capture_text", return_value=(home, Path("unused"))), \
-                patch.object(m.r.shutil, "copyfile"):
-            m.ensure_home(session, Path("unused"))
-        self.assertEqual(commands, [("do", "heap:screen-home")])
+        for status in ("Cards return when sync ends", "This step: 1200 / 10020 books"):
+            commands.clear()
+            home = "16:03 80%\nSyncing library...\n" + status + "\nHome  Library  Settings"
+            with patch.object(m, "capture_text", return_value=(home, Path("unused"))), \
+                    patch.object(m.r.shutil, "copyfile"):
+                m.ensure_home(session, Path("unused"))
+            self.assertEqual(commands, [("do", "heap:screen-home")])
 
     def test_loaded_tour_never_taps_a_row_while_its_list_is_loading(self):
         from types import SimpleNamespace
