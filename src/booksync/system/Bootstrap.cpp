@@ -1069,8 +1069,8 @@ class ShellActivity final : public Activity {
       const auto refresh = libraryRefreshView();
       char count[80];
       if (refresh.running && refresh.total)
-        std::snprintf(count, sizeof(count), tr(STR_REFRESH_STEP_COUNT_FORMAT),
-                      static_cast<unsigned long>(refresh.done), static_cast<unsigned long>(refresh.total));
+        std::snprintf(count, sizeof(count), tr(STR_REFRESH_STEP_COUNT_FORMAT), static_cast<unsigned long>(refresh.done),
+                      static_cast<unsigned long>(refresh.total));
       cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72},
                refresh.running && refresh.total ? count : tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
     }
@@ -5479,7 +5479,8 @@ class ShellActivity final : public Activity {
 
     if (!networkDisplayReady()) return;
     const auto refresh = libraryRefreshView();
-    if (networkCachesParked && refresh.running && refresh.done != syncProgressDone && millis() - syncProgressAt >= 5000) {
+    if (networkCachesParked && refresh.running && refresh.done != syncProgressDone &&
+        millis() - syncProgressAt >= 5000) {
       syncProgressAt = millis();
       syncProgressDone = refresh.done;
       requestUpdate();

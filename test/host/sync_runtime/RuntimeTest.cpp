@@ -279,9 +279,9 @@ TEST_F(Fixture, ExplicitCancelBeforeAdmissionAndDuringWorkerRequiresNewIntent) {
   EXPECT_EQ(starts, 2u);
 }
 TEST_F(Fixture, EveryTerminalFailureSettlesAfterCancelWithoutStartingAnotherWorker) {
-  for (const auto terminal : {SyncCompletion::Unavailable, SyncCompletion::Unreachable, SyncCompletion::ServerBusy,
-                              SyncCompletion::Memory, SyncCompletion::Quarantined, SyncCompletion::SignInRequired,
-                              SyncCompletion::RateLimited}) {
+  for (const auto terminal :
+       {SyncCompletion::Unavailable, SyncCompletion::Unreachable, SyncCompletion::ServerBusy, SyncCompletion::Memory,
+        SyncCompletion::Quarantined, SyncCompletion::SignInRequired, SyncCompletion::RateLimited}) {
     SyncRuntime job{{this, start, cancel, poll}};
     completion = SyncCompletion::Pending;
     const auto before = starts;

@@ -12,9 +12,9 @@ The diagnostic is `x4pro-7ce8b9f5-stuck-sync-redacted.log`. Its second boot does
 through 13:54:59. A permanently unsettled later boot needs separate evidence.
 
 1. **Network startup.** Wi-Fi readiness alone does not establish a tunnel, but
-   the baseline already waits: `tailnet/shim/TailnetResolver.cpp:125` calls
+   the baseline already waits: `tailnet/shim/TailnetResolver.cpp:120` calls
    `tailnet_ensure_peer`, whose startup/control/peer/WireGuard barrier is in
-   `tailnet/shim/Tailnet.cpp:1048`. It retains the original 30-second session
+   `tailnet/shim/Tailnet.cpp:1049`. It retains the original 30-second session
    window and observes cancellation. `src/activities/ActivityManager.cpp:790`
    revokes networking before entering a non-observer child. The second boot's
    Library tap at 13:54:08 immediately precedes the failed connection. This is
@@ -39,7 +39,7 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
    permanent hang in the supplied second boot.
 4. **Sleep drain.** Sleep revokes admission and allows two seconds for owners
    to drain (`src/booksync/system/SleepRuntime.cpp:37`,
-   `src/booksync/services/Sleep.h:11`). Uninterruptible saved-prefix validation
+   `src/booksync/services/Sleep.h:10`). Uninterruptible saved-prefix validation
    can outlive that interval. The expiry intentionally retains live I/O
    ownership rather than freeing a worker's files/buffers. The fix makes that
    work interruptible; it does not extend sleep's deadline or force deletion.

@@ -839,7 +839,8 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch, Re
           return self.payload_.seekSet(size_t(at)) &&
                  compactIndexCodec(self.payload_, nullptr, false, false, false, &indexHash, nullptr, bytes, &window) &&
                  indexHash == ref.indexHash &&
-                 rowCodec(self.payload_, *ctx.row, false, true, true, false, false, &rowHash, nullptr, bytes, &window) &&
+                 rowCodec(self.payload_, *ctx.row, false, true, true, false, false, &rowHash, nullptr, bytes,
+                          &window) &&
                  rowHash == ref.rowHash && readWindowEndsAt(self.payload_, &window, at + ref.bytes);
         },
         &prefix);
