@@ -42,12 +42,13 @@ def observe(m, session, output, mode):
         session.command("do", "touch:240,768", "wait:1", "touch:45,30")
     for _ in range(12):
         log = session.log()
-        if re.search(r"\[BSS\] Library sync settled: result=\d+ catalog=[01]", log):
+        if re.search(r"\[SYNC\] result=\d+ catalog=[01]", log):
             break
         session.command("do", "wait:5", "heap:boot-sync")
     else:
         raise ValueError("boot-sync-not-settled")
-    if mode == "failure" and not re.search(r"\[BSS\] Library sync settled: result=6 catalog=0", session.log()):
+    terminal = re.search(r"\[SYNC\] result=(\d+) catalog=([01])", session.log())
+    if mode == "failure" and terminal.groups() != ("6", "0"):
         raise ValueError("boot-failure-wrong-result")
     reads = [int(n) for n in re.findall(r"\[REFRESH\] RIO12 phase=1 halUs=\d+ reads=(\d+)", session.log())]
     if mode == "failure" and any(n > 2000 for n in reads):

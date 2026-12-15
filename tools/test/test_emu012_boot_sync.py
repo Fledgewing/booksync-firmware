@@ -25,7 +25,7 @@ class BootSyncTests(unittest.TestCase):
         self.assertFalse(result["ok"])
 
     def test_failure_must_settle_as_server_busy_before_home_can_pass(self):
-        for text in ("", "[BSS] Library sync settled: result=0 catalog=1"):
+        for text in ("", "[SYNC] result=0 catalog=1", "[SYNC] result=0 catalog=1\n[SYNC] result=6 catalog=0"):
             commands = []
             session = SimpleNamespace(log=lambda: text, command=lambda *args: commands.append(args))
             with self.assertRaisesRegex(ValueError, "boot-sync-not-settled|boot-failure-wrong-result"):
@@ -33,7 +33,7 @@ class BootSyncTests(unittest.TestCase):
             self.assertLessEqual(len(commands), 12)
 
     def test_old_checkpoint_read_storm_is_rejected_before_a_home_screenshot(self):
-        log = ("[BSS] Library sync settled: result=6 catalog=0\n"
+        log = ("[SYNC] result=6 catalog=0\n"
                "[REFRESH] RIO12 phase=1 halUs=1 reads=677962 readBytes=8927399")
         session = SimpleNamespace(log=lambda: log)
         with self.assertRaisesRegex(ValueError, "failed-clock-decoded-checkpoint"):
