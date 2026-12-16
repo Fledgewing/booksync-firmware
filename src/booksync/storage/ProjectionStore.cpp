@@ -725,7 +725,8 @@ bool ProjectionStore::checkpoint(const CatalogCheckpoint& cp) {
   RefreshControl::put(b.data() + 1404, RefreshControl::sum(b.data(), 1404), 4);
   return out.write(b.data(), b.size()) && out.finish();
 }
-bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
+bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch, ResumeObserver observer) {
+  if (!observer.sample(0, 0)) return false;
   cp.cursor.fill(0);
   cp.rows = 0;
   cp.page = 1;
@@ -788,6 +789,7 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
       cp.rows == index_.count())
     return true;
   const uint32_t prior = index_.ready() ? index_.provenance().generation : 0;
+  if (!observer.sample(0, cp.rows)) return false;
   if (pendingGeneration_ != prior + 1 ||
       !openIndexWriter({pendingGeneration_, CacheEpoch, namespace_, 0}, true, pendingCount_)) {
     RefreshControl::quarantine(false);
@@ -809,26 +811,42 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     struct Prefix {
       ProjectionStore* store;
       CatalogRow* row;
+      ResumeObserver observer;
+      uint32_t done, total;
+      bool canceled = false;
     };
-    Prefix prefix{this, &scratch};
+    Prefix prefix{this, &scratch, observer, 0, cp.rows};
     const bool checked = index_.validatePending(
         [](void* raw, const IndexReference& ref) {
           auto& ctx = *static_cast<Prefix*>(raw);
           auto& self = *ctx.store;
+          if (!ctx.observer.sample(ctx.done, ctx.total)) {
+            ctx.canceled = true;
+            return false;
+          }
           const auto at = ref.offset & ~PackBit;
           if (uint8_t(ref.offset >> 63) != self.packSlot_ || at < HeaderBytes || at > self.packEnd_ ||
               ref.bytes > self.packEnd_ - at)
             return false;
           uint32_t indexHash = 0, rowHash = 0;
+          // Checkpoint fields have been adopted already. Reuse their bounded
+          // owner for both decoders instead of one SD read per encoded field.
+          auto* bytes = self.checkpointScratch_->bytes.data();
+          ReadWindow window{bytes};
+          window.capacity = self.checkpointScratch_->bytes.size();
+          window.limit = at + ref.bytes;
+          ++ctx.done;
           return self.payload_.seekSet(size_t(at)) &&
-                 compactIndexCodec(self.payload_, nullptr, false, false, false, &indexHash) &&
+                 compactIndexCodec(self.payload_, nullptr, false, false, false, &indexHash, nullptr, bytes, &window) &&
                  indexHash == ref.indexHash &&
-                 rowCodec(self.payload_, *ctx.row, false, true, true, false, false, &rowHash) &&
-                 rowHash == ref.rowHash && self.payload_.position() == at + ref.bytes;
+                 rowCodec(self.payload_, *ctx.row, false, true, true, false, false, &rowHash, nullptr, bytes,
+                          &window) &&
+                 rowHash == ref.rowHash && readWindowEndsAt(self.payload_, &window, at + ref.bytes);
         },
         &prefix);
     if (!checked || !payload_.seekSet(size_t(packEnd_))) {
       cancel();
+      if (prefix.canceled) return false;
       RefreshControl::quarantine(false);
       return false;
     }
@@ -842,10 +860,20 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
     bool exact = false;
     bool ok = file && header(file, namespace_, server_.data(), account_.data(), pendingGeneration_, false, &exact) &&
               file.fileSize() >= HeaderBytes + size_t(cp.rows) * RowBytes;
-    for (uint32_t i = 0; ok && i < cp.rows; ++i) ok = rowCodec(file, scratch, false, exact);
+    bool canceled = false;
+    for (uint32_t i = 0; ok && i < cp.rows; ++i) {
+      if (!observer.sample(i, cp.rows)) {
+        canceled = true;
+        ok = false;
+        break;
+      }
+      ok = rowCodec(file, scratch, false, exact, false, false, false, nullptr, nullptr,
+                    checkpointScratch_->bytes.data());
+    }
     const bool done = file.close();
     if (!ok || !done) {
       index_.cancel();
+      if (canceled) return false;
       RefreshControl::quarantine(false);
       return false;
     }
@@ -854,6 +882,10 @@ bool ProjectionStore::beginResume(CatalogCheckpoint& cp, CatalogRow& scratch) {
       cancel();
       return false;
     }
+  }
+  if (!observer.sample(cp.rows, cp.rows)) {
+    cancel();
+    return false;
   }
   failed_ = false;
   return true;

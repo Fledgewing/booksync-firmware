@@ -278,3 +278,22 @@ TEST_F(Fixture, ExplicitCancelBeforeAdmissionAndDuringWorkerRequiresNewIntent) {
   runtime.tick(state);
   EXPECT_EQ(starts, 2u);
 }
+TEST_F(Fixture, EveryTerminalFailureSettlesAfterCancelWithoutStartingAnotherWorker) {
+  for (const auto terminal :
+       {SyncCompletion::Unavailable, SyncCompletion::Unreachable, SyncCompletion::ServerBusy, SyncCompletion::Memory,
+        SyncCompletion::Quarantined, SyncCompletion::SignInRequired, SyncCompletion::RateLimited}) {
+    SyncRuntime job{{this, start, cancel, poll}};
+    completion = SyncCompletion::Pending;
+    const auto before = starts;
+    job.tick(state);
+    ASSERT_TRUE(job.running());
+    job.cancelRequest();
+    job.tick(state);
+    EXPECT_TRUE(job.running());  // Main loop keeps the live worker until joined.
+    completion = terminal;
+    job.tick(state);
+    EXPECT_FALSE(job.running());
+    job.tick(state);
+    EXPECT_EQ(starts, before + 1);
+  }
+}

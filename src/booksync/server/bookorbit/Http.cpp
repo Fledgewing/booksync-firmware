@@ -75,6 +75,13 @@ class DeviceHttp final : public HttpPort {
     if (!permitted() || !maximum || maximum > (binary ? 512ull * 1024 * 1024 : Catalog::MaxPageBytes) || path.empty() ||
         path.front() != '/' || path.find_first_of(std::string_view("\r\n\0", 3)) != path.npos)
       return 0;
+    // The socket hook waits too, but by then HTTP and trust have allocated.
+    // Let initial tailnet control drain first, including before the heap check:
+    // its temporary low point is not the request's admission budget.
+    if (!ownerKnown_ && !prepareNetworkServer(login.origin.data())) {
+      if (permitted()) LOG_ERR("BSH", "Server transport preflight failed");
+      return 0;
+    }
     // Evidence/cursor allocations may have followed initial phase admission.
     const auto memory = memorySnapshot();
     if (memory.internalFree < Admission::minimumFree || memory.internalLargest < Admission::minimumLargest) {

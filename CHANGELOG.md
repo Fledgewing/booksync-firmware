@@ -22,6 +22,10 @@
 
 ### Fixed
 
+- X3 firmware retains the required OTA flash reserve by excluding unused rich Home card renderers and spatial editor paths, while keeping cancelable library sync recovery.
+
+- Library sync waits for the server's initial Tailscale control session before allocating HTTP and trust workspaces. Saved library checkpoint checks report progress, read the card in blocks, and stop promptly on cancellation or network failure. Home restores its cards when a sync ends after returning from another screen.
+
 - Opening the Library right after a sync on the X3 no longer leaves the reader short of memory with a large catalog. After a sync the X3 has little memory to spare, and the Discover and Recently added shelves needed more than it had. On the X3 the Library now shows only Catalog, Authors, Series and On card, in the same rows and style as before, moved up to where the shelves were. On the X3, Series in the Library is a plain list of series rather than cards with book previews. The X4 Pro keeps both shelves; they now keep only the eight books they show instead of a full 24-book page and a full search result, and if Recently added cannot get its memory the hub still shows Discover and says Recently added is unavailable.
 
 - Going from the Library back to Home after a Full refresh no longer takes 15 to 30 seconds on the X3, X4 and X4 Pro. After a new catalog landed, Home counted which saved books are on the card by reopening the catalog index and data files for every book, tens of thousands of card operations on the screen's own loop. It now keeps those files open for each short batch of books and closes them before handling the next button press.

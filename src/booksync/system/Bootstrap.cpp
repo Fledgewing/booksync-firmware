@@ -468,6 +468,15 @@ class ShellActivity final : public Activity {
 #ifdef SIMULATOR
   bool widgetGridScene = false;
 #endif
+  bool textEditorLayout() const {
+#if CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS
+    // Layout::project always supplies the X3 text layout. Make that device
+    // policy visible here too, so C3 does not retain the spatial editor.
+    return true;
+#else
+    return widgets->page().textOnly;
+#endif
+  }
   bool deviceHome() const {
 #ifdef SIMULATOR
     if (widgetGridScene) return false;
@@ -1033,16 +1042,22 @@ class ShellActivity final : public Activity {
             paintHeroCard(b, i);
             break;
           case homecards::Shape::Stat:
+#if BOOKSYNC_WIDGET_STATS || BOOKSYNC_WIDGET_CLOCK || BOOKSYNC_WIDGET_BATTERY
             paintStatCard(b, i);
+#endif
             break;
           case homecards::Shape::Action:
+#if BOOKSYNC_WIDGET_SYNC
             paintActionCard(b, i);
+#endif
             break;
           case homecards::Shape::List:
             paintListCard(b, i);
             break;
           case homecards::Shape::Menu:
+#if BOOKSYNC_WIDGET_LIBRARY || BOOKSYNC_WIDGET_QUICK_CONTROLS || BOOKSYNC_WIDGET_LIGHT
             paintMenuCard(b, i);
+#endif
             break;
           default:
             paintPlainCard(b, i);
@@ -1066,7 +1081,13 @@ class ShellActivity final : public Activity {
       const int pad = homecards::Pad, height = 132;
       renderer.drawRoundedRect(a.x, a.y, a.width, height, 2, 12, true);
       cardText({a.x + pad, a.y + 16, a.width - 2 * pad, 40}, tr(STR_HOME_SYNC_RUNNING), CardType::Title);
-      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72}, tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
+      const auto refresh = libraryRefreshView();
+      char count[80];
+      if (refresh.running && refresh.total)
+        std::snprintf(count, sizeof(count), tr(STR_REFRESH_STEP_COUNT_FORMAT), static_cast<unsigned long>(refresh.done),
+                      static_cast<unsigned long>(refresh.total));
+      cardText({a.x + pad, a.y + 64, a.width - 2 * pad, height - 72},
+               refresh.running && refresh.total ? count : tr(STR_HOME_CARD_SYNC_PARKED), CardType::Body);
     }
     paintTabBar();
   }
@@ -4732,7 +4753,7 @@ class ShellActivity final : public Activity {
     return std::min(value * area.width / 356, value * area.height / 517);
   }
   Rect textEditorRow(uint8_t row) const {
-    if (widgets->page().textOnly) {
+    if (textEditorLayout()) {
       using Panel = EditorAddRemove::Panel;
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const auto panel = editor.panel();
@@ -4787,7 +4808,7 @@ class ShellActivity final : public Activity {
                               : editor.editorFailure() == LayoutEditStatus::Stale ? tr(STR_HOME_EDIT_STALE)
                                                                                   : tr(STR_HOME_NOT_SAVED_EXPLAIN))
                            : nullptr;
-    if (widgets->page().textOnly) {
+    if (textEditorLayout()) {
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       const int x = area.x + textEditorUnit(23), width = area.width - textEditorUnit(46);
       const int scale = textEditorUnit(256);
@@ -4863,7 +4884,7 @@ class ShellActivity final : public Activity {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
     if (panel == Panel::Selected || panel == Panel::Options) {
-      if (widgets->page().textOnly || panel == Panel::Options)
+      if (textEditorLayout() || panel == Panel::Options)
         return row == 0 ? tr(STR_HOME_KEEP_WIDGET) : tr(STR_HOME_REMOVE_WIDGET);
       return row == 0 ? tr(STR_HOME_REMOVE_WIDGET) : row == 1 ? tr(STR_DONE) : tr(STR_BACK);
     }
@@ -4875,14 +4896,13 @@ class ShellActivity final : public Activity {
     if (panel == Panel::Reset) return row == 0 ? tr(STR_HOME_KEEP_LAYOUT) : tr(STR_HOME_RESET_LAYOUT);
     if (panel == Panel::Error) return tr(STR_BACK);
     if (panel == Panel::Add)
-      return widgets->page().textOnly && editor.editorAddKind(row) == WidgetKind::Continue
+      return textEditorLayout() && editor.editorAddKind(row) == WidgetKind::Continue
                  ? tr(STR_HOME_EDITOR_CONTINUE)
                  : widgetTitle(editor.editorAddKind(row));
     const auto count = widgets->page().count;
     if (row < count) {
       const auto kind = widgets->page().widgets[row].kind;
-      return widgets->page().textOnly && kind == WidgetKind::Continue ? tr(STR_HOME_EDITOR_CONTINUE)
-                                                                      : widgetTitle(kind);
+      return textEditorLayout() && kind == WidgetKind::Continue ? tr(STR_HOME_EDITOR_CONTINUE) : widgetTitle(kind);
     }
     if (row >= count + 3) {
       const char* labels[] = {tr(STR_HOME_PAGE_PREVIOUS),    tr(STR_HOME_PAGE_NEXT), tr(STR_HOME_PAGE_ADD),
@@ -5049,7 +5069,7 @@ class ShellActivity final : public Activity {
     using Panel = EditorAddRemove::Panel;
     const auto panel = editor.panel();
     // X3 uses only the Settings-list editor produced by Layout::project.
-    if (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !widgets->page().textOnly &&
+    if (!CROSSINK_APP_CAP_HOME_EDITOR_SETTINGS && !textEditorLayout() &&
         (panel == Panel::Select || panel == Panel::Selected)) {
       // A labelled placement preview keeps all six grid rows visible between
       // control bands. It needs neither a scaled framebuffer nor hidden hit boxes.
@@ -5117,7 +5137,7 @@ class ShellActivity final : public Activity {
       }
       return;
     }
-    if (widgets->page().textOnly || panel == Panel::Reset || panel == Panel::Error || panel == Panel::Options) {
+    if (textEditorLayout() || panel == Panel::Reset || panel == Panel::Error || panel == Panel::Options) {
       paintTextEditor();
       return;
     }
@@ -5365,6 +5385,10 @@ class ShellActivity final : public Activity {
   void setSceneLayout(HomeSceneLayout layout) { widgetGridScene = layout == HomeSceneLayout::WidgetGrid; }
 #endif
   bool networkCachesParked = false, childCachesParked = false;
+#if FREEINK_FB_PSRAM
+  unsigned long syncProgressAt = 0;
+  uint32_t syncProgressDone = UINT32_MAX;
+#endif
   uint8_t networkPage = 0;
   void parkNetworkCaches() override {
     if (networkCachesParked || !widgets) return;
@@ -5470,6 +5494,17 @@ class ShellActivity final : public Activity {
 #endif
 
     if (!networkDisplayReady()) return;
+#if FREEINK_FB_PSRAM
+    // C3 cannot repaint while the worker borrows its framebuffer; keep this
+    // optional live-progress bookkeeping out of its retained Home owner.
+    const auto refresh = libraryRefreshView();
+    if (networkCachesParked && refresh.running && refresh.done != syncProgressDone &&
+        millis() - syncProgressAt >= 5000) {
+      syncProgressAt = millis();
+      syncProgressDone = refresh.done;
+      requestUpdate();
+    }
+#endif
     // An explicit Library reading request takes precedence over optional Home
     // notices. Entry already validated the saved path; consume the intent once.
     if (!editorOnly && takeHomeOpenRequest()) {
@@ -5488,6 +5523,9 @@ class ShellActivity final : public Activity {
     if (!networkAdmission().busy()) {
       RenderLock lock(RenderLock::Mode::Try);
       if (lock.ownsLock()) {
+        // A child can return while a worker still owns storage. Pro keeps its
+        // framebuffer, so no display-restore callback will retry this for us.
+        restoreNetworkCaches();
         publishBatteryHistoryDirectory(batteryMeasurementDirectory());
         workLocalLibrary();
         localWorked = true;
@@ -5792,17 +5830,16 @@ class ShellActivity final : public Activity {
 #if CROSSINK_APP_CAP_HOME_EDITOR
     char editorCaption[96]{};
 #endif
-    const char* title = editing && widgets->page().textOnly ? tr(STR_HOME_WIDGETS)
-                        : widgets                           ? pageLabel(widgets->page())
-                                                            : tr(STR_HOME);
+    const char* title = editing && textEditorLayout() ? tr(STR_HOME_WIDGETS)
+                        : widgets                     ? pageLabel(widgets->page())
+                                                      : tr(STR_HOME);
 #if CROSSINK_APP_CAP_HOME_EDITOR
-    if (editing && !widgets->page().textOnly && editor.panel() != EditorAddRemove::Panel::Select)
-      title = tr(STR_HOME_EDIT);
+    if (editing && !textEditorLayout() && editor.panel() != EditorAddRemove::Panel::Select) title = tr(STR_HOME_EDIT);
     if (editing && editor.draftPage()) {
       const auto kind = editor.draftPage()->widgets[editor.selected()].kind;
       title = widgetTitle(kind);
     }
-    if (editing && (widgets->page().textOnly || editor.panel() == EditorAddRemove::Panel::Reset ||
+    if (editing && (textEditorLayout() || editor.panel() == EditorAddRemove::Panel::Reset ||
                     editor.panel() == EditorAddRemove::Panel::Error || editor.panel() == EditorAddRemove::Panel::Add ||
                     editor.panel() == EditorAddRemove::Panel::Options))
       title = textEditorTitle(editorCaption);
@@ -5854,7 +5891,7 @@ class ShellActivity final : public Activity {
       renderer.drawLine(header.x, header.y + 54, header.x + header.width, header.y + 54);
     } else
 #endif
-        if (editing && widgets->page().textOnly) {
+        if (editing && textEditorLayout()) {
 #if CROSSINK_APP_CAP_HOME_EDITOR
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
       paintWidgetText(area.x + textEditorUnit(23), area.y + textEditorUnit(40), area.width - textEditorUnit(46),
@@ -5862,9 +5899,9 @@ class ShellActivity final : public Activity {
 #endif
     } else {
       renderer.beginTextClip(header.x + 12, header.y, titleWidth, header.height);
-      bool textFormTitle = editing && widgets->page().textOnly;
+      bool textFormTitle = editing && textEditorLayout();
 #if CROSSINK_APP_CAP_HOME_EDITOR
-      textFormTitle = editing && (widgets->page().textOnly || editor.panel() == EditorAddRemove::Panel::Reset ||
+      textFormTitle = editing && (textEditorLayout() || editor.panel() == EditorAddRemove::Panel::Reset ||
                                   editor.panel() == EditorAddRemove::Panel::Error ||
                                   editor.panel() == EditorAddRemove::Panel::Add ||
                                   editor.panel() == EditorAddRemove::Panel::Options);
@@ -5895,8 +5932,8 @@ class ShellActivity final : public Activity {
       std::snprintf(pageIndicator, sizeof(pageIndicator), tr(STR_HOME_PAGE_FORMAT), widgets->page().page + 1,
                     widgets->page().pages);
       const auto footerArea =
-          widgets->page().textOnly ? safe : UITheme::getInstance().getScreenSafeArea(renderer, false, false);
-      if (widgets->page().textOnly)
+          textEditorLayout() ? safe : UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+      if (textEditorLayout())
         renderer.drawText(UI_10_FONT_ID, footerArea.x + 12, footerArea.y + footerArea.height - 30, pageIndicator);
     } else {
       UITheme::drawCenteredText(renderer, safe, UI_12_FONT_ID, header.y + header.height + 24,
@@ -5932,16 +5969,16 @@ class ShellActivity final : public Activity {
     if (canEdit() && !editing && !compactHome()) {
       const int actionWidth = homeSettingsActionWidth();
       paintFittedText(UI_10_FONT_ID, header.x + header.width - actionWidth + 8, header.y + 4,
-                      CROSSINK_APP_CAP_REMINDERS || widgets->page().textOnly ? tr(STR_SETTINGS_TITLE) : tr(STR_EDIT),
+                      CROSSINK_APP_CAP_REMINDERS || textEditorLayout() ? tr(STR_SETTINGS_TITLE) : tr(STR_EDIT),
                       actionWidth - 12);
     } else if (editing && mappedInput.hasTouch() && editor.panel() != EditorAddRemove::Panel::Select &&
                editor.panel() != EditorAddRemove::Panel::Selected) {
       paintFittedText(UI_10_FONT_ID, header.x + header.width - 72, header.y + 4, tr(STR_BACK), 68);
     }
 #endif
-    const char* firstHint = editing                                                           ? tr(STR_BACK)
-                            : widgets && !widgets->page().textOnly && !mappedInput.hasTouch() ? pageIndicator
-                                                                                              : "";
+    const char* firstHint = editing                                                     ? tr(STR_BACK)
+                            : widgets && !textEditorLayout() && !mappedInput.hasTouch() ? pageIndicator
+                                                                                        : "";
     const auto labels =
         mappedInput.mapLabels(firstHint, editing ? tr(STR_SELECT) : action, tr(STR_HOME_PREV), tr(STR_HOME_NEXT));
 #if !BOOKSYNC_WIDGET_C3
@@ -5960,9 +5997,9 @@ class ShellActivity final : public Activity {
       // The selection grid and naming keyboard already own their native
       // footer/control bands. Sheets and placement use the shared kit footer.
       const auto panel = editor.panel();
-      if (editing && (widgets->page().textOnly ||
-                      (panel != EditorAddRemove::Panel::Select && panel != EditorAddRemove::Panel::Name))) {
-        auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), widgets->page().textOnly);
+      if (editing &&
+          (textEditorLayout() || (panel != EditorAddRemove::Panel::Select && panel != EditorAddRemove::Panel::Name))) {
+        auto f = BookSyncPresentation::frame(renderer, mappedInput.hasTouch(), textEditorLayout());
         f.surface = true;
         BookSyncPresentation::footer(renderer, f, title,
                                      mappedInput.hasTouch() ? tr(STR_BOOKSYNC_FOOTER_HINT) : tr(STR_SERIES_BUTTON_HINT),

@@ -12,6 +12,11 @@ extern "C" int __wrap_lwip_connect(int, const sockaddr*, socklen_t);
 static bool started = true, ready = true, peer = true, enabled = true, permitted = true;
 static int waits = 0, demands = 0, ensures = 0, connects = 0;
 static std::string resolved;
+static bool preflightLookup = false, lookupOk = true, cancelPreflight = false;
+static unsigned preflightWaits = 0, freed = 0;
+static uint32_t answer = 0x64400001u;
+static sockaddr_in replyAddress{};
+static addrinfo reply{};
 extern "C" bool tailnet_lwip_started() { return started; }
 extern "C" bool tailnet_enabled() { return enabled; }
 extern "C" void tailnet_log_emit(const char*, ...) {}
@@ -26,14 +31,35 @@ extern "C" bool tailnet_wait_connected_for(const char*, uint32_t ms) {
   ++waits;
   return ready;
 }
+extern "C" bool tailnet_prepare_http_peer(uint32_t ip, uint32_t ms) {
+  assert(ms == 30000);
+  assert(ip == answer);
+  ++preflightWaits;
+  if (cancelPreflight) permitted = false;
+  return ready && permitted;
+}
 extern "C" bool tailnet_ensure_peer(uint32_t, uint32_t ms) {
   assert(ms == 30000);
   ++ensures;
   return peer;
 }
-extern "C" int __real_lwip_getaddrinfo(const char* name, const char*, const addrinfo*, addrinfo**) {
+extern "C" int __real_lwip_getaddrinfo(const char* name, const char*, const addrinfo*, addrinfo** output) {
   resolved = name ? name : "";
+  if (preflightLookup) {
+    if (!lookupOk) return EAI_FAIL;
+    replyAddress.sin_family = AF_INET;
+    replyAddress.sin_addr.s_addr = htonl(answer);
+    reply.ai_family = AF_INET;
+    reply.ai_addr = reinterpret_cast<sockaddr*>(&replyAddress);
+    reply.ai_addrlen = sizeof(replyAddress);
+    *output = &reply;
+    return 0;
+  }
   return 27;
+}
+extern "C" void lwip_freeaddrinfo(addrinfo* value) {
+  assert(value == &reply);
+  ++freed;
 }
 extern "C" int __real_lwip_connect(int, const sockaddr*, socklen_t) {
   ++connects;
@@ -82,4 +108,34 @@ int main() {
   enabled = false;
   peer = false;
   assert(__wrap_lwip_connect(1, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 31 && ensures == 3);
+  enabled = preflightLookup = true;
+  ready = false;
+  const auto unreachable = tailnet_unreachable_count();
+  assert(!tailnet_prepare_http("https://fixture.example:443/api/v1"));
+  assert(resolved == "fixture.example" && preflightWaits == 1 && freed == 1);
+  assert(tailnet_unreachable_count() == unreachable + 1);
+  ready = true;
+  assert(tailnet_prepare_http("HTTPS://fixture.example:443/api/v1"));
+  assert(preflightWaits == 2 && freed == 2);
+  // A public server must not depend on an unrelated tailnet session.
+  answer = 0xc0000201u;
+  ready = false;
+  assert(tailnet_prepare_http("fixture.example"));
+  assert(preflightWaits == 2 && freed == 3);
+  assert(tailnet_prepare_http("http://[::1]:8080"));
+  assert(resolved == "::1" && preflightWaits == 2 && freed == 4);
+  answer = 0x64400001u;
+  ready = cancelPreflight = true;
+  assert(!tailnet_prepare_http("https://fixture.example"));
+  assert(tailnet_unreachable_count() == unreachable + 1 && freed == 5);
+  permitted = true;
+  assert(!tailnet_prepare_http("https://"));
+  assert(!tailnet_prepare_http("ftp://fixture.example"));
+  assert(!tailnet_prepare_http("https://fixture.example/forbidden?query"));
+  assert(!tailnet_prepare_http("https://fixture.example\n"));
+  lookupOk = false;
+  assert(!tailnet_prepare_http("https://fixture.example"));
+  assert(freed == 5);
+  enabled = false;
+  assert(tailnet_prepare_http("https://fixture.example"));
 }

@@ -17,6 +17,8 @@ unsigned handshakeCalls = 0;
 bool checkTrustLifetime = false, trustLifetimeValid = true;
 unsigned memoryReads = 0;
 bool lowAfterTrust = false;
+bool cancelServerPreflight = false, serverReady = true, lowBeforeServerReady = false;
+unsigned serverPreflights = 0;
 bool failBulkRead = false;
 bool cancelOnBulkRead = false;
 const char* observedRoots = nullptr;
@@ -65,6 +67,7 @@ bool hostResolves(const char*) { return true; }
 namespace booksync {
 MemorySnapshot memorySnapshot() {
   ++memoryReads;
+  if (lowBeforeServerReady && !serverReady) return {0, 0, 0};
   return lowAfterTrust && memoryReads > 1 ? MemorySnapshot{0, 0, 0} : MemorySnapshot{128 * 1024, 64 * 1024, 0};
 }
 Admission& networkAdmission() {
@@ -72,6 +75,15 @@ Admission& networkAdmission() {
                               [](void*) { return true; }, [](void*) { return true; }, [](void*) { return true; }},
                              false);
   return admission;
+}
+bool prepareNetworkServer(const char*) {
+  ++serverPreflights;
+  if (cancelServerPreflight) {
+    networkAdmission().setReading(true);
+    return false;
+  }
+  serverReady = true;
+  return networkAdmission().permitted();
 }
 }  // namespace booksync
 using namespace booksync;
@@ -88,6 +100,10 @@ class HttpTest : public testing::Test {
     insecureCalls = 0;
     memoryReads = 0;
     lowAfterTrust = false;
+    cancelServerPreflight = false;
+    lowBeforeServerReady = false;
+    serverReady = true;
+    serverPreflights = 0;
     failBulkRead = false;
     cancelOnBulkRead = false;
     observedRoots = nullptr;
@@ -116,6 +132,30 @@ class HttpTest : public testing::Test {
                                  framing + "\r\n" + body);
   }
 };
+TEST_F(HttpTest, ServerPreflightDrainsTransientStartupPressureBeforeHeapAdmission) {
+  serverReady = false;
+  lowBeforeServerReady = true;
+  response("complete");
+  ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);
+  EXPECT_EQ(serverPreflights, 1u);
+  EXPECT_TRUE(serverReady);
+  char bytes[8];
+  EXPECT_EQ(http.read(bytes, sizeof(bytes)), 8);
+  EXPECT_EQ(http.finish(), 200);
+}
+TEST_F(HttpTest, CanceledServerPreflightDoesNotAllocateTrustOrOpenHttp) {
+  cancelServerPreflight = true;
+  const auto calls = hal_transfer_metrics::snapshot().calls[unsigned(hal_transfer_metrics::Kind::Http)];
+  EXPECT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 0);
+  EXPECT_TRUE(http.canceled());
+  EXPECT_FALSE(http.resourceFailure());
+  EXPECT_EQ(serverPreflights, 1u);
+  EXPECT_EQ(memoryReads, 0u);
+  EXPECT_EQ(handshakeCalls, 0u);
+  EXPECT_TRUE(FakeNet::requests().empty());
+  EXPECT_EQ(hal_transfer_metrics::snapshot().calls[unsigned(hal_transfer_metrics::Kind::Http)], calls);
+  EXPECT_EQ(observedRoots, nullptr);
+}
 TEST_F(HttpTest, CompleteBodySpoolsBeforeTheParserCanReadIt) {
   response("complete");
   ASSERT_EQ(http.open(login, "GET", "/catalog", {}, 1024), 200);

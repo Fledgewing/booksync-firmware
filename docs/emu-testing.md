@@ -493,3 +493,22 @@ and its unavailable membership is checked explicitly. Author member paging uses
 an author with more than five books; a full five-row page alone does not prove
 that Next is enabled. Empty or unavailable screens must be reported explicitly,
 never counted as a successful data-page timing.
+
+### Boot sync and upgrade recovery (X4 Pro)
+
+The `all` upgrade cases do not reproduce recovery of an interrupted large 0.12
+checkpoint after a failed first request. Supplement them with these commands;
+[the investigation](booksync/x4-boot-sync-stuck.md) records the verified causes,
+negative controls, fixture requirements and evidence limitations.
+
+- `tools/emu012 upgrade-library <firmware.bin> --synthetic-state <owned-011-copy> --fixture-state <owned-backend>` verifies a complete 10,020-book legacy journal, replays build 1166, then checks the upgraded publication and retained sign-in.
+- `tools/emu012 boot-sync <firmware.bin> --synthetic-state <completed-owned-012-copy> --fixture-state <owned-backend>` prepares 10,000-row pending prefixes over the published 10,020 books and checks first-request failure, in-flight cancellation, and a Library/Home round trip. The disposable fixture acknowledges onboarding through its persisted codecs. `--boot-case failure|cancel|home` selects a focused case.
+- `tools/emu012 boot-tailnet <firmware.bin> --signed-state <completed-copied-10020-state>/x4pro` delays the emulator link after Wi-Fi joins, checks HTTP allocation against tunnel readiness, and verifies the source remains unchanged. It never captures signed-account screens.
+
+Use matching ELF/map/partitions, retain the existing floors and budgets, and run
+one emulator at a time. `--baseline` records a negative control without qualifying
+a handoff. A positive control passing the baseline must be reported as such;
+never reinterpret an onboarding screen or a missed input as a firmware regression.
+Cancellation timing uses the same guest clock as its input mark, not firmware
+millis from a different boot origin. No physical device, serial port, canonical
+snapshot modification, or auth-key file read belongs in these scenarios.

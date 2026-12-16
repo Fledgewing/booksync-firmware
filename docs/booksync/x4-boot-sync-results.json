@@ -1,0 +1,382 @@
+{
+  "baselineCommit": "7ce8b9f5abc0b3917c37d42431bc49f3cbd6168f",
+  "supplementalCases": [
+    {
+      "ok": false,
+      "reasons": [
+        "http-before-tailnet-ready"
+      ],
+      "firmwareSHA256": "fad1e523e51c859e8e88a8b0e76b7b19e29f0214eb574fa69ad6240d4254ef70",
+      "internalMin": 34432,
+      "internalLargest": 28816,
+      "psramMin": 4705692,
+      "psramLargest": 5168020,
+      "signedInSnapshotUnchanged": true,
+      "check": "tailnet",
+      "version": "before",
+      "artifact": "20261215-162646-30561/boot-tailnet",
+      "delayIntervalGuestUs": 3000000,
+      "released": true,
+      "httpBeforeTunnel": true,
+      "firstHttpAfterTunnel": true
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5",
+      "internalMin": 35768,
+      "internalLargest": 30220,
+      "psramMin": 4749480,
+      "psramLargest": 5184492,
+      "signedInSnapshotUnchanged": true,
+      "check": "tailnet",
+      "version": "after",
+      "artifact": "20261215-164207-35989/boot-tailnet",
+      "delayIntervalGuestUs": 3000000,
+      "released": true,
+      "httpBeforeTunnel": false,
+      "firstHttpAfterTunnel": true
+    },
+    {
+      "ok": false,
+      "reasons": [
+        "failed-clock-decoded-checkpoint"
+      ],
+      "firmwareSHA256": "fad1e523e51c859e8e88a8b0e76b7b19e29f0214eb574fa69ad6240d4254ef70",
+      "internalMin": 72388,
+      "internalLargest": 32756,
+      "psramMin": 5325936,
+      "psramLargest": 5322452,
+      "injected503Responses": 1,
+      "check": "failed-clock",
+      "version": "before",
+      "artifact": "20261215-160007-21817/boot-sync-failure"
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5",
+      "internalMin": 72448,
+      "internalLargest": 38900,
+      "psramMin": 5325936,
+      "psramLargest": 5322452,
+      "injected503Responses": 1,
+      "check": "failed-clock",
+      "version": "after",
+      "artifact": "20261215-163930-35063/boot-sync-failure",
+      "settled": true,
+      "homeRestored": true,
+      "checkpointPhaseReads": [],
+      "cancelToSettlementGuestMsUpperBound": null
+    },
+    {
+      "ok": false,
+      "reasons": [
+        "boot-cancel-not-prompt"
+      ],
+      "firmwareSHA256": "fad1e523e51c859e8e88a8b0e76b7b19e29f0214eb574fa69ad6240d4254ef70",
+      "internalMin": 76992,
+      "internalLargest": 38900,
+      "psramMin": 8384408,
+      "psramLargest": 8384400,
+      "heldDashboardRequests": 1,
+      "check": "cancel",
+      "version": "before",
+      "artifact": "20261215-161356-25612/boot-sync-cancel"
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5",
+      "internalMin": 75024,
+      "internalLargest": 38900,
+      "psramMin": 8384408,
+      "psramLargest": 8384400,
+      "heldDashboardRequests": 1,
+      "check": "cancel",
+      "version": "after",
+      "artifact": "20261215-163930-35063/boot-sync-cancel",
+      "settled": true,
+      "homeRestored": true,
+      "checkpointPhaseReads": [],
+      "cancelToSettlementGuestMsUpperBound": 871
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "fad1e523e51c859e8e88a8b0e76b7b19e29f0214eb574fa69ad6240d4254ef70",
+      "internalMin": 73132,
+      "internalLargest": 32756,
+      "psramMin": 8384408,
+      "psramLargest": 8384400,
+      "check": "home-positive-control",
+      "version": "before",
+      "artifact": "20261215-161958-28158/boot-sync-home",
+      "settled": true,
+      "homeRestored": true,
+      "checkpointPhaseReads": [
+        54
+      ],
+      "cancelToSettlementGuestMsUpperBound": null
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5",
+      "internalMin": 73120,
+      "internalLargest": 32756,
+      "psramMin": 8384408,
+      "psramLargest": 8384400,
+      "check": "home-positive-control",
+      "version": "after",
+      "artifact": "20261215-163930-35063/boot-sync-home",
+      "settled": true,
+      "homeRestored": true,
+      "checkpointPhaseReads": [
+        54
+      ],
+      "cancelToSettlementGuestMsUpperBound": null
+    },
+    {
+      "ok": true,
+      "reasons": [],
+      "firmwareSHA256": "42e61f6dcbe56135865fdcc7f45e18a138f5b7a6a38cdf27076e9377533fd01e",
+      "internalMin": 67892,
+      "internalLargest": 31732,
+      "psramMin": 2203540,
+      "psramLargest": 2162432,
+      "saved011Books": 10020,
+      "retainedLoginImported": true,
+      "check": "011-upgrade-positive-control",
+      "version": "after",
+      "artifact": "20261215-154447-16297/upgrade-library"
+    }
+  ],
+  "requiredAllGates": {
+    "x4pro": {
+      "status": "PASS",
+      "artifact": "20261215-164257-36503",
+      "scenarios": [
+        {
+          "scenario": "upgrade",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 35760,
+          "internalLargest": 29684,
+          "psramMin": 2203540,
+          "psramLargest": 2105428,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "upgrade-sync",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 78948,
+          "internalLargest": 38900,
+          "psramMin": 5372392,
+          "psramLargest": 5372284,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "full-refresh",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 35836,
+          "internalLargest": 29684,
+          "psramMin": 2203540,
+          "psramLargest": 2106348,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "full-refresh-repeat",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 35328,
+          "internalLargest": 29684,
+          "psramMin": 2203272,
+          "psramLargest": 5177720,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "library-after-sync",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 36056,
+          "internalLargest": 30708,
+          "psramMin": 1855708,
+          "psramLargest": 1829548,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "screens",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 67848,
+          "internalLargest": 31732,
+          "psramMin": 5255912,
+          "psramLargest": 5254860,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "settings-no-wifi",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 132344,
+          "internalLargest": 90100,
+          "psramMin": 5386476,
+          "psramLargest": 5385440,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "settings-wifi",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 67288,
+          "internalLargest": 31732,
+          "psramMin": 5320896,
+          "psramLargest": 5327152,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        },
+        {
+          "scenario": "settings-failed-sign-in",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 75020,
+          "internalLargest": 38900,
+          "psramMin": 5329908,
+          "psramLargest": 5341688,
+          "firmwareSHA256": "bb95d22366ee47f3eb2601970fa712a717bfc47cf225467f301241ced547dbd5"
+        }
+      ],
+      "signedInSnapshotUnchanged": true,
+      "observedInternalMin": 35328,
+      "observedInternalLargestMin": 29684
+    },
+    "x3": {
+      "status": "PASS",
+      "artifact": "20261215-183523-85042",
+      "scenarios": [
+        {
+          "scenario": "upgrade",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33164,
+          "internalLargest": 28660,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "upgrade-sync",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 40536,
+          "internalLargest": 26612,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "full-refresh",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33324,
+          "internalLargest": 28660,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "full-refresh-repeat",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33076,
+          "internalLargest": 30708,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "library-after-sync",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33056,
+          "internalLargest": 28128,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "library-no-sync",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33056,
+          "internalLargest": 27636,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "screens",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33420,
+          "internalLargest": 20468,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "settings-no-wifi",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 70008,
+          "internalLargest": 61428,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "settings-wifi",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 33420,
+          "internalLargest": 20468,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        },
+        {
+          "scenario": "settings-failed-sign-in",
+          "ok": true,
+          "reasons": [],
+          "internalMin": 40476,
+          "internalLargest": 20468,
+          "psramMin": null,
+          "psramLargest": null,
+          "firmwareSHA256": "9d9655e7ba3f1dfcf32568924a659caf099e446769d7e74dc5ffb138034af419"
+        }
+      ],
+      "signedInSnapshotUnchanged": true,
+      "observedInternalMin": 33056,
+      "observedInternalLargestMin": 20468,
+      "baseline": "e2e"
+    }
+  },
+  "interruptedAllAttempts": [
+    "20261215-140621-50938",
+    "20261215-163016-32447"
+  ],
+  "gateFirmwareSourceCommit": "8ee35b51d72e6b241d2e48208089a59641100228",
+  "hostTests": {
+    "runtimeCases": 17,
+    "focusedSettlementCases": 4,
+    "httpTrustCases": 51,
+    "adapterCases": 132,
+    "hiddenPreparationCancel": {
+      "beforeFix": "FAIL",
+      "afterFix": "PASS",
+      "baseline": "FAIL"
+    }
+  }
+}

@@ -18,6 +18,15 @@ target_include_directories(CatalogJobsTest PRIVATE ../file_publish/stubs ${REPO_
 target_link_libraries(CatalogJobsTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(CatalogJobsTest)
 
+add_test(NAME BookSyncCheckpointResume COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/checkpoint_resume_test.py)
+add_test(NAME BookSyncHomeSyncRestore COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/home_sync_restore_test.py)
+add_test(NAME BookSyncPreparationCancel COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/preparation_cancel_test.py)
+add_test(NAME BookSyncPhaseZeroFailure COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/phase0_failure_test.py)
+
 add_test(NAME BookSyncRefreshSdModel COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/refresh_sd_model.py)
 add_test(NAME BookSyncRefreshReservation COMMAND ${Python3_EXECUTABLE}

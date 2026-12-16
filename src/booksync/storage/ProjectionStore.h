@@ -11,6 +11,12 @@ namespace booksync::storage {
 struct ProjectionCheckpointScratch {
   std::array<uint8_t, 1408> bytes{};
 };
+struct ResumeObserver {
+  void* context = nullptr;
+  // False cancels without treating an intact saved checkpoint as corruption.
+  bool (*progress)(void*, uint32_t done, uint32_t total) = nullptr;
+  bool sample(uint32_t done, uint32_t total) const { return !progress || progress(context, done, total); }
+};
 class ProjectionStore {
  public:
   ProjectionStore(uint32_t owner, uint64_t epoch, ScopeView scope);
@@ -30,7 +36,7 @@ class ProjectionStore {
   bool inventoryMatches(const IndexReference&, const CatalogRow&);
   bool metadataMatches(const IndexReference&, const CatalogRow&, bool& known);
   bool hasFingerprints() const { return index_.hasFingerprints(); }
-  bool beginResume(CatalogCheckpoint&, CatalogRow& scratch);
+  bool beginResume(CatalogCheckpoint&, CatalogRow& scratch, ResumeObserver = {});
   bool checkpoint(const CatalogCheckpoint&);
   bool retireStage();
   bool discardStage(bool activeToo = false);

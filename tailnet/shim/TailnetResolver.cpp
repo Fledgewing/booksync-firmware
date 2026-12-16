@@ -99,6 +99,61 @@ extern "C" uint32_t tailnet_connect_count(void) {
   return s_counted_connects.load();
 }
 
+extern "C" __attribute__((noinline)) bool tailnet_prepare_http(const char* origin) {
+  if (!origin || !*origin || !tailnet_service_wait_permitted()) return false;
+  if (!tailnet_enabled()) return true;
+  const size_t length = strnlen(origin, 1025);
+  if (length == 1025 || strpbrk(origin, "?#@")) return false;
+  for (size_t i = 0; i < length; ++i)
+    if (uint8_t(origin[i]) <= 32 || uint8_t(origin[i]) == 127) return false;
+  const char* first = origin;
+  if (const auto* scheme = strstr(origin, "://")) {
+    const size_t size = scheme - origin;
+    if (!((size == 4 && !strncasecmp(origin, "http", 4)) || (size == 5 && !strncasecmp(origin, "https", 5))))
+      return false;
+    first = scheme + 3;
+  }
+  const char* end;
+  if (*first == '[') {
+    ++first;
+    end = strchr(first, ']');
+    if (!end || (end[1] && end[1] != ':' && end[1] != '/')) return false;
+  } else
+    end = first + strcspn(first, ":/");
+  // Bounded worker-stack hostname, retired before any HTTP/TLS call. Avoid a
+  // permanent 256-byte owner or a new heap allocation during control startup.
+  char host[256];
+  const size_t size = end - first;
+  if (!size || size >= sizeof(host)) return false;
+  memcpy(host, first, size);
+  host[size] = 0;
+  addrinfo hints{};
+  hints.ai_family = AF_UNSPEC;
+  hints.ai_socktype = SOCK_STREAM;
+  if (strchr(host, ':')) hints.ai_flags = AI_NUMERICHOST;  // IPv6 literals are not single-label tailnet names.
+  addrinfo* addresses = nullptr;
+  const int status = __wrap_lwip_getaddrinfo(host, nullptr, &hints, &addresses);
+  const bool resolved = !status && addresses;
+  uint32_t peer = 0;
+  for (const auto* address = addresses; address; address = address->ai_next) {
+    if (address->ai_family != AF_INET || !address->ai_addr || address->ai_addrlen < sizeof(sockaddr_in)) continue;
+    const auto* v4 = reinterpret_cast<const sockaddr_in*>(address->ai_addr);
+    const auto ip = lwip_ntohl(v4->sin_addr.s_addr);
+    if (isTailnetAddr(ip)) {
+      peer = ip;
+      break;
+    }
+  }
+  // getaddrinfo owns this bounded DNS result; return it before HTTP allocates.
+  if (addresses) lwip_freeaddrinfo(addresses);
+  if (!resolved || !tailnet_service_wait_permitted()) return false;
+  if (!peer) return true;
+  tailnet_start_on_demand("HTTP preflight");
+  if (tailnet_prepare_http_peer(peer, WAIT_MS)) return true;
+  if (tailnet_service_wait_permitted()) s_unreachable.fetch_add(1);
+  return false;
+}
+
 extern "C" int __wrap_lwip_connect(int s, const struct sockaddr* name, socklen_t namelen) {
   if (s_counted_task.load() == xTaskGetCurrentTaskHandle()) s_counted_connects.fetch_add(1);
   if (name && name->sa_family == AF_INET && namelen >= sizeof(struct sockaddr_in) &&

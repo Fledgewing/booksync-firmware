@@ -36,6 +36,16 @@ class AdapterTests(unittest.TestCase):
             guard.start()
             self.addCleanup(guard.stop)
 
+    def test_boot_failure_regression_consumes_the_sanitized_settlement_marker(self):
+        from types import SimpleNamespace
+        boot = m.r.module(m.ROOT / "tools/emu012_boot_sync.py", "boot_sync_observation_test")
+        log = "\n".join(m.sanitize(line, parser) for line in (
+            "[99] [INF] [BSS] Library sync settled: result=6 catalog=0",
+            "[98] [INF] [BSS] RIO12 phase=1 halUs=1 reads=677962 readBytes=8927399 writes=0 writeBytes=0"))
+        self.assertIn("[SYNC] result=6 catalog=0", log)
+        with self.assertRaisesRegex(ValueError, "failed-clock-decoded-checkpoint"):
+            boot.observe(m, SimpleNamespace(log=lambda: log), None, "failure")
+
     def test_query_progress_and_membership_telemetry_allow_only_fixed_numeric_fields(self):
         for body in ('[BSLIST] Scene panel=1 root=0',
                      '[BSLIST] Request panel=3 root=7 offset=0',
@@ -222,11 +232,13 @@ class AdapterTests(unittest.TestCase):
         commands = []
         session = SimpleNamespace(args=SimpleNamespace(device="x4pro"), log=lambda: "",
                                   command=lambda *a: commands.append(a) or "")
-        home = "16:03 80%\nSyncing library...\nCards return when sync ends\nHome  Library  Settings"
-        with patch.object(m, "capture_text", return_value=(home, Path("unused"))), \
-                patch.object(m.r.shutil, "copyfile"):
-            m.ensure_home(session, Path("unused"))
-        self.assertEqual(commands, [("do", "heap:screen-home")])
+        for status in ("Cards return when sync ends", "This step: 1200 / 10020 books"):
+            commands.clear()
+            home = "16:03 80%\nSyncing library...\n" + status + "\nHome  Library  Settings"
+            with patch.object(m, "capture_text", return_value=(home, Path("unused"))), \
+                    patch.object(m.r.shutil, "copyfile"):
+                m.ensure_home(session, Path("unused"))
+            self.assertEqual(commands, [("do", "heap:screen-home")])
 
     def test_loaded_tour_never_taps_a_row_while_its_list_is_loading(self):
         from types import SimpleNamespace

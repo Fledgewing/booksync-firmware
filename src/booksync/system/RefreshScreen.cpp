@@ -162,7 +162,7 @@ class RefreshScreen final : public Activity {
     kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(80), c.width, f.unit(70)}, stepText);
     if (painted_.step == RefreshStep::Memory)
       kit::paragraph(renderer, f, Rect{c.x, c.y + f.unit(160), c.width, f.unit(130)}, tr(STR_REFRESH_MEMORY_HELP));
-    if (painted_.step != RefreshStep::Preparing && painted_.step != RefreshStep::Memory) {
+    if ((painted_.step != RefreshStep::Preparing || painted_.total) && painted_.step != RefreshStep::Memory) {
       char text[80];
       if (painted_.step == RefreshStep::Complete)
         snprintf(text, sizeof(text),
