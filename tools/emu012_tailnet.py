@@ -54,6 +54,9 @@ def observe(m, session, binary):
                 monitor.call('qom-set', path='/objects/boot-delay', property='status', value='off')
                 released = True
             if released and calls and flag[0]:
+                # Boot can include USB sleep before the working owners exist.
+                # Sample the live request, not only that earlier heap history.
+                session.command('do', 'heap:tailnet-ready')
                 break
         result = {'delayIntervalGuestUs': 3000000, 'released': released, 'samples': samples,
                   'httpBeforeTunnel': wrong, 'firstHttpAfterTunnel': bool(samples and samples[-1]['httpCalls'] and samples[-1]['tunnelReady'])}

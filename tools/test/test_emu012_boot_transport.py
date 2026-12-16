@@ -61,7 +61,9 @@ class TailnetFaultTests(unittest.TestCase):
                 (directory / 'fault-receipt.json').write_text('{"activatedGuestNs":0}')
             monitor = SimpleNamespace(call=lambda command, **kw: 3000000 if command == 'qom-get' else None, close=lambda: None)
             values = iter(samples)
-            def command(*_):
+            def command(*steps):
+                if any(str(step).startswith('heap:') for step in steps):
+                    return ''
                 guest, calls, ready = next(values)
                 return '\n'.join(json.dumps({'step': 'hmp', 'guest_ms': guest, 'output': output})
                                  for output in (f'1: {calls} 0', f'2: {ready}'))
