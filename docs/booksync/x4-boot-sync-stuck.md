@@ -15,7 +15,7 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
    The baseline socket hook already calls `tailnet_ensure_peer`, but only after
    DeviceHttp has allocated trust/HTTP state. The fix calls a scoped server
    preflight before those allocations and their heap admission check
-   (`src/booksync/server/bookorbit/Http.cpp:80`). It resolves the server and
+   (`src/booksync/server/bookorbit/Http.cpp:81`). It resolves the server and
    waits only for a tailnet destination; public servers do not wait for an
    unrelated tailnet session (`tailnet/shim/TailnetResolver.cpp:102`). The
    preflight and first TCP connect share the original startup window
@@ -25,7 +25,7 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
    alone does not distinguish cancellation from transport failure.
 2. **Expensive phase 1.** A full-baseline clock failure used to fall through
    into `ProjectionStore::beginResume` before testing the stopped HTTP session
-   again. See `src/booksync/server/bookorbit/LiveSync.cpp:333` and
+   again. See `src/booksync/server/bookorbit/LiveSync.cpp:336` and
    `src/booksync/storage/ProjectionStore.cpp:728`. Recovery checks the saved
    reference prefix and decodes its index/metadata checksums, formerly with
    field-sized SD reads and no cancellation/progress callback. This is saved
@@ -35,11 +35,11 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
    toggles the light (`src/main.cpp:1007`), so it is not proof of cancellation.
 3. **Home/settlement gaps.** Independently reproducible host cases found a
    deferred Home widget restoration with no Pro retry
-   (`src/booksync/system/Bootstrap.cpp:5400`), and cancellation during memory
+   (`src/booksync/system/Bootstrap.cpp:5406`), and cancellation during memory
    restart preparation bypassing the common settlement/restoration path
-   (`src/booksync/system/LibrarySync.cpp:255`). Canceled preparation also must
+   (`src/booksync/system/LibrarySync.cpp:256`). Canceled preparation also must
    bypass creation of a hidden/unavailable refresh screen before that common
-   path (`src/booksync/system/LibrarySync.cpp:250`). Neither is claimed to prove a
+   path (`src/booksync/system/LibrarySync.cpp:251`). Neither is claimed to prove a
    permanent hang in the supplied second boot.
 4. **Sleep drain.** Sleep revokes admission and allows two seconds for owners
    to drain (`src/booksync/system/SleepRuntime.cpp:37`,
@@ -125,12 +125,12 @@ numeric receipt proves activation. It reads only HTTP counters and a tunnel
 readiness flag from the matching ELF, and hashes the signed source before and
 after. No signed screenshots or account/packet data enter its report.
 
-## Results so far
+## Results
 
 - Delayed tailnet over a copied 10,020-book catalog: baseline FAIL (HTTP
   before tunnel), candidate PASS. Post-readiness heap capture: baseline internal
-  minimum 34,432 / largest 28,816; candidate 35,784 / 30,456 bytes. Candidate
-  PSRAM minimum 4,749,372 / largest 5,187,204 bytes. Both source hashes remain
+  minimum 34,432 / largest 28,816; candidate 35,768 / 30,220 bytes. Candidate
+  PSRAM minimum 4,749,480 / largest 5,184,492 bytes. Both source hashes remain
   unchanged. An earlier capture-only-at-USB-boot attempt is non-qualifying for
   working-heap coverage.
 - Full 0.11 library replay: build 1166 boots with all 10,020 committed legacy
@@ -139,12 +139,12 @@ after. No signed screenshots or account/packet data enter its report.
   31,732, PSRAM minimum 2,203,540, largest PSRAM block 2,162,432 bytes.
 - Failed first request with a saved prefix: baseline performs 706,201 reads /
   9,191,225 bytes in phase 1 (34,532,481 us in HAL) and settles at 43.882
-  firmware seconds. Candidate skips phase 1, settles at 5.932 seconds and
-  restores normal Home cards; internal minimum 74,892, largest block 38,900.
+  firmware seconds. Candidate skips phase 1, settles and restores normal Home cards; internal
+  minimum 72,448, largest block 38,900.
 - Earlier invalid delay/Wi-Fi/monitor/onboarding attempts are retained and do
   not qualify. The initial cancel attempted input before HTTP began and is
   invalid; the corrected baseline holds one dashboard request and fails the two-second
-  cancellation bound. Candidate observes settlement within 861 guest ms and
+  cancellation bound. Candidate observes settlement within 871 guest ms and
   restores Home; internal minimum 75,024 bytes.
 
 A clean 0.11 migration is a positive control. The expensive negative control
@@ -160,9 +160,23 @@ The corrected candidate round trip also passes with normal Home cards.
 
 A second partial Pro all attempt was retained when the strengthened hidden-
 preparation cancellation host check failed. Cancellation now bypasses screen
-allocation before common settlement. Required final Pro/X3 acceptance is pending
-on rebuilt firmware; interrupted attempts do not qualify.
-Do not treat this document or a draft PR as a qualified hardware handoff.
+allocation before common settlement. The final acceptance runs use firmware source `8ee35b51d`. Each required
+`all` gate has one passing complete run; interrupted attempts do not qualify.
+Emulators ran sequentially. Floors, deadlines and handshake budgets are unchanged.
+Both canonical signed snapshots hash unchanged before/after the runs.
+
+| Gate | Result | Artifact | Internal minimum / smallest observed largest block |
+| --- | --- | --- | --- |
+| X4 Pro `all` | PASS 9/9 | `20261215-164257-36503` | 35,328 / 29,684 bytes |
+| X3 `all --device x3 --x3-baseline e2e` | PASS 10/10 | `20261215-183523-85042` | 33,056 / 20,468 bytes |
+
+Pro PSRAM minimum is 1,855,708 bytes; smallest observed largest PSRAM block is
+1,829,548 bytes. The numeric report records the exact binaries, source commit,
+per-scenario measurements and artifact IDs. Supplemental clean-0.11 migration
+was run on an earlier candidate; the final `all` gates cover upgrade on the
+final binary. The clean full-library migration and ordinary Home round trip
+remain positive controls, not baseline failures. Human hardware verification
+is still required; no physical device was touched.
 
 ## Human verification after the emulator gate
 

@@ -52,6 +52,9 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 ## BookSync transport
 
+- Wait for the scoped tailnet server before admitting new HTTP/trust owners; the preflight and first TCP connect share one startup window. Keep public endpoints independent of unrelated tailnet state.
+- Canceled refresh preparation must reach joined settlement even when its screen is hidden or cannot allocate. Cleanup must not depend on presenting UI.
+
 - Home Settings replaces Home and releases its local Library owner. A prepared query directory must finish/close its disposable cache before publishing readiness, or returning Home immediately rebuilds it. Cold metadata preparation also supplies the native linked-book count; avoid a competing full-index pass.
 
 - BookSync's legacy sync TLS policy verifies ISRG roots plus a host-scoped trusted anchor. The generic CrossInk downloader's insecure setting is not that policy.
