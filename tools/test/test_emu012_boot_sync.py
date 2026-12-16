@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+import threading
 
 spec = importlib.util.spec_from_file_location("boot_sync", Path(__file__).resolve().parents[1] / "emu012_boot_sync.py")
 boot = importlib.util.module_from_spec(spec)
@@ -10,26 +11,44 @@ spec.loader.exec_module(boot)
 
 class BootSyncTests(unittest.TestCase):
     def test_cancel_requires_an_active_job_and_the_existing_two_second_deadline(self):
-        self.assertEqual(boot.cancel_latency("[1200] [SYNC] result=2 catalog=0", 1000), 200)
+        self.assertEqual(boot.cancel_latency("[1200] [SYNC] result=2 catalog=0", 1000, 1200), 200)
         for log, reason in (("[900] [SYNC] result=2 catalog=0", "not-active"),
                             ("[3001] [SYNC] result=2 catalog=0", "not-prompt"),
                             ("", "clock-unavailable")):
             with self.assertRaisesRegex(ValueError, reason):
-                boot.cancel_latency(log, 1000)
+                boot.cancel_latency(log, 1000, int(log.split("]")[0][1:]) if log else None)
+
+    def test_usb_sleep_boot_clock_offset_does_not_fake_a_pre_cancel_settlement(self):
+        self.assertEqual(boot.cancel_latency("[100] [SYNC] result=2 catalog=0", 3000, 3200), 200)
+
+    def test_cancel_waits_until_the_first_http_request_is_received(self):
+        proxy = SimpleNamespace(state=SimpleNamespace(lock=threading.Lock()), guest_dashboard_requests=0)
+        calls = []
+        def command(*args):
+            calls.append(args)
+            proxy.guest_dashboard_requests = 1
+        session = SimpleNamespace(args=SimpleNamespace(boot_sync_proxy=proxy), command=command)
+        self.assertIs(boot.wait_dashboard(session), proxy)
+        self.assertEqual(len(calls), 1)
 
     def test_expected_failure_needs_a_guest_fault_receipt(self):
         result = {"reasons": ["error-line"], "ok": False}
-        boot.qualify_failure(result, "[2] [ERR] [CATALOG] stopped=1 site=0", 0)
+        boot.qualify_failure(result, "[2] [ERR] [CATALOG] stopped=1 site=63", 0)
         self.assertFalse(result["ok"])
         self.assertIn("boot-failure-not-injected", result["reasons"])
 
     def test_only_the_scoped_catalog_error_can_be_exempted(self):
-        expected = "[2] [ERR] [CATALOG] stopped=1 site=0"
+        expected = "[2] [ERR] [CATALOG] stopped=1 site=63"
         result = {"reasons": ["error-line", "internal-heap-floor"], "ok": False}
         boot.qualify_failure(result, expected, 1)
         self.assertEqual(result["reasons"], ["internal-heap-floor"])
         result = {"reasons": ["error-line"], "ok": False}
         boot.qualify_failure(result, expected + "\n[3] [ERR] [BSC] unexpected", 1)
+        self.assertFalse(result["ok"])
+
+    def test_status_exemption_cannot_hide_an_unknown_catalog_site(self):
+        result = {"reasons": ["error-line"], "ok": False}
+        boot.qualify_failure(result, "[2] [ERR] [CATALOG] stopped=1 site=0", 1)
         self.assertFalse(result["ok"])
 
     def test_failure_must_settle_as_server_busy_before_home_can_pass(self):

@@ -118,6 +118,22 @@ class HalStorage {
     char name[512];
     return path(name, sizeof(name), p) && (::mkdir(name, 0700) == 0 || exists(p));
   }
+  bool ensureDirectoryExists(const char* p) {
+    char parent[256];
+    const size_t size = strnlen(p, sizeof(parent));
+    if (!size || size >= sizeof(parent) || p[0] != '/') return false;
+    memcpy(parent, p, size + 1);
+    for (size_t i = 1; i <= size; ++i) {
+      if (parent[i] && parent[i] != '/') continue;
+      const char saved = parent[i];
+      parent[i] = 0;
+      const bool made = mkdir(parent);
+      parent[i] = saved;
+      if (!made) return false;
+    }
+    return true;
+  }
+
   FsFile open(const char* p, int flags = O_RDONLY) {
     char name[512];
     ++diskStats.opens;

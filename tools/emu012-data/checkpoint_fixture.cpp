@@ -6,6 +6,7 @@
 
 #include "booksync/server/bookorbit/SyncScopes.h"
 #include "booksync/storage/ProjectionStore.h"
+#include "booksync/storage/RecoveryStore.h"
 #include "booksync/storage/RefreshControl.h"
 
 using namespace booksync;
@@ -13,6 +14,11 @@ using namespace booksync::storage;
 int main(int argc, char** argv) {
   assert(argc == 2);
   HalStorage::setRoot(argv[1]);
+  RecoveryStore recovery;
+  RecoveryLedger ledger;
+  assert(recovery.load(ledger));
+  ledger.newsSeen = true;
+  assert(recovery.save(ledger));
   RefreshControl::guardBoot = false;
   assert(RefreshControl::cancel());
   server::SyncScope scope;

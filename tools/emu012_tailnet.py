@@ -44,6 +44,8 @@ def observe(m, session, binary):
             calls = count[0] + (count[1] << 32)
             samples.append({'guestMs': guest, 'httpCalls': calls, 'tunnelReady': bool(flag[0])})
             wrong |= bool(calls and not flag[0])
+            if guest - samples[0]['guestMs'] > 30000:
+                break
             # Delay every link exchange during startup, then flush the owned
             # QEMU filter. Guest virtual time drives it, never host wall time.
             receipt = session.directory / 'fault-receipt.json'
@@ -69,10 +71,18 @@ def run(m, ns, output, states):
     if ns.device != 'x4pro':
         raise ValueError('tailnet-regression-requires-pro')
     source = m.signed_snapshot('x4pro')
+    if ns.signed_state is not None:
+        source = ns.signed_state.resolve()
+        if source.name != 'x4pro' or not source.is_relative_to(m.BASE / 'emu-runs'):
+            raise ValueError('tailnet-signed-copy-required')
     before = {name: m.hashlib.file_digest((source / name).open('rb'), 'sha256').hexdigest()
               for name in ('flash.bin', 'sd.img')}
     m.host_diag.wait_signed_identity(m.BASE)
     m.clone(source, states / 'x4pro')
+    proof = None
+    if ns.signed_state is not None:
+        boot = m.r.module(m.ROOT / 'tools/emu012_boot_sync.py', 'emu012_boot_sync')
+        proof = boot.prepare(m, states)
     args = m.arguments(states, 'x4pro', output, ns.binary.resolve(), False, ns.timeout)
     args.signed_identity = True
     m.r.provision_emulator_wifi(args)
@@ -86,6 +96,7 @@ def run(m, ns, output, states):
     unchanged = all(m.hashlib.file_digest((source / name).open('rb'), 'sha256').hexdigest() == value
                     for name, value in before.items())
     result['signedInSnapshotUnchanged'] = unchanged
+    result['checkpointFixture'] = proof
     result['negativeControl'] = ns.baseline
     m.write_result(output, 'boot-tailnet', result)
     print(json.dumps({'scenario': 'boot-tailnet', 'ok': result['ok'], 'baseline': ns.baseline,

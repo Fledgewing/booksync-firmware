@@ -784,7 +784,7 @@ LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "libra
 BOOT_SYNC_FAILURES = ("boot-sync-not-settled", "failed-clock-decoded-checkpoint", "home-cards-not-restored",
                       "boot-sync-home-not-shown", "boot-failure-wrong-result", "boot-cancel-not-active",
                       "boot-cancel-not-prompt", "boot-cancel-clock-unavailable", "http-before-tailnet-ready",
-                      "tailnet-delay-not-proven", "tailnet-wifi-not-joined", "tailnet-probe-missing", "tailnet-probe-invalid")
+                      "tailnet-delay-not-proven", "tailnet-wifi-not-joined", "boot-cancel-http-not-observed", "tailnet-probe-missing", "tailnet-probe-invalid")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3
 
@@ -1711,6 +1711,8 @@ def start_test_proxy(wrong, ports=None, listen_port=0):
     proxy.handle_error = lambda *args: None
     proxy.fixture_shape = shape
     proxy.guest_requests = proxy.guest_401 = 0
+    proxy.guest_dashboard_requests = 0
+    proxy.dashboard_gate = None
     handler = proxy.RequestHandlerClass
     parse = handler.parse_request
     respond = handler.send_response
@@ -1720,6 +1722,13 @@ def start_test_proxy(wrong, ports=None, listen_port=0):
         if valid and not request.path.startswith("/__bofault/"):
             with proxy.state.lock:
                 proxy.guest_requests += 1
+                dashboard = request.path.split("?", 1)[0] == "/api/v1/koreader/plugin/catalog/dashboard"
+                if dashboard:
+                    proxy.guest_dashboard_requests += 1
+            if dashboard and proxy.dashboard_gate is not None:
+                # Owned regression request: release on actual input, not after
+                # a host-wall delay which races the emulated guest clock.
+                proxy.dashboard_gate.wait()
         return valid
 
     def guest_response(request, status, message=None):
@@ -2484,6 +2493,8 @@ def main():
     )
     p.add_argument("--synthetic-state", type=Path, help="completed test-only synthetic state; copied before use")
     p.add_argument("--trace", action="store_true")
+    p.add_argument("--boot-case", choices=("failure", "cancel", "home"), help="boot-sync only: run one recovery case")
+    p.add_argument("--signed-state", type=Path, help="boot-tailnet only: completed copied Pro state under emu-runs")
     p.add_argument("--baseline", action="store_true", help="boot-sync negative control only; never qualifies")
     p.add_argument(
         "--x3-baseline", choices=("signed", "e2e"), default="signed"
@@ -2495,6 +2506,10 @@ def main():
         raise ValueError("baseline mode is only supported by boot regressions")
     if ns.synthetic_state is not None and ns.scenario not in ("loaded-tour", "boot-sync", "upgrade-library"):
         raise ValueError("synthetic copy is only supported by loaded-tour")
+    if ns.boot_case is not None and ns.scenario != "boot-sync":
+        raise ValueError("boot-case-only-supported-by-boot-sync")
+    if ns.signed_state is not None and ns.scenario != "boot-tailnet":
+        raise ValueError("signed-state-only-supported-by-boot-tailnet")
     os.umask(0o077)
     emulator = BASE / "toolchains/eink-qemu"
     if (

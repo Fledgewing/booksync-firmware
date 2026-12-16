@@ -77,10 +77,11 @@ and measures native fake-card calls, not physical elapsed time. The mechanism
 is fewer SD calls, not less content validation. The row-64 cancellation test
 also proves handle closure, no quarantine, and successful later recovery.
 
-The candidate passes all 89 catalog/progress tests and 91 selected CTest cases
+The candidate passes the 89 catalog/progress tests and 91 originally selected CTest cases
 (including runtime terminal/cancel cases). The revised resolver, tunnel late-handshake, cached-control retry, cancellation
 and session-window tests pass, including a preflight/first-connect shared-window
-check. The 45 selected transport/runtime CTest cases pass.
+check. The revised selection of 45 transport/catalog CTest cases, 51 production
+HTTP/trust cases, and 131 emulator adapter tests pass.
 
 ## Emulator coverage
 
@@ -89,25 +90,70 @@ upgrade/refresh runs. `upgrade-sync` uses a missing AP, so it never reaches
 catalog recovery. Successful full refreshes retire their checkpoints. These
 cases did not combine an interrupted large prefix with a failed first request.
 
-The supplemental command prepares a published 10,020-book synthetic catalog
-with two 10,000-row pending prefixes using the production codecs. It checks
-phase-0 dashboard failure, explicit refresh cancellation, and a Library/Home
-round trip. Every case uses a fresh copy, the owned plugin fixture and existing
-heap floors. It rejects missing fault receipts, absent settlement, a failed
-clock followed by a read storm, and Home still showing the sync placeholder.
+The supplemental recovery command prepares a published 10,020-book synthetic
+catalog with two 10,000-row pending prefixes using the production codecs. Its
+copy acknowledges upgrade onboarding (production RecoveryStore plus the
+Activation notice marker), so screenshots test ordinary Home. The failure case
+rejects the first dashboard request with 503. The cancel case waits until that
+request reaches the owned proxy, holds it until actual Back input, and bounds
+settlement observation on the same guest clock as the input. Firmware millis
+and the guest clock have different origins across USB sleep and cannot be
+subtracted. Home checks require an actual Library scene before returning.
 
 ```sh
+tools/emu012 upgrade-library .pio/build/x4-pro/firmware.bin \
+  --synthetic-state <owned-011-state-with-complete-10020-library> \
+  --fixture-state <owned-10020-backend-state>
 tools/emu012 boot-sync .pio/build/x4-pro/firmware.bin \
-  --synthetic-state <completed-owned-10020-book-state> \
-  --fixture-state ~/booksync-review/emu-runs/emu012-r6-speed-shape
+  --synthetic-state <completed-owned-012-state-from-upgrade-library> \
+  --fixture-state <owned-10020-backend-state>
+tools/emu012 boot-tailnet .pio/build/x4-pro/firmware.bin \
+  --signed-state <completed-copied-10020-Pro-state>/x4pro
 ```
 
-This is a pending-0.12-checkpoint regression, **not** a claim of a signed-in
-0.11 full-library migration or an injected slow tailnet. Those requested
-negative controls remain unproven until separately exercised. The fixture
-preflight passed with 10,020 published books and 10,000 rows in each prefix.
+`--baseline` on a boot regression never qualifies a handoff. `--boot-case`
+selects one recovery case for a focused rerun after fixing a genuine fixture or
+firmware failure. Existing error, reset, timing and memory gates remain active;
+only the receipted 503 at Catalog::status's verified site is expected.
 
-Required Pro/X3 acceptance and supplemental emulator verdicts are pending.
+The slow-tailnet case buffers QEMU link exchanges for three guest seconds
+**after** Wi-Fi joins. A separate private monitor controls the fault, and a
+numeric receipt proves activation. It reads only HTTP counters and a tunnel
+readiness flag from the matching ELF, and hashes the signed source before and
+after. No signed screenshots or account/packet data enter its report.
+
+## Results so far
+
+- Original delayed-tailnet pair: baseline FAIL (HTTP before tunnel); candidate
+  PASS, internal minimum 72,056 bytes, largest block 31,732 bytes; source
+  snapshot unchanged. The copied-10k baseline also fails with HTTP before the tunnel; its
+  source remains unchanged. Its candidate is running.
+- Full 0.11 library replay: build 1166 boots with all 10,020 committed legacy
+  IDs retained. Candidate imports the sign-in and settles with 10,020 published
+  records at 149.828 firmware seconds. Internal minimum 67,892, largest block
+  31,732, PSRAM minimum 2,203,540, largest PSRAM block 2,162,432 bytes.
+- Failed first request with a saved prefix: baseline performs 706,201 reads /
+  9,191,225 bytes in phase 1 (34,532,481 us in HAL) and settles at 43.882
+  firmware seconds. Candidate skips phase 1, settles at 5.932 seconds and
+  restores normal Home cards; internal minimum 74,892, largest block 38,900.
+- Earlier invalid delay/Wi-Fi/monitor/onboarding attempts are retained and do
+  not qualify. The initial cancel attempted input before HTTP began and is
+  invalid; the corrected baseline holds one dashboard request and fails the two-second
+  cancellation bound. Candidate observes settlement within 861 guest ms and
+  restores Home; internal minimum 75,024 bytes.
+
+A clean 0.11 migration is a positive control. The expensive negative control
+is interrupted **0.12 checkpoint recovery**, not a claim that 0.12 decodes the
+old bulk journal into its new projection. A permanent second-boot hang remains
+unproven by the supplied log.
+
+The baseline Library/Home round trip passes after correcting the test tap to
+the center of the catalog Back capsule. This is a positive control, not an
+emulator reproduction of the deferred-restoration gap. The host regression for
+that exact busy/idle transition still fails the baseline and passes the fix.
+The corrected candidate round trip also passes with normal Home cards.
+
+Required final Pro/X3 acceptance and remaining supplemental verdicts are pending.
 Do not treat this document or a draft PR as a qualified hardware handoff.
 
 ## Human verification after the emulator gate
