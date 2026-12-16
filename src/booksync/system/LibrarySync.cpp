@@ -247,7 +247,8 @@ void cancel(void*) {
 }
 SyncCompletion poll(void*) {
   if (preparing) {
-    if (!visibleRefresh) {
+    // Cancellation must not depend on creating/painting a hidden screen.
+    if (!visibleRefresh && !canceled.load()) {
       visibleRefresh = showLibraryRefresh(renderer, mappedInputManager);
       return SyncCompletion::Pending;
     }

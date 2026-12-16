@@ -18,6 +18,11 @@ class BootSyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 boot.cancel_latency(log, 1000, int(log.split("]")[0][1:]) if log else None)
 
+    def test_a_fast_failure_or_success_cannot_masquerade_as_cancellation(self):
+        for result in (0, 3, 6):
+            with self.assertRaisesRegex(ValueError, "wrong-result"):
+                boot.cancel_latency(f"[1200] [SYNC] result={result} catalog=0", 1000, 1200)
+
     def test_usb_sleep_boot_clock_offset_does_not_fake_a_pre_cancel_settlement(self):
         self.assertEqual(boot.cancel_latency("[100] [SYNC] result=2 catalog=0", 3000, 3200), 200)
 

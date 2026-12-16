@@ -35,13 +35,18 @@ bool preparing=true,visibleRefresh=true,active=true,attemptPrepared=true,restart
 std::atomic<bool> presented{true},canceled{true};
 SyncStatus status=SyncStatus::Running;
 SyncWorkResult result=SyncWorkResult::Unavailable;
-int renderer=0,mappedInputManager=0,settled=0;
+int renderer=0,mappedInputManager=0,settled=0,shows=0;
+bool showAvailable=true;
 int millis(){return 0;}
-bool showLibraryRefresh(int,int){return true;}
+bool showLibraryRefresh(int,int){++shows;return showAvailable;}
 PREFIX
   ++settled;active=false;attemptPrepared=false;return SyncCompletion::Unavailable;
 }
-int main(){poll(nullptr);assert(settled==1&&!preparing&&!active&&!attemptPrepared);}
+int main(){
+ poll(nullptr);assert(settled==1&&!preparing&&!active&&!attemptPrepared);
+ preparing=active=attemptPrepared=true;visibleRefresh=false;showAvailable=false;shows=0;
+ poll(nullptr);assert(settled==2&&!preparing&&!active&&!attemptPrepared&&shows==0);
+}
 '''.replace("PREFIX", prefix)
 with tempfile.TemporaryDirectory(prefix="preparation-cancel-") as directory:
     work = Path(directory)

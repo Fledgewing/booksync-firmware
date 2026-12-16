@@ -783,7 +783,7 @@ LIBRARY_SCENARIOS = ("library-after-sync", "library-no-sync")
 LIBRARY_FAILURES = ("library-not-entered", "library-shelves-not-settled", "library-hub-not-shown")
 BOOT_SYNC_FAILURES = ("boot-sync-not-settled", "failed-clock-decoded-checkpoint", "home-cards-not-restored",
                       "boot-sync-home-not-shown", "boot-failure-wrong-result", "boot-cancel-not-active",
-                      "boot-cancel-not-prompt", "boot-cancel-clock-unavailable", "http-before-tailnet-ready",
+                      "boot-cancel-not-prompt", "boot-cancel-clock-unavailable", "boot-cancel-wrong-result", "http-before-tailnet-ready",
                       "tailnet-delay-not-proven", "tailnet-wifi-not-joined", "boot-cancel-http-not-observed", "tailnet-probe-missing", "tailnet-probe-invalid")
 # Blind navigation retries (see request_full_refresh); never a refresh retry.
 REQUEST_ATTEMPTS = 3

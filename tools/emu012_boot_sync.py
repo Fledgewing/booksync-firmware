@@ -135,9 +135,11 @@ def observe(m, session, output, mode):
 
 
 def cancel_latency(log, cancel_at, observed_at):
-    terminal = re.search(r"\[(\d+)\] \[SYNC\] result=\d+ catalog=[01]", log)
+    terminal = re.search(r"\[(\d+)\] \[SYNC\] result=(\d+) catalog=([01])", log)
     if terminal is None or cancel_at is None or observed_at is None:
         raise ValueError("boot-cancel-clock-unavailable")
+    if terminal.groups()[1:] != ("2", "0"):
+        raise ValueError("boot-cancel-wrong-result")
     latency = observed_at - cancel_at
     if latency < 0:
         raise ValueError("boot-cancel-not-active")

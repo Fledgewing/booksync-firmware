@@ -37,7 +37,9 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
    deferred Home widget restoration with no Pro retry
    (`src/booksync/system/Bootstrap.cpp:5400`), and cancellation during memory
    restart preparation bypassing the common settlement/restoration path
-   (`src/booksync/system/LibrarySync.cpp:255`). Neither is claimed to prove a
+   (`src/booksync/system/LibrarySync.cpp:255`). Canceled preparation also must
+   bypass creation of a hidden/unavailable refresh screen before that common
+   path (`src/booksync/system/LibrarySync.cpp:250`). Neither is claimed to prove a
    permanent hang in the supplied second boot.
 4. **Sleep drain.** Sleep revokes admission and allows two seconds for owners
    to drain (`src/booksync/system/SleepRuntime.cpp:37`,
@@ -60,7 +62,8 @@ through 13:54:59. A permanently unsettled later boot needs separate evidence.
   every 32 rows on firmware. Cancellation retains the checkpoint without
   quarantining intact bytes. Refresh and parked Home can show row counts.
 - Retry deferred Home restoration on an idle main-loop tick under RenderLock.
-- Route canceled restart preparation through ordinary joined settlement.
+- Route canceled restart preparation through ordinary joined settlement,
+  including when its screen is hidden and allocation is unavailable.
 
 ## Host negative controls
 
@@ -81,7 +84,7 @@ The candidate passes the 89 catalog/progress tests and 91 originally selected CT
 (including runtime terminal/cancel cases). The revised resolver, tunnel late-handshake, cached-control retry, cancellation
 and session-window tests pass, including a preflight/first-connect shared-window
 check. The revised selection of 45 transport/catalog CTest cases, 51 production
-HTTP/trust cases, and 131 emulator adapter tests pass.
+HTTP/trust cases, and 132 emulator adapter tests pass.
 
 ## Emulator coverage
 
@@ -124,10 +127,12 @@ after. No signed screenshots or account/packet data enter its report.
 
 ## Results so far
 
-- Original delayed-tailnet pair: baseline FAIL (HTTP before tunnel); candidate
-  PASS, internal minimum 72,056 bytes, largest block 31,732 bytes; source
-  snapshot unchanged. The copied-10k baseline also fails with HTTP before the tunnel; its
-  source remains unchanged. Its candidate is running.
+- Delayed tailnet over a copied 10,020-book catalog: baseline FAIL (HTTP
+  before tunnel), candidate PASS. Post-readiness heap capture: baseline internal
+  minimum 34,432 / largest 28,816; candidate 35,784 / 30,456 bytes. Candidate
+  PSRAM minimum 4,749,372 / largest 5,187,204 bytes. Both source hashes remain
+  unchanged. An earlier capture-only-at-USB-boot attempt is non-qualifying for
+  working-heap coverage.
 - Full 0.11 library replay: build 1166 boots with all 10,020 committed legacy
   IDs retained. Candidate imports the sign-in and settles with 10,020 published
   records at 149.828 firmware seconds. Internal minimum 67,892, largest block
@@ -153,7 +158,10 @@ emulator reproduction of the deferred-restoration gap. The host regression for
 that exact busy/idle transition still fails the baseline and passes the fix.
 The corrected candidate round trip also passes with normal Home cards.
 
-Required final Pro/X3 acceptance and remaining supplemental verdicts are pending.
+A second partial Pro all attempt was retained when the strengthened hidden-
+preparation cancellation host check failed. Cancellation now bypasses screen
+allocation before common settlement. Required final Pro/X3 acceptance is pending
+on rebuilt firmware; interrupted attempts do not qualify.
 Do not treat this document or a draft PR as a qualified hardware handoff.
 
 ## Human verification after the emulator gate
