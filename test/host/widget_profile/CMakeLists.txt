@@ -1,3 +1,6 @@
+add_test(NAME BookSyncHomeCardDispatch COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/card_dispatch_test.py)
+
 foreach(profile IN ITEMS Full C3)
   add_executable(BookSyncWidgetProfile${profile}Test ProfileTest.cpp
     ${REPO_ROOT}/src/booksync/ui/EditorAddRemove.cpp

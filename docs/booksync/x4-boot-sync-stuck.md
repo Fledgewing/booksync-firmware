@@ -178,6 +178,63 @@ final binary. The clean full-library migration and ordinary Home round trip
 remain positive controls, not baseline failures. Human hardware verification
 is still required; no physical device was touched.
 
+## X3 flash reserve follow-up
+
+PR #162 initially failed the unchanged 131,072-byte free app-slot budget.
+Both comparison builds used `pio run -e default -j 6`, the same installed
+RISC-V 14.2.0 toolchain, and SDK `e35e7680ea4852e91fbede2b851244b4ae9165b9`.
+The base was the fetched `origin/dev/0.12-device` (`7ce8b9f5a`); the branch
+before this follow-up was `5d418cdf6`.
+
+| Local X3 build | Image bytes | Free app-slot bytes | Gate |
+| --- | ---: | ---: | --- |
+| Base | 6,425,248 | 128,352 | FAIL |
+| Branch before follow-up | 6,426,544 | 127,056 | FAIL |
+| Follow-up | 6,422,128 | 131,472 | PASS |
+
+The base already misses the reserve with this local toolchain. The branch
+adds 1,296 image bytes; local images also contain different build identity
+strings from CI. Linked text/rodata symbols attributed back to their source
+objects using `riscv32-esp-elf-nm -S -l --size-sort -C` show these main deltas:
+
+| Source object | Branch minus base, bytes |
+| --- | ---: |
+| `tailnet/shim/TailnetResolver.cpp` | +618 |
+| `src/booksync/storage/ProjectionStore.cpp` | +220 |
+| `src/booksync/server/bookorbit/LiveSync.cpp` | +140 |
+| `tailnet/shim/Tailnet.cpp` | +92 |
+| `src/booksync/system/Bootstrap.cpp` | +66 |
+| `src/booksync/server/bookorbit/Http.cpp` | +58 |
+| `src/booksync/system/LibrarySync.cpp` | -28 |
+| `src/booksync/system/RefreshScreen.cpp` | +14 |
+
+The allocated map-object comparison is retained too. Application LTO emits
+partition objects rather than one machine-code object per source, so the
+final linked DWARF attribution supplies the source comparison above. Symbol
+sums exclude unassigned padding/string pools and are not a replacement for
+the actual image-size gate. Evidence is under
+`emu-runs/x3-flash-budget` outside the checkout (`comparison.txt`,
+`delta-objects.json`, both build logs, maps and ELFs).
+
+The fix saves 4,416 image bytes without removing transport preflight,
+checkpoint checksums, blocked-read reduction, cancellation, yielding or common
+settlement. Home's paint dispatch now honors the same widget build flags as
+its filtered registry; C3 excludes rich statistic/action/menu renderers.
+X3's existing Settings-list editor policy is made constant at its rendering
+checks, allowing the compiler to discard the unused spatial-editor fallback.
+No workspace, heap allocation, storage format, timeout or budget changes.
+Static RAM stays at 100,884 bytes. `tools/ci/measure.py default` passes the
+partition, reserve, map, retained-pipeline and stack-evidence checks.
+
+The dispatch regression compiles the production switch with disabled
+renderers absent, then exercises every enabled kind for full, C3 and seven
+C3 feature opt-ins. It also checks that X3 selects its text editor without
+reading a projection, while the full profile retains its runtime selection.
+The affected catalog, HTTP, runtime, trust, admission, layout, editor,
+widget-profile and Home viewport suites pass (367 selected CTest cases).
+Only the C3 profile's generated behavior changes; full-profile render calls
+and the runtime editor selector remain the same.
+
 ## Human verification after the emulator gate
 
 On an X4 Pro, upgrade a signed-in build 1166 card with the full library. Let the
