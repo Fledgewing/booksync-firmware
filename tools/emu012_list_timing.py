@@ -16,6 +16,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 TIMING_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 m = None
+_state_spec = importlib.util.spec_from_file_location("emu012_state", ROOT / "tools/emu012_state.py")
+state_api = importlib.util.module_from_spec(_state_spec)
+_state_spec.loader.exec_module(state_api)
 
 
 def adapter():
@@ -327,41 +330,44 @@ def main():
     parser.add_argument('--fixture-state', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=14400)
     parser.add_argument('--baseline', action='store_true', help='measure first All books page and footer/button turn; diagnostic only, never qualifies')
+    state_api.add_keep_state(parser)
     ns = parser.parse_args()
     global m
     m = adapter()
     os.umask(0o077)
     stamp = time.strftime('%Y%m%d-%H%M%S') + '-' + str(os.getpid())
-    output = m.BASE / 'emu-runs' / ('list-timing-' + stamp)
-    state = output / 'state'
-    binary = ns.binary.resolve()
-    frozen = output / 'binary'
-    frozen.mkdir(parents=True)
-    for name in ('firmware.bin', 'firmware.elf', 'firmware.map', 'partitions.bin'):
-        shutil.copyfile(binary if name == 'firmware.bin' else binary.parent / name, frozen / name)
-    binary = frozen / 'firmware.bin'
-    port = m.clone_synthetic(ns.synthetic_state, ns.device, state, allow_x3=ns.device == 'x3')
-    if ns.device == 'x3': prepare_x3_files(state)
-    proxy = m.start_test_proxy(False, m.fixture_ports(ns.fixture_state), port)
-    args = m.arguments(state, ns.device, output, binary, True, ns.timeout)
-    args.signed_identity = False
-    args.test_port = port
-    args.baseline = ns.baseline
-    m.tour_or_stress = exercise
-    try:
-        result = m.drive(args, binary, 'lists', ['tour'])
-    finally:
-        proxy.shutdown()
-        proxy.server_close()
-    timing = result.get('evidence', {}).get('listTiming', {})
-    report = {'ok': result['ok'] and timing.get('ok', False), 'headBinarySHA256': result['firmwareSHA256'],
-              'runnerSHA256': result['runnerSHA256'], 'adapterSHA256': result['adapterSHA256'],
-              'timingScriptSHA256': TIMING_SHA256,
-              'timing': timing, 'gateReasons': result['reasons']}
-    (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps({'ok': report['ok'], 'report': str(output / 'summary.json'),
-                      'maximumMs': timing.get('maximumMs'), 'draws': timing.get('draws', [])}))
-    return 0 if report['ok'] else 1
+    output = m.BASE / 'captures/emu012' / ('list-timing-' + stamp)
+    with m.run_state.run_state(m.BASE, 'list-timing-' + stamp, keep=ns.keep_state) as owned:
+        output.mkdir(parents=True, mode=0o700)
+        state = owned / 'state'
+        binary = ns.binary.resolve()
+        frozen = owned / 'binary'
+        frozen.mkdir(parents=True)
+        for name in ('firmware.bin', 'firmware.elf', 'firmware.map', 'partitions.bin'):
+            shutil.copyfile(binary if name == 'firmware.bin' else binary.parent / name, frozen / name)
+        binary = frozen / 'firmware.bin'
+        port = m.clone_synthetic(ns.synthetic_state, ns.device, state, allow_x3=ns.device == 'x3')
+        if ns.device == 'x3': prepare_x3_files(state)
+        proxy = m.start_test_proxy(False, m.fixture_ports(ns.fixture_state), port)
+        args = m.arguments(state, ns.device, output, binary, True, ns.timeout)
+        args.signed_identity = False
+        args.test_port = port
+        args.baseline = ns.baseline
+        m.tour_or_stress = exercise
+        try:
+            result = m.drive(args, binary, 'lists', ['tour'])
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+        timing = result.get('evidence', {}).get('listTiming', {})
+        report = {'ok': result['ok'] and timing.get('ok', False), 'headBinarySHA256': result['firmwareSHA256'],
+                  'runnerSHA256': result['runnerSHA256'], 'adapterSHA256': result['adapterSHA256'],
+                  'timingScriptSHA256': TIMING_SHA256,
+                  'timing': timing, 'gateReasons': result['reasons']}
+        (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+        print(json.dumps({'ok': report['ok'], 'report': str(output / 'summary.json'),
+                          'maximumMs': timing.get('maximumMs'), 'draws': timing.get('draws', [])}))
+        return 0 if report['ok'] else 1
 
 
 if __name__ == '__main__':

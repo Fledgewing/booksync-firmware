@@ -22,6 +22,8 @@
 
 ### Fixed
 
+- Emulator tools now remove their per-run flash and SD copies on exit, including failures and Ctrl-C, while retaining diagnostics in captures. Use `--keep-state` to keep a debugging copy.
+
 - X3 firmware retains the required OTA flash reserve by excluding unused rich Home card renderers and spatial editor paths, while keeping cancelable library sync recovery.
 
 - Library sync waits for the server's initial Tailscale control session before allocating HTTP and trust workspaces. Saved library checkpoint checks report progress, read the card in blocks, and stop promptly on cancellation or network failure. Home restores its cards when a sync ends after returning from another screen.
