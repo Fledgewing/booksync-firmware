@@ -278,6 +278,7 @@ def main():
     parser.add_argument('--baseline',action='store_true')
     parser.add_argument('--cold-preparation',action='store_true')
     parser.add_argument('--routes',default=','.join(ROUTES))
+    m.run_state.add_keep_state(parser)
     a=parser.parse_args();BASELINE=a.baseline;COLD=a.cold_preparation;ACTIVE_ROUTES=a.routes.split(',')
     if any(r not in ROUTES for r in ACTIVE_ROUTES):raise ValueError('unknown-route')
     os.umask(0o077)
@@ -290,49 +291,52 @@ def main():
         proof=json.loads((m.BASE/'captures/emu012'/stamp/'x4pro/full-refresh/result.json').read_text())
         if not proof['ok'] or not proof['evidence']['complete']:raise ValueError('completed-source-proof-required')
         if m.host_diag._wireguard_key(source/'x4pro/flash.bin') is None:raise ValueError('signed-origin-required')
-    output=m.BASE/'emu-runs'/('routes-timing-012-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(os.getpid()))
-    state=output/'state';bins=output/'binary';bins.mkdir(parents=True)
-    shutil.copyfile(Path(__file__),output/'timing-script.py')
-    for name in ('firmware.bin','firmware.elf','firmware.map','partitions.bin'):
-        shutil.copyfile(a.binary if name=='firmware.bin' else a.binary.parent/name,bins/name)
-    if hashlib.sha256((bins/'firmware.elf').read_bytes()).digest() != (bins/'firmware.bin').read_bytes()[176:208]:
-        raise ValueError('matching-elf-required')
-    proxy=None
-    if a.signed_state:
-        m.host_diag.wait_signed_identity(m.BASE);m.clone(source/'x4pro',state/'x4pro')
-    else:
-        port=m.clone_synthetic(source,a.device,state,allow_x3=a.device=='x3')
-        proxy=m.start_test_proxy(False,m.fixture_ports(a.fixture_state),port)
-        if a.device=='x3':t.prepare_x3_files(state)
-    args=m.arguments(state,a.device,output,bins/'firmware.bin',not bool(a.signed_state),14400)
-    args.signed_identity=bool(a.signed_state);args.baseline=BASELINE
-    if not a.signed_state:args.test_port=port
-    if COLD:
-        original_startup=m.startup_command
-        def cold_startup(command,args):
-            command=original_startup(command,args)
-            command[3:3]=['--input-quiet','0']
-            return command
-        m.startup_command=cold_startup
-    m.tour_or_stress=exercise
-    host=m.r.module(ROOT/'tools/emu012_host.py','route_identity_supervision')
-    try:
-        with host.Supervisor(output/'identity-isolation.jsonl') as m.SUPERVISOR:
-            lease=m.host_diag.acquire_identity(m.r,args,m.BASE) if a.signed_state else None
-            try:result=m.drive(args,bins/'firmware.bin','routes',['tour'])
-            finally:
-                if lease:lease.close()
-    finally:
-        m.SUPERVISOR=None
-        if proxy:proxy.shutdown();proxy.server_close()
-    timing=result.get('evidence',{}).get('listTiming',{})
-    report=dict(ok=result['ok'] and timing.get('ok',False),baselineOnly=BASELINE,realCatalog=bool(a.signed_state),
-                firmwareSHA256=result['firmwareSHA256'],runnerSHA256=result['runnerSHA256'],
-                adapterSHA256=result['adapterSHA256'],timingScriptSHA256=SCRIPT_SHA,
-                timing=timing,gateReasons=result['reasons'])
-    (output/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(dict(ok=report['ok'],baselineOnly=BASELINE,report=str(output/'summary.json'))))
-    return 0 if report['ok'] or (BASELINE and result['ok']) else 1
+    stamp="routes-timing-012-"+time.strftime("%Y%m%d-%H%M%S")+"-"+str(os.getpid())
+    output=m.BASE/"captures/emu012"/stamp
+    with m.run_state.run_state(m.BASE, stamp, keep=a.keep_state) as owned:
+        output.mkdir(parents=True, mode=0o700)
+        state=owned/'state';bins=owned/'binary';bins.mkdir(parents=True)
+        shutil.copyfile(Path(__file__),output/'timing-script.py')
+        for name in ('firmware.bin','firmware.elf','firmware.map','partitions.bin'):
+            shutil.copyfile(a.binary if name=='firmware.bin' else a.binary.parent/name,bins/name)
+        if hashlib.sha256((bins/'firmware.elf').read_bytes()).digest() != (bins/'firmware.bin').read_bytes()[176:208]:
+            raise ValueError('matching-elf-required')
+        proxy=None
+        if a.signed_state:
+            m.host_diag.wait_signed_identity(m.BASE);m.clone(source/'x4pro',state/'x4pro')
+        else:
+            port=m.clone_synthetic(source,a.device,state,allow_x3=a.device=='x3')
+            proxy=m.start_test_proxy(False,m.fixture_ports(a.fixture_state),port)
+            if a.device=='x3':t.prepare_x3_files(state)
+        args=m.arguments(state,a.device,output,bins/'firmware.bin',not bool(a.signed_state),14400)
+        args.signed_identity=bool(a.signed_state);args.baseline=BASELINE
+        if not a.signed_state:args.test_port=port
+        if COLD:
+            original_startup=m.startup_command
+            def cold_startup(command,args):
+                command=original_startup(command,args)
+                command[3:3]=['--input-quiet','0']
+                return command
+            m.startup_command=cold_startup
+        m.tour_or_stress=exercise
+        host=m.r.module(ROOT/'tools/emu012_host.py','route_identity_supervision')
+        try:
+            with host.Supervisor(output/'identity-isolation.jsonl') as m.SUPERVISOR:
+                lease=m.host_diag.acquire_identity(m.r,args,m.BASE) if a.signed_state else None
+                try:result=m.drive(args,bins/'firmware.bin','routes',['tour'])
+                finally:
+                    if lease:lease.close()
+        finally:
+            m.SUPERVISOR=None
+            if proxy:proxy.shutdown();proxy.server_close()
+        timing=result.get('evidence',{}).get('listTiming',{})
+        report=dict(ok=result['ok'] and timing.get('ok',False),baselineOnly=BASELINE,realCatalog=bool(a.signed_state),
+                    firmwareSHA256=result['firmwareSHA256'],runnerSHA256=result['runnerSHA256'],
+                    adapterSHA256=result['adapterSHA256'],timingScriptSHA256=SCRIPT_SHA,
+                    timing=timing,gateReasons=result['reasons'])
+        (output/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
+        print(json.dumps(dict(ok=report['ok'],baselineOnly=BASELINE,report=str(output/'summary.json'))))
+        return 0 if report['ok'] or (BASELINE and result['ok']) else 1
 if __name__=='__main__':
     try:raise SystemExit(main())
     except Exception as exc:

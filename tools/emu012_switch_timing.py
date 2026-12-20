@@ -231,45 +231,48 @@ def main():
     parser.add_argument('--label', default='switch')
     parser.add_argument('--partitions', type=Path, help='partition table for a binary without partitions.bin')
     parser.add_argument('--timeout', type=int, default=14400)
+    t.state_api.add_keep_state(parser)
     ns = parser.parse_args()
     global m
     m = t.adapter()
     t.m = m
     os.umask(0o077)
-    stamp = time.strftime('%Y%m%d-%H%M%S') + '-' + str(os.getpid())
-    output = m.BASE / 'emu-runs' / ('switch-timing-' + ns.label + '-' + stamp)
-    state = output / 'state'
-    binary = ns.binary.resolve()
-    frozen = output / 'binary'
-    frozen.mkdir(parents=True)
-    shutil.copyfile(binary, frozen / 'firmware.bin')
-    for name in ('firmware.elf', 'firmware.map'):
-        if (binary.parent / name).exists() and binary.name == 'firmware.bin':
-            shutil.copyfile(binary.parent / name, frozen / name)
-    shutil.copyfile(ns.partitions or binary.parent / 'partitions.bin', frozen / 'partitions.bin')
-    binary = frozen / 'firmware.bin'
-    port = m.clone_synthetic(ns.synthetic_state, ns.device, state, allow_x3=ns.device == 'x3')
-    ports = m.fixture_ports(ns.fixture_state) if ns.fixture_state else None
-    proxy = m.start_test_proxy(False, ports, port)
-    args = m.arguments(state, ns.device, output, binary, True, ns.timeout)
-    args.signed_identity = False
-    args.test_port = port
-    plan = json.loads(ns.plan.read_text()) if ns.plan else []
-    m.tour_or_stress = exercise_with(plan, ns.interactive)
-    if not (frozen / 'firmware.elf').exists():
-        m.require_matching_elf = lambda binary: None
-    try:
-        result = m.drive(args, binary, 'switch', ['tour'])
-    finally:
-        proxy.shutdown()
-        proxy.server_close()
-    rows = result.get('evidence', {}).get('switchTiming', [])
-    report = {'ok': result['ok'], 'binarySHA256': result['firmwareSHA256'], 'timingScriptSHA256': SCRIPT_SHA,
-              'summary': summarize(rows), 'rows': rows, 'gateReasons': result['reasons'],
-              'internalMin': result.get('internalMin'), 'internalLargest': result.get('internalLargest')}
-    (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps({'ok': report['ok'], 'report': str(output / 'summary.json'), 'summary': report['summary']}, indent=1))
-    return 0 if report['ok'] else 1
+    stamp = ns.label + '-' + time.strftime('%Y%m%d-%H%M%S') + '-' + str(os.getpid())
+    output = m.BASE / 'captures/emu012' / ('switch-timing-' + stamp)
+    with m.run_state.run_state(m.BASE, 'switch-timing-' + stamp, keep=ns.keep_state) as owned:
+        output.mkdir(parents=True, mode=0o700)
+        state = owned / 'state'
+        binary = ns.binary.resolve()
+        frozen = owned / 'binary'
+        frozen.mkdir(parents=True)
+        shutil.copyfile(binary, frozen / 'firmware.bin')
+        for name in ('firmware.elf', 'firmware.map'):
+            if (binary.parent / name).exists() and binary.name == 'firmware.bin':
+                shutil.copyfile(binary.parent / name, frozen / name)
+        shutil.copyfile(ns.partitions or binary.parent / 'partitions.bin', frozen / 'partitions.bin')
+        binary = frozen / 'firmware.bin'
+        port = m.clone_synthetic(ns.synthetic_state, ns.device, state, allow_x3=ns.device == 'x3')
+        ports = m.fixture_ports(ns.fixture_state) if ns.fixture_state else None
+        proxy = m.start_test_proxy(False, ports, port)
+        args = m.arguments(state, ns.device, output, binary, True, ns.timeout)
+        args.signed_identity = False
+        args.test_port = port
+        plan = json.loads(ns.plan.read_text()) if ns.plan else []
+        m.tour_or_stress = exercise_with(plan, ns.interactive)
+        if not (frozen / 'firmware.elf').exists():
+            m.require_matching_elf = lambda binary: None
+        try:
+            result = m.drive(args, binary, 'switch', ['tour'])
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+        rows = result.get('evidence', {}).get('switchTiming', [])
+        report = {'ok': result['ok'], 'binarySHA256': result['firmwareSHA256'], 'timingScriptSHA256': SCRIPT_SHA,
+                  'summary': summarize(rows), 'rows': rows, 'gateReasons': result['reasons'],
+                  'internalMin': result.get('internalMin'), 'internalLargest': result.get('internalLargest')}
+        (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+        print(json.dumps({'ok': report['ok'], 'report': str(output / 'summary.json'), 'summary': report['summary']}, indent=1))
+        return 0 if report['ok'] else 1
 
 
 if __name__ == '__main__':

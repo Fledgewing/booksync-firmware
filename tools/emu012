@@ -30,6 +30,7 @@ RUNNER_SHA256 = hashlib.sha256(RUNNER_SOURCE).hexdigest()
 # Import the trusted runner from the same bytes whose hash is retained.
 exec(compile(RUNNER_SOURCE, str(RUNNER), "exec"), r.__dict__)  # noqa: S102
 host_diag = r.module(ROOT / "tools/emu012_host.py", "emu012_control_diagnostics")
+run_state = r.module(ROOT / "tools/emu012_state.py", "emu012_state")
 original_sanitize = r.sanitize_console
 ERROR_TEMPLATES = []
 for source in list((ROOT / "src").rglob("*")) + list((ROOT / "lib").rglob("*")):
@@ -2501,6 +2502,7 @@ def main():
     )
     p.add_argument("--fixture-state", type=Path, help="completed isolated shape seed under emu-runs")
     p.add_argument("--timeout", type=int, default=14400)
+    run_state.add_keep_state(p)
     ns = p.parse_args()
     if ns.baseline and ns.scenario not in ("boot-sync", "boot-tailnet", "upgrade-library"):
         raise ValueError("baseline mode is only supported by boot regressions")
@@ -2519,93 +2521,94 @@ def main():
         raise ValueError("reviewed emulator required")
     stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + str(os.getpid())
     output = BASE / "captures/emu012" / stamp / ns.device
-    states = BASE / "emu-runs" / ("emu012-" + stamp)
-    if ns.scenario == "all":
-        baseline = signed_snapshot(ns.device)
-        before = {
-            name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
-            for name in ("flash.bin", "sd.img")
-            if (baseline / name).is_file()
-        }
-        global SUPERVISOR
-        host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
-        try:
-            with host.Supervisor(output / "identity-isolation.jsonl") as SUPERVISOR:
-                code = run_all(ns, output, states)
-        finally:
-            SUPERVISOR = None
-        unchanged = all(
-            hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
-            == value
-            for name, value in before.items()
-        )
-        (output / "baseline-integrity.json").write_text(
-            json.dumps({"signedInSnapshotUnchanged": unchanged}) + "\n"
-        )
-        return code if unchanged else 1
-    binary = ns.binary.resolve()
-    if ns.scenario == "upgrade-library":
-        upgrade = r.module(ROOT / "tools/emu012_upgrade_library.py", "emu012_upgrade_library")
-        return upgrade.run(sys.modules[__name__], ns, output, states)
-    if ns.scenario == "boot-tailnet":
-        fault = r.module(ROOT / "tools/emu012_tailnet.py", "emu012_tailnet")
-        return fault.run(sys.modules[__name__], ns, output, states)
-    if ns.scenario == "boot-sync":
-        require_matching_elf(binary)
-        boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
-        return boot.run(sys.modules[__name__], ns, output, states)
-    if ns.scenario == "loaded-tour":
-        if ns.synthetic_state is None or ns.fixture_state is None:
-            raise ValueError("synthetic state and fixture required")
-        port = clone_synthetic(ns.synthetic_state, ns.device, states)
-        proxy = start_test_proxy(False, fixture_ports(ns.fixture_state), port)
-        try:
-            args = arguments(states, ns.device, output, binary, True, ns.timeout)
-            result = drive(args, binary, "loaded-tour", ["loaded-tour"])
-            return 0 if result["ok"] and result["evidence"].get("loadedScreensVerified") else 1
-        finally:
-            proxy.shutdown()
-            proxy.server_close()
-    if ns.synthetic_state is not None:
-        raise ValueError("synthetic copy is only supported by loaded-tour")
-    if ns.scenario == "signed-probe":
-        host_diag.wait_signed_identity(BASE)
-        clone(signed_snapshot(ns.device), states / ns.device)
-    else:
-        fresh(states, ns.device)
-    args = arguments(
-        states, ns.device, output, binary, ns.scenario != "signed-probe", ns.timeout
-    )
-    args.signed_identity = ns.scenario == "signed-probe"
-    steps = (
-        ["wait:5", "heap:imported", "hmp:xp /7uw " + hex(progress_address(binary))]
-        if ns.scenario == "signed-probe"
-        else ["tour"]
-    )
-    if ns.scenario == "tour":
-        steps = ["tour"]
-    lease = host_diag.acquire_identity(r, args, BASE) if args.signed_identity else None
-    try:
-        result = drive(args, binary, "probe", steps)
-    finally:
-        if lease is not None:
-            lease.close()
-    print(
-        json.dumps(
-            {
-                k: result[k]
-                for k in (
-                    "ok",
-                    "internalMin",
-                    "internalLargest",
-                    "elapsedHostSeconds",
-                    "adapterError",
-                    "reasons",
-                )
+    with run_state.run_state(BASE, "emu012-" + stamp, keep=ns.keep_state) as states:
+        if ns.scenario == "all":
+            baseline = signed_snapshot(ns.device)
+            before = {
+                name: hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+                for name in ("flash.bin", "sd.img")
+                if (baseline / name).is_file()
             }
+            global SUPERVISOR
+            host = r.module(ROOT / "tools/emu012_host.py", "emu012_host_supervision")
+            try:
+                with host.Supervisor(output / "identity-isolation.jsonl") as SUPERVISOR:
+                    code = run_all(ns, output, states)
+            finally:
+                SUPERVISOR = None
+            unchanged = all(
+                hashlib.file_digest((baseline / name).open("rb"), "sha256").digest()
+                == value
+                for name, value in before.items()
+            )
+            (output / "baseline-integrity.json").write_text(
+                json.dumps({"signedInSnapshotUnchanged": unchanged}) + "\n"
+            )
+            return code if unchanged else 1
+        binary = ns.binary.resolve()
+        if ns.scenario == "upgrade-library":
+            upgrade = r.module(ROOT / "tools/emu012_upgrade_library.py", "emu012_upgrade_library")
+            return upgrade.run(sys.modules[__name__], ns, output, states)
+        if ns.scenario == "boot-tailnet":
+            fault = r.module(ROOT / "tools/emu012_tailnet.py", "emu012_tailnet")
+            return fault.run(sys.modules[__name__], ns, output, states)
+        if ns.scenario == "boot-sync":
+            require_matching_elf(binary)
+            boot = r.module(ROOT / "tools/emu012_boot_sync.py", "emu012_boot_sync")
+            return boot.run(sys.modules[__name__], ns, output, states)
+        if ns.scenario == "loaded-tour":
+            if ns.synthetic_state is None or ns.fixture_state is None:
+                raise ValueError("synthetic state and fixture required")
+            states = states / "loaded-tour"
+            port = clone_synthetic(ns.synthetic_state, ns.device, states)
+            proxy = start_test_proxy(False, fixture_ports(ns.fixture_state), port)
+            try:
+                args = arguments(states, ns.device, output, binary, True, ns.timeout)
+                result = drive(args, binary, "loaded-tour", ["loaded-tour"])
+                return 0 if result["ok"] and result["evidence"].get("loadedScreensVerified") else 1
+            finally:
+                proxy.shutdown()
+                proxy.server_close()
+        if ns.synthetic_state is not None:
+            raise ValueError("synthetic copy is only supported by loaded-tour")
+        if ns.scenario == "signed-probe":
+            host_diag.wait_signed_identity(BASE)
+            clone(signed_snapshot(ns.device), states / ns.device)
+        else:
+            fresh(states, ns.device)
+        args = arguments(
+            states, ns.device, output, binary, ns.scenario != "signed-probe", ns.timeout
         )
-    )
-    return 0 if result["ok"] else 1
+        args.signed_identity = ns.scenario == "signed-probe"
+        steps = (
+            ["wait:5", "heap:imported", "hmp:xp /7uw " + hex(progress_address(binary))]
+            if ns.scenario == "signed-probe"
+            else ["tour"]
+        )
+        if ns.scenario == "tour":
+            steps = ["tour"]
+        lease = host_diag.acquire_identity(r, args, BASE) if args.signed_identity else None
+        try:
+            result = drive(args, binary, "probe", steps)
+        finally:
+            if lease is not None:
+                lease.close()
+        print(
+            json.dumps(
+                {
+                    k: result[k]
+                    for k in (
+                        "ok",
+                        "internalMin",
+                        "internalLargest",
+                        "elapsedHostSeconds",
+                        "adapterError",
+                        "reasons",
+                    )
+                }
+            )
+        )
+        return 0 if result["ok"] else 1
 
 
 if __name__ == "__main__":

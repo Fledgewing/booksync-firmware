@@ -76,6 +76,12 @@ Each invocation creates a unique private directory under
 `~/booksync-review/emu-runs/emu012-*`. Each scenario gets an independent flash/SD
 pair. On macOS, copies use APFS copy-on-write clones, never hard links. There is
 no `--state` override that can accidentally point this adapter at the original.
+The adapter and timing tools delete only their newly created run directory on
+success, failure, exceptions and Ctrl-C. Pass `--keep-state` to retain it for
+debugging or for a later command that needs that copy as an input. Existing
+fixtures, synthetic/signed inputs and snapshots are never cleanup targets.
+Diagnostics remain under `captures/emu012/<stamp>/`; flash, SD images and frozen
+timing-tool binaries stay in the disposable directory and are not archived.
 The signed-in source is `~/booksync-review/emu/snapshots/<device>/signed-in`.
 Before/after full-image hashes are compared in memory; the result records only
 whether both originals stayed unchanged. The canonical live state is never used. Signed-in copied-state jobs also take
